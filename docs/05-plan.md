@@ -67,11 +67,14 @@
 
 **Задачи**
 
+- дизайн (как именно): [docs/07-auth-design.md](07-auth-design.md) — состояния
+  токенов, ротация refresh, равенство таймингов, rate limiter, тест-матрица.
 - `0002_auth.sql`, `0007_audit.sql`.
 - `POST /auth/guest`, `register`, `verify-email`, `login`, `refresh`, `logout`,
   `password/forgot|reset|change`, `upgrade`.
 - Argon2id (параметры из ТЗ), dummy-hash для защиты от enumerate и таймингов.
-- JWT: ES256, access 15 мин, refresh 30 дней с ротацией и отзывом семьи.
+- JWT: access 15 мин (алгоритм — открытый вопрос в дизайне: EdDSA или ES256),
+  refresh 30 дней с ротацией и отзывом семьи.
 - Устройства: регистрация, список, отзыв, prekeys (push/fetch bundle).
 - Rate limiting на auth-роуты.
 - Тесты: интеграционные на `sqlx::test` (уникальная БД на тест) + unit на JWT/пароли.
