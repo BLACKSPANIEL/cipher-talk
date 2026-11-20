@@ -1,123 +1,129 @@
-# Как запустить и проверить
+# Runbook
 
-## 1. Локальное окружение (Windows, без Docker)
+## 1. Prerequisites
 
-В этой рабочей машине тулчейн установлен портативно:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force   # если политика запрещает скрипты
-. E:\toolchains\env.ps1     # PATH: rust/mingw/postgres, DATABASE_URL
-```
-
-Что внутри `env.ps1`:
-
-| Переменная | Значение |
-|---|---|
-| `CARGO_HOME` / `RUSTUP_HOME` | `%USERPROFILE%\.cargo`, `%USERPROFILE%\.rustup` |
-| `PATH` | `E:\toolchains\mingw64\bin`, `%USERPROFILE%\.cargo\bin`, `E:\toolchains\pgsql\bin` |
-| `DATABASE_URL` | `postgres://postgres@127.0.0.1:55432/cipher_talk` |
-
-PostgreSQL 17.6 — портативная сборка в `E:\toolchains\pgsql`, данные в
-`E:\toolchains\pgdata`, порт `55432`, авторизация `trust` (только localhost).
-Запуск: `E:\toolchains\start-postgres.ps1` (создаёт кластер и БД при первом запуске).
-
-## 2. Сборка и тесты
-
-```powershell
-cargo build --workspace
-cargo test --workspace          # 26 тестов: proto, core, config, telemetry, http, metrics
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all -- --check
-```
-
-Всё сразу (как в CI): `.\tools\ci.ps1` (флаг `-Quick` пропускает медленный
-`cargo deny`, `-Strict` делает предупреждения валидатора ошибками).
-
-## 3. Запуск сервера
-
-```powershell
-$env:DATABASE_URL='postgres://postgres@127.0.0.1:55432/cipher_talk'
-cargo run -p cipher-server
-```
-
-Проверка в другом терминале:
-
-```powershell
-curl.exe -s http://127.0.0.1:8080/health | ConvertFrom-Json
-curl.exe -s http://127.0.0.1:8080/health/ready | ConvertFrom-Json
-curl.exe -s http://127.0.0.1:8080/v1/meta | ConvertFrom-Json
-```
-
-Ожидаемо: `/health` → `status: ok`, `/v1/meta` → `protocol_version: 1`,
-`/health/ready` → `checks.database: up`.
-
-## 4. Миграции
-
-Применяются автоматически при старте (`CIPHER__DB__RUN_MIGRATIONS=true`).
-Проверить, что применились и повторный запуск ничего не меняет:
-
-```powershell
-psql -d cipher_talk -c "SELECT key, value FROM schema_meta ORDER BY key;"
-cargo run -p cipher-server   # второй запуск: в логах "migrations applied", изменений нет
-```
-
-Отключить автоприменение: `CIPHER__DB__RUN_MIGRATIONS=false` (например, когда
-миграции выполняет отдельная job в CI/CD).
-
-## 5. Docker
-
-```powershell
-Copy-Item deploy\.env.example deploy\.env
-docker compose -f deploy/docker-compose.yml up --build
-```
-
-Проверка: `docker compose ps` — все сервисы `healthy`; `curl http://localhost:8080/health`.
-
-С мониторингом (Prometheus `:9091`, Grafana `:3000`, admin/`cipher_admin`):
-
-```powershell
-docker compose -f deploy/docker-compose.yml --profile monitoring up -d
-```
-
-Подробности и список алертов — [deploy/monitoring/README.md](deploy/monitoring/README.md).
-
-## 6. Метрики
-
-Метрики слушают отдельный порт (по умолчанию `127.0.0.1:9090`, отключается
-`CIPHER__METRICS__BIND=off`). Они не проходят через CORS и лимиты API.
-
-```powershell
-curl.exe -s http://127.0.0.1:9090/metrics | Select-String 'cipher_http_requests_total'
-```
-
-```
-cipher_http_requests_total{method="GET",path="/v1/meta",status="200"} 3
-cipher_http_request_duration_seconds_count{method="GET",path="/health",status="200"} 1
-```
-
-Метка `path` — шаблон маршрута (`/v1/meta`), а не сырой URL: кардинальность
-метрик не растёт от идентификаторов. Персональных данных в метках нет.
-
-## 7. Проверка конфигов без Docker
-
-```powershell
-$py='C:\Users\seryu\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe'
-$env:PYTHONPATH='E:\toolchains\pylib'      # pyyaml + jsonschema
-$env:PYTHONIOENCODING='utf-8'
-& $py tools\validate-configs.py            # 0 ошибок, 2 предупреждения (порты БД в dev)
-```
-
-Что проверяется: YAML, схема compose-spec (официальная, кэшируется в
-`tools/.cache/`), healthcheck у stateful-сервисов, `depends_on: service_healthy`,
-объявленные тома, отсутствие секретов-литералов, состав CI-джоб, многостадийность
-и `USER` в Dockerfile. `--strict` превращает предупреждения в ошибки.
-
-## 8. Частые проблемы
-
-| Симптом | Причина | Решение |
+| Tool | Version | Notes |
 |---|---|---|
-| `execution of scripts is disabled` | политика PowerShell | `Set-ExecutionPolicy -Scope Process Bypass -Force` |
-| `cannot connect to PostgreSQL` | сервер не запущен | `E:\toolchains\start-postgres.ps1` |
-| порт 8080 занят | другой процесс | `CIPHER__SERVER__BIND=0.0.0.0:8081` |
-| `linker 'x86_64-w64-mingw32-gcc' not found` | mingw не в PATH | выполнить `. E:\toolchains\env.ps1` |
-| миграция не применяется | нет прав на `CREATE EXTENSION` | БД должна принадлежать суперпользователю (dev: `postgres`) |
+| Rust | 1.85+ | `rust-toolchain.toml` pins the channel |
+| Node.js | 22 LTS | Supabase CLI, site, desktop UI |
+| Supabase CLI | latest | `npm i -g supabase` or Scoop |
+| Docker Desktop | recent | only for the full local stack |
+| JDK | 21 | Android builds |
+| psql | 17 | local RLS runner |
+
+A hosted Free project is an accepted alternative to Docker for development.
+Create two projects: `cipher-talk-dev` and `cipher-talk-prod` (Free allows two
+active projects).
+
+## 2. First start
+
+```powershell
+git clone <repo>
+cd Cipher
+cp .env.example .env          # fill in project keys
+npm i -g supabase
+supabase login
+supabase link --project-ref <dev-ref>
+supabase db push              # apply migrations to the hosted dev project
+supabase functions deploy guest-session --no-verify-jwt
+supabase secrets set SUPABASE_JWT_SECRET=<project-jwt-secret>
+```
+
+Local stack instead of hosted:
+
+```powershell
+supabase start
+supabase db reset             # migrations + seed
+supabase functions serve
+```
+
+## 3. Daily commands
+
+```powershell
+just fmt-check                # cargo fmt --check
+just lint                     # clippy -D warnings
+just test                     # cargo test
+just db-reset                 # supabase db reset
+just db-test                  # pgTAP
+just db-lint                  # SQL lint
+just functions-serve          # Edge Functions locally
+.\tools\test-rls.ps1          # RLS without Docker (portable PostgreSQL)
+.\tools\ci.ps1                # everything above
+```
+
+## 4. Migrations
+
+- Files live in `supabase/migrations/` and are append-only.
+- Never edit an applied migration; add a new one.
+- Name: `YYYYMMDDHHMMSS_short_description.sql`.
+- Every new `public` table must enable RLS in the same migration and add a
+  negative pgTAP test.
+- Apply locally with `supabase db reset`; to a linked project with
+  `supabase db push`.
+
+## 5. Edge Functions
+
+```powershell
+supabase functions serve guest-session --no-verify-jwt
+supabase functions deploy guest-session --no-verify-jwt
+supabase secrets set SUPABASE_JWT_SECRET=<secret>
+supabase secrets list
+```
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected
+by the platform. Never put the service role key in a client app or in the
+repository.
+
+## 6. Database checks
+
+```sql
+-- tables without RLS (must be empty)
+select c.relname
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+
+-- policies per table
+select tablename, policyname, cmd, roles
+from pg_policies where schemaname = 'public'
+order by tablename, policyname;
+
+-- guest cleanup backlog
+select count(*) from public.guest_sessions where cleanup_after < now();
+
+-- database size
+select pg_size_pretty(pg_database_size(current_database()));
+```
+
+## 7. Backup and export
+
+Free plan has no automated backups. Before a risky migration:
+
+```powershell
+supabase db dump --data-only -f backup-data.sql
+supabase db dump --schema public -f backup-schema.sql
+```
+
+Store dumps outside the repository. Test restore on a scratch project at least
+once per release.
+
+## 8. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `supabase start` fails | Docker is not running | start Docker Desktop |
+| `db push` says migration exists | applied migration edited | restore the file, add a new migration |
+| `42501` on a normal query | RLS policy or grant missing | check `pg_policies` and table grants |
+| guest gets 401 after an hour | JWT expired | call `guest-session` refresh flow |
+| Realtime events missing | table not in the publication | `alter publication supabase_realtime add table ...` |
+| Edge Function 500 | missing secret | `supabase secrets list`, re-set |
+| project paused | 7 days without activity | restore in the dashboard; use Pro for production |
+
+## 9. Security checks before release
+
+1. No `service_role` key in client code, site bundle or git history.
+2. Every table has RLS and at least one negative test.
+3. Guest tokens expire and cannot be refreshed after cleanup.
+4. Attachment bucket is private; signed URLs are short-lived.
+5. Push payloads contain no plaintext by default.
+6. Site has CSP, no inline secrets, no third-party trackers.

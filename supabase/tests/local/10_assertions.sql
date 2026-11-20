@@ -1,0 +1,210 @@
+-- Local RLS assertions, used when Docker/Supabase CLI is unavailable.
+-- Run via: pwsh tools/test-rls.ps1
+--
+-- These mirror supabase/tests/0001_rls.test.sql but use plain SQL so they can
+-- run against a portable PostgreSQL with the local bootstrap.
+
+\set ON_ERROR_STOP on
+set search_path = public, extensions;
+
+create or replace function pg_temp.assert_eq(
+    p_actual  bigint,
+    p_expected bigint,
+    p_label   text
+) returns void
+language plpgsql
+as $$
+begin
+    if p_actual is distinct from p_expected then
+        raise exception 'ASSERT FAILED: % (expected %, got %)',
+            p_label, p_expected, p_actual;
+    end if;
+    raise notice 'ok: %', p_label;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Fixtures (as the migration owner, RLS bypassed)
+-- ---------------------------------------------------------------------------
+
+insert into auth.users (id, email, raw_user_meta_data) values
+    ('00000000-0000-0000-0000-0000000000a1', 'alice@example.com',
+     '{"display_name":"Alice"}'),
+    ('00000000-0000-0000-0000-0000000000b2', 'bob@example.com',
+     '{"display_name":"Bob"}');
+
+insert into public.accounts (id, kind) values
+    ('00000000-0000-0000-0000-0000000000c3', 'guest');
+insert into public.profiles (id, display_name) values
+    ('00000000-0000-0000-0000-0000000000c3', 'Guest');
+
+insert into public.devices (id, user_id, name, platform) values
+    ('00000000-0000-0000-0000-0000000000d1',
+     '00000000-0000-0000-0000-0000000000a1', 'Alice phone', 'android'),
+    ('00000000-0000-0000-0000-0000000000d2',
+     '00000000-0000-0000-0000-0000000000b2', 'Bob phone', 'android'),
+    ('00000000-0000-0000-0000-0000000000d3',
+     '00000000-0000-0000-0000-0000000000c3', 'Guest phone', 'android');
+
+insert into public.device_keys (
+    device_id, user_id, identity_key_public, signing_key_public,
+    signed_prekey_id, signed_prekey_public, signed_prekey_signature
+) values
+    ('00000000-0000-0000-0000-0000000000d1',
+     '00000000-0000-0000-0000-0000000000a1',
+     decode(repeat('11', 32), 'hex'), decode(repeat('12', 32), 'hex'),
+     1, decode(repeat('13', 32), 'hex'), decode(repeat('14', 64), 'hex')),
+    ('00000000-0000-0000-0000-0000000000d2',
+     '00000000-0000-0000-0000-0000000000b2',
+     decode(repeat('21', 32), 'hex'), decode(repeat('22', 32), 'hex'),
+     1, decode(repeat('23', 32), 'hex'), decode(repeat('24', 64), 'hex')),
+    ('00000000-0000-0000-0000-0000000000d3',
+     '00000000-0000-0000-0000-0000000000c3',
+     decode(repeat('31', 32), 'hex'), decode(repeat('32', 32), 'hex'),
+     1, decode(repeat('33', 32), 'hex'), decode(repeat('34', 64), 'hex'));
+
+insert into public.one_time_prekeys (device_id, key_id, public_key) values
+    ('00000000-0000-0000-0000-0000000000d1', 1, decode(repeat('41', 32), 'hex')),
+    ('00000000-0000-0000-0000-0000000000d2', 1, decode(repeat('42', 32), 'hex')),
+    ('00000000-0000-0000-0000-0000000000d3', 1, decode(repeat('43', 32), 'hex'));
+
+insert into public.guest_sessions (id, device_id) values
+    ('00000000-0000-0000-0000-0000000000c3',
+     '00000000-0000-0000-0000-0000000000d3');
+
+-- ---------------------------------------------------------------------------
+-- Alice
+-- ---------------------------------------------------------------------------
+
+set role authenticated;
+set request.jwt.claims =
+    '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select pg_temp.assert_eq((select count(*) from public.profiles), 1,
+    'profile: only own row is visible');
+select pg_temp.assert_eq((select count(*) from public.devices), 1,
+    'devices: only own row is visible');
+select pg_temp.assert_eq((select count(*) from public.device_keys), 3,
+    'device_keys: all public bundles are readable');
+select pg_temp.assert_eq((select count(*) from public.one_time_prekeys), 1,
+    'one_time_prekeys: only own prekeys are visible');
+select pg_temp.assert_eq((select count(*) from public.accounts), 1,
+    'accounts: only own account is visible');
+select pg_temp.assert_eq((select count(*) from public.guest_sessions), 0,
+    'guest_sessions: guest rows are hidden from regular users');
+
+do $$
+begin
+    begin
+        insert into public.devices (user_id, name, platform)
+        values ('00000000-0000-0000-0000-0000000000b2', 'evil', 'android');
+        raise exception 'ASSERT FAILED: devices: insert for another user succeeded';
+    exception
+        when insufficient_privilege then
+            raise notice 'ok: devices: cannot insert a device for another user';
+    end;
+end;
+$$;
+
+do $$
+declare n integer;
+begin
+    update public.profiles set display_name = 'Hacked'
+    where id = '00000000-0000-0000-0000-0000000000b2';
+    get diagnostics n = row_count;
+    if n <> 0 then
+        raise exception 'ASSERT FAILED: profiles: updated another profile';
+    end if;
+    raise notice 'ok: profiles: cannot update another profile';
+end;
+$$;
+
+do $$
+declare n integer;
+begin
+    delete from public.devices
+    where id = '00000000-0000-0000-0000-0000000000d2';
+    get diagnostics n = row_count;
+    if n <> 0 then
+        raise exception 'ASSERT FAILED: devices: deleted another device';
+    end if;
+    raise notice 'ok: devices: cannot delete another device';
+end;
+$$;
+
+do $$
+begin
+    begin
+        insert into public.device_keys (
+            device_id, user_id, identity_key_public, signing_key_public,
+            signed_prekey_id, signed_prekey_public, signed_prekey_signature
+        ) values (
+            '00000000-0000-0000-0000-0000000000d2',
+            '00000000-0000-0000-0000-0000000000a1',
+            decode(repeat('51', 32), 'hex'), decode(repeat('52', 32), 'hex'),
+            1, decode(repeat('53', 32), 'hex'), decode(repeat('54', 64), 'hex')
+        );
+        raise exception 'ASSERT FAILED: device_keys: write for another device succeeded';
+    exception
+        when insufficient_privilege then
+            raise notice 'ok: device_keys: cannot write keys for another device';
+    end;
+end;
+$$;
+
+do $$
+declare n integer;
+begin
+    update public.profiles set display_name = 'Alice Updated'
+    where id = '00000000-0000-0000-0000-0000000000a1';
+    get diagnostics n = row_count;
+    if n <> 1 then
+        raise exception 'ASSERT FAILED: profiles: owner could not update own profile';
+    end if;
+    raise notice 'ok: profiles: owner can update own profile';
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Guest
+-- ---------------------------------------------------------------------------
+
+set request.jwt.claims =
+    '{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated","is_guest":true}';
+
+select pg_temp.assert_eq((select count(*) from public.guest_sessions), 1,
+    'guest_sessions: guest sees own session');
+select pg_temp.assert_eq((select count(*) from public.profiles), 1,
+    'profiles: guest cannot read a regular user profile');
+
+-- ---------------------------------------------------------------------------
+-- Anonymous
+-- ---------------------------------------------------------------------------
+
+set role anon;
+set request.jwt.claims = '{}';
+
+do $$
+begin
+    begin
+        perform * from public.profiles;
+        raise exception 'ASSERT FAILED: anon can read profiles';
+    exception
+        when insufficient_privilege then
+            raise notice 'ok: anon: no table privileges on profiles';
+    end;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Service role
+-- ---------------------------------------------------------------------------
+
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+
+select pg_temp.assert_eq((select count(*) from public.profiles), 3,
+    'service_role: can read all profiles for maintenance');
+
+reset role;
+select 'RLS assertions passed' as result;

@@ -1,55 +1,113 @@
 # Cipher Talk
 
-Кроссплатформенный мессенджер со сквозным шифрованием (Signal-протокол).
+Cross-platform end-to-end encrypted messenger (Signal protocol).
 
-- **Сервер** — Rust, axum, PostgreSQL, Redis.
-- **Android** — Kotlin, Jetpack Compose, Material 3.
-- **Десктоп** — Rust + Tauri 2, UI на Svelte 5 + TypeScript.
-- **Сайт-витрина** — Astro (статический вывод).
-- **Криптоядро** — `cipher-core` (Rust): X3DH + Double Ratchet, одно для сервера-клиента, десктопа и Android (UniFFI).
+- **Backend** — Supabase: Auth, Postgres + RLS, Realtime, Storage, Edge
+  Functions. No self-hosted application server.
+- **Android** — Kotlin, Jetpack Compose, Material 3, Hilt, Room, supabase-kt.
+- **Desktop** — Rust + Tauri 2, Svelte 5 + TypeScript.
+- **Crypto** — `cipher-core` (Rust): X3DH + Double Ratchet, sender keys, file
+  encryption. Android uses UniFFI bindings to the same crate.
+- **Site** — Astro static export on Vercel.
 
-## Статус
+## Status
 
-| Этап | Содержание | Статус |
+| Stage | Content | Status |
 |---|---|---|
-| — | ТЗ, архитектура, план | ✅ готово, ждёт вашего утверждения |
-| 0 | Каркас monorepo, CI, docker-compose, миграции, healthcheck | ✅ собрано и проверено, ждёт приёмки |
-| 1 | Auth: гость + email/пароль, JWT, подтверждение email | ⏳ |
-| 2 | Чаты, сообщения, WebSocket, статусы, офлайн-очередь | ⏳ |
-| 3 | `cipher-core`: X3DH + Double Ratchet, тест-векторы | ⏳ |
-| 4 | Файлы и медиа (chunked upload, E2E) | ⏳ |
-| 5 | Голосовые звонки (WebRTC, STUN/TURN) | ⏳ |
-| 6 | Android-клиент | ⏳ |
-| 7 | Десктоп-клиент | ⏳ |
-| 8 | Сайт-витрина, релизная сборка | ⏳ |
+| — | Spec, architecture, data model, API, E2E protocol, threat model | ✅ |
+| 0 | Supabase skeleton, RLS foundation, guest JWT, CI, docs | ✅ implemented, awaiting acceptance |
+| 1 | Auth: guest, email/password, verification, reset | ⏳ next |
+| 2 | Chats, messages, RLS, Realtime, statuses, offline retry | ⏳ |
+| 3 | `cipher-core`: X3DH + Double Ratchet, test vectors | ⏳ |
+| 4 | Files: client-side encryption, chunks, resume | ⏳ |
+| 5 | Groups, roles, sender keys | ⏳ |
+| 6 | Presence, typing, read receipts, local search | ⏳ |
+| 7 | 1:1 audio calls | ⏳ |
+| 8 | Android client | ⏳ |
+| 9 | Desktop client (Tauri 2) | ⏳ |
+| 10 | Site on Vercel | ⏳ |
+| 11 | Hardening and release | ⏳ |
 
-## Документация
+The earlier self-hosted Rust server is preserved on branch `legacy/rust-server`
+and tag `legacy-stage1`. It is not part of the product.
 
-| Документ | Что внутри |
-|---|---|
-| [docs/00-spec.md](docs/00-spec.md) | Техническое задание: видение, объём v1, функциональные и нефункциональные требования |
-| [docs/01-architecture.md](docs/01-architecture.md) | Компоненты, потоки данных, границы доверия, деплой |
-| [docs/02-data-model.md](docs/02-data-model.md) | Полная схема PostgreSQL, индексы, партиционирование |
-| [docs/03-api.md](docs/03-api.md) | REST `/v1`, WebSocket-события, коды ошибок, лимиты |
-| [docs/04-e2e-protocol.md](docs/04-e2e-protocol.md) | X3DH, Double Ratchet, sender keys, файлы, верификация, смена пароля |
-| [docs/threat-model.md](docs/threat-model.md) | Модель угроз и что сервер видит, а что нет |
-| [docs/05-plan.md](docs/05-plan.md) | План этапов с критериями приёмки |
-| [docs/06-runbook.md](docs/06-runbook.md) | Как запустить, проверить и что делать при сбоях |
-| [docs/07-auth-design.md](docs/07-auth-design.md) | Дизайн этапа 1: состояния токенов, ротация refresh, равенство таймингов, тест-матрица |
-| [docs/08-messaging-design.md](docs/08-messaging-design.md) | Дизайн этапа 2: семантика доставки, выдача `seq`, WS-хаб, статусы, тесты |
-| [docs/adr/README.md](docs/adr/README.md) | Записи об архитектурных решениях (8 ADR) |
+## Repository layout
 
-## Быстрый старт (dev)
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-. E:\toolchains\env.ps1          # rust, mingw, postgres в PATH, DATABASE_URL
-cargo run -p cipher-server       # http://127.0.0.1:8080/health
+```
+apps/
+  android/            Kotlin + Compose client
+  desktop/            Tauri 2 + Svelte client
+  site/               Astro marketing site
+crates/
+  cipher-core/        crypto library (X3DH, Double Ratchet, sender keys)
+  cipher-proto/       shared wire types
+supabase/
+  config.toml         CLI configuration
+  migrations/         schema, RLS, triggers
+  functions/          Edge Functions (guest-session, later: fetch-bundle, push)
+  tests/              pgTAP RLS tests + local PostgreSQL mirror
+docs/                 architecture, data model, API, protocol, ADRs
+tools/                CI and config validators
 ```
 
-Подробно (включая проверку миграций и типичные ошибки) — [docs/06-runbook.md](docs/06-runbook.md).
-Полный запуск с БД и Redis — [deploy/docker-compose.yml](deploy/docker-compose.yml) (требует Docker).
+## Quick start (hosted development project)
 
-## Лицензия
+```powershell
+cp .env.example .env                      # fill in project URL and keys
+npm i -g supabase
+supabase login
+supabase link --project-ref <dev-ref>
+supabase db push
+supabase functions deploy guest-session --no-verify-jwt
+```
 
-Проприетарный код, стадия прототипа. Текст лицензии будет добавлен до публичного релиза.
+Local stack instead (requires Docker Desktop):
+
+```powershell
+supabase start
+supabase db reset
+supabase functions serve
+```
+
+## Checks
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+.\tools\test-rls.ps1          # RLS on a local PostgreSQL, no Docker
+.\tools\ci.ps1                # everything, including config validation
+```
+
+With the Supabase CLI and Docker: `supabase db reset`, `supabase test db`,
+`supabase db lint --level warning`.
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/00-spec.md](docs/00-spec.md) | Product specification (Russian, translation pending) |
+| [docs/01-architecture.md](docs/01-architecture.md) | Components, trust boundaries, delivery, migration path |
+| [docs/02-data-model.md](docs/02-data-model.md) | Tables, RLS rules, invariants |
+| [docs/03-api.md](docs/03-api.md) | Auth, PostgREST, Realtime, Edge Functions |
+| [docs/04-e2e-protocol.md](docs/04-e2e-protocol.md) | X3DH, Double Ratchet, sender keys, files (Russian) |
+| [docs/05-plan.md](docs/05-plan.md) | Stages and acceptance criteria |
+| [docs/06-runbook.md](docs/06-runbook.md) | Setup, migrations, troubleshooting, backup |
+| [docs/infra-limits.md](docs/infra-limits.md) | Free-tier limits, thresholds, escalation |
+| [docs/threat-model.md](docs/threat-model.md) | Threat model and what the server sees (Russian) |
+| [docs/roadmap.md](docs/roadmap.md) | Deferred features and their architectural hooks |
+| [docs/adr/README.md](docs/adr/README.md) | Architecture decision records |
+| [docs/09-supabase-transition-plan.md](docs/09-supabase-transition-plan.md) | Why and how the repository moved to Supabase |
+
+## Security notes
+
+- The service role key never ships to a client; only Edge Functions use it.
+- Every `public` table has RLS; the Stage 0 suite covers negative cases.
+- Messages and files are encrypted on the device before they reach Supabase.
+- Guest data is deleted 30 days after creation.
+- Free-plan limits are real: 50 MB per file and 1 GB total storage in v1.
+
+## License
+
+Proprietary, prototype stage. A license text will be added before public
+release.

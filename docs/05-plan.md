@@ -1,250 +1,207 @@
-# План разработки Cipher Talk v1
+# Development Plan
 
-Принцип: каждый этап заканчивается **работающим, проверяемым инкрементом**.
-После этапа — остановка, отчёт, подтверждение. Не начинаю следующий, пока
-предыдущий не принят.
+Principle: every stage ends with a working, verifiable increment. After each
+stage: report, stop, wait for approval.
 
-Оценки — в «человеко-днях» одного инженера; служат для приоритизации, не для обещаний.
+Estimates are in engineer-days for one person and are for prioritisation only.
 
-> Примечание: текст задания обрывается на критерии этапа 3. Этапы 3–8
-> реконструированы по остальным разделам (E2E, звонки, клиенты, сайт) и вынесены
-> на утверждение.
-
-| Этап | Содержание | Оценка | Статус |
+| Stage | Content | Estimate | Status |
 |---|---|---|---|
-| — | ТЗ, архитектура, схема БД, API, протокол, threat model | 3 | 🚧 на утверждении |
-| 0 | Каркас monorepo, CI, compose, миграции, healthcheck | 3 | ⏳ |
-| 1 | Auth: гость, email/пароль, JWT, подтверждение email | 5 | ⏳ |
-| 2 | Чаты, сообщения, WS, статусы, офлайн-очередь | 8 | ⏳ |
-| 3 | `cipher-core`: X3DH + Double Ratchet, тест-векторы | 10 | ⏳ |
-| 4 | Файлы и медиа: chunked upload, STREAM-шифрование | 6 | ⏳ |
-| 5 | Звонки: сигналинг, coturn, WebRTC-аудио | 6 | ⏳ |
-| 6 | Android-клиент | 15 | ⏳ |
-| 7 | Десктоп-клиент (Tauri 2) | 12 | ⏳ |
-| 8 | Сайт-витрина, релизные сборки, документация | 5 | ⏳ |
+| 0 | Supabase skeleton, RLS foundation, CI, docs | 3 | implemented, awaiting acceptance |
+| 1 | Auth: guest JWT, email/password, verification, reset | 5 | next |
+| 2 | Chats, messages, RLS, Realtime, statuses, offline retry | 8 | |
+| 3 | `cipher-core`: X3DH + Double Ratchet, test vectors | 10 | |
+| 4 | Files: client-side encryption, chunks, resume, preview | 6 | |
+| 5 | Groups, roles, sender keys | 6 | |
+| 6 | Presence, typing, read receipts, local search | 5 | |
+| 7 | 1:1 audio calls (WebRTC + free TURN) | 6 | |
+| 8 | Android client | 15 | |
+| 9 | Desktop client (Tauri 2) | 12 | |
+| 10 | Site on Vercel, privacy policy, downloads | 5 | |
+| 11 | Hardening: RLS review, limits, a11y, RU/EN, release | 8 | |
 
----
+## Stage 0. Skeleton
 
-## Этап 0. Каркас
+Delivered:
 
-**Задачи**
+- legacy Rust server archived on branch `legacy/rust-server`, tag
+  `legacy-stage1`;
+- repository restructured to `apps/`, `crates/`, `supabase/`, `docs/`;
+- `supabase/config.toml`, migration with accounts/profiles/devices/device_keys/
+  one-time prekeys/guest sessions, RLS on every table;
+- pgTAP suite and a local PostgreSQL mirror (`tools/test-rls.ps1`);
+- `guest-session` Edge Function with rate limiting and 30-day cleanup;
+- CI: Rust, `supabase db reset`, `supabase test db`, `supabase db lint`,
+  config validation;
+- `docs/infra-limits.md`, architecture, data model, API, runbook, ADRs.
 
-- monorepo: `crates/cipher-proto`, `crates/cipher-core` (заглушка), `server/`,
-  `clients/android` (Gradle-скелет), `clients/desktop` (Tauri-скелет), `site/`,
-  `deploy/`, `docs/`.
-- `server`: axum, конфиг из env (валидация), tracing JSON, `GET /health`,
-  `GET /health/ready`, graceful shutdown, CORS, лимит тела, request-id middleware.
-- наблюдаемость: `/metrics` на отдельном порту (Prometheus text exposition),
-  счётчик и гистограмма HTTP-запросов по шаблону маршрута; заготовка стека
-  Prometheus + Grafana (профиль `monitoring`, 5 алертов, дашборд).
-- тесты на реальной БД: применение миграций, идемпотентность, наличие расширений,
-  `SELECT 1` для readiness (пропускаются, если `DATABASE_URL` не задан).
-- SQLx: пул, `migrate!` при старте, `0001_extensions.sql` + функция партиций.
-- `deploy/docker-compose.yml`: postgres, redis, server; healthchecks; `.env.example`.
-- CI `.github/workflows/ci.yml`: `fmt --check`, `clippy -D warnings`, `test`,
-  `cargo deny`, сборка сайта; кэш cargo.
-- `.gitignore` (по результатам ревью: `build/`, `keystore.properties`,
-  `secrets.properties`, `*.hprof`, `Thumbs.db`), `rust-toolchain.toml`, `rustfmt.toml`,
-  `justfile`/`Makefile` с командами `dev`, `test`, `lint`, `migrate`.
+Acceptance:
 
-**Критерии приёмки**
+1. `supabase db reset` applies all migrations on a clean database and is
+   idempotent.
+2. `supabase test db` is green; every table has RLS and a negative test.
+3. `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` are green.
+4. CI is green on a pull request.
+5. `docs/infra-limits.md` contains verified numbers and an escalation path.
+6. No secrets in the repository; `.env.example` lists every variable.
+7. README describes setup in five commands.
 
-1. `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` — зелёные.
-2. `cargo run -p cipher-server` поднимается без БД (режим `--no-db`?) — нет; сервер
-   требует БД, но `GET /health` отвечает 200 до подключения к БД (liveness),
-   `/health/ready` — 503 пока БД недоступна, 200 после.
-3. Миграции применяются на чистой БД идемпотентно (повторный запуск — no-op).
-4. `python tools/validate-configs.py` — 0 ошибок: YAML валиден, compose проходит
-   официальную схему compose-spec, healthcheck/условия `depends_on`/тома на месте,
-   Dockerfile многостадийный и без root. (`docker compose config` требует Docker,
-   который на dev-машине не установлен — валидатор заменяет эту проверку.)
-5. `cargo deny check` — advisories/bans/licenses/sources зелёные (проверено локально
-   на `cargo-deny 0.22.0`); собственные крейты помечены `publish = false` и не
-   требуют SPDX-лицензии.
-6. README описывает запуск за 5 команд.
+## Stage 1. Authentication
 
-## Этап 1. Аутентификация
+- Supabase Auth: email + password, confirmation, recovery, password change.
+- Guest token refresh and upgrade to a registered account without losing
+  `accounts.id`, chats or devices.
+- Device registration, list, revoke; prekey upload and rotation.
+- `fetch-bundle` Edge Function: atomically consume one OPK, never return the
+  same key twice.
+- Rate limits on guest and auth endpoints.
 
-**Задачи**
+Acceptance:
 
-- дизайн (как именно): [docs/07-auth-design.md](07-auth-design.md) — состояния
-  токенов, ротация refresh, равенство таймингов, rate limiter, тест-матрица.
-- `0002_auth.sql`, `0007_audit.sql`.
-- `POST /auth/guest`, `register`, `verify-email`, `login`, `refresh`, `logout`,
-  `password/forgot|reset|change`, `upgrade`.
-- Argon2id (параметры из ТЗ), dummy-hash для защиты от enumerate и таймингов.
-- JWT: access 15 мин (алгоритм — открытый вопрос в дизайне: EdDSA или ES256),
-  refresh 30 дней с ротацией и отзывом семьи.
-- Устройства: регистрация, список, отзыв, prekeys (push/fetch bundle).
-- Rate limiting на auth-роуты.
-- Тесты: интеграционные на `sqlx::test` (уникальная БД на тест) + unit на JWT/пароли.
+1. Register → confirm → login → refresh rotation works.
+2. Reusing an old refresh token revokes the family.
+3. Guest upgrade keeps `accounts.id`, chats and devices.
+4. `fetch-bundle` never returns the same OPK twice under concurrency.
+5. Logs contain no password, token or raw email.
 
-**Критерии приёмки**
+## Stage 2. Chats and messages (null cipher)
 
-1. API-тесты: регистрация → подтверждение → вход → refresh-ротация → повтор
-   использования старого refresh отзывает семью (401 на следующий запрос).
-2. Гость → апгрейд сохраняет `user_id`, чаты и устройства.
-3. `login` для несуществующего email: тот же код и время ответа (±10 мс на 100 прогонов).
-4. `GET /keys/{id}` выдаёт бандл, вторая выдача не отдаёт ту же OPK.
-5. Логи не содержат ни пароля, ни токенов, ни email в открытом виде (маска `a***@b.c`).
+- `chats`, `chat_members`, `messages`, `message_state` with RLS.
+- Atomic per-chat `seq`; idempotency via `(chat_id, client_nonce)`.
+- Realtime `message.new`; catch-up by `seq` after reconnect.
+- Delivery/read receipts; edit/delete/reactions/replies.
+- Direct chat uniqueness; group roles and 1000-member limit.
+- Dev-only `null-cipher` mode for integration tests.
 
-## Этап 2. Чаты и сообщения (null-cipher)
+Acceptance:
 
-**Задачи**
+1. Two clients exchange messages with p95 < 300 ms locally.
+2. A repeated `client_nonce` returns the same message and `seq`.
+3. A client offline for 100 messages receives all of them in order.
+4. Negative tests prove a member cannot delete another member's message.
+5. `seq` has no gaps with 50 concurrent senders.
 
-- дизайн доставки: [docs/08-messaging-design.md](08-messaging-design.md) —
-  гарантии, выдача `seq`, догон по курсорам, WS-хаб и backpressure.
-- `0003_chats.sql`, `0004_messages.sql`, партиции на 3 месяца вперёд + ежедневная задача.
-- CRUD чатов, участники, роли, инвайты, лимит 1000.
-- Сообщения: отправка с `client_nonce` (идемпотентность через `message_nonces`),
-  атомарный `seq`, история с пагинацией, правка, удаление, реакции, ответы.
-- WebSocket-хаб: `hello`/`ready`/`cursors`, fan-out через Redis pub/sub,
-  presence, typing, ack/read, переподключение и replay.
-- Офлайн: `message_receipts`, replay по `seq` при подключении.
-- Режим `null-cipher`: сервер `hex`-декодирует «шифротекст» как есть (только dev,
-  флаг `CIPHER__DEV__NULL_CIPHER=true`, в релизной сборке выключен и покрыт тестом).
-- Push: заготовка FCM-отправки (data-only), выключена по умолчанию.
+## Stage 3. `cipher-core`
 
-**Критерии приёмки**
+- X3DH, Double Ratchet with AES-256-GCM, HKDF-SHA256, X25519.
+- Sender keys for groups; file encryption (STREAM); verification helpers.
+- Deterministic test-vector generator; vectors committed to git.
+- UniFFI bindings for Kotlin; cross-platform vector test.
+- Property tests: nonce never repeats, `decrypt(encrypt(x)) == x`.
 
-1. Два тестовых клиента (Rust-интеграционный тест) обмениваются сообщениями,
-   p95 задержки < 200 мс на локальной машине.
-2. Повторный POST с тем же `client_nonce` не создаёт дубль и возвращает тот же `seq`.
-3. Клиент, отключённый на 100 сообщений, получает все после `hello` в правильном порядке.
-4. Групповой чат: добавление/удаление/выход, права проверены негативными тестами
-   (member не может удалять чужие сообщения).
-5. `seq` не имеет дыр при параллельной отправке 50 клиентов (тест на 1000 сообщений).
+Acceptance:
 
-## Этап 3. `cipher-core`: X3DH + Double Ratchet
+1. `cargo test -p cipher-core` green, key modules ≥ 85% coverage.
+2. Vectors are stable byte-for-byte on another machine.
+3. Kotlin reads the same vectors through UniFFI and passes.
+4. Negative vectors return the exact expected errors.
+5. Secrets zeroize on drop.
 
-**Задачи**
+## Stage 4. Files
 
-- Примитивы (`x25519-dalek`, `ed25519-dalek`, `chacha20poly1305` XChaCha, `hkdf`, `sha2`,
-  `hmac`, `argon2`, `zeroize`, `subtle`).
-- `keys.rs`, `x3dh.rs`, `ratchet.rs`, `senderkey.rs`, `envelope.rs`,
-  `filecrypto.rs`, `localcrypto.rs`, `verify.rs`.
-- Сериализация состояния (`testvec` feature) и генератор векторов `xtask gen-vectors`.
-- Тесты: 100 сообщений подряд, out-of-order до 1000, `MAX_SKIP`, replay,
-  подмена тега, sender key ротация, STREAM-файл, KDF-векторы.
-- UniFFI-обвязка: `cipher-core-uniffi` → Kotlin-биндинги, CI-сборка 4 ABI
-  (после Этапа 6 — реальная проверка на устройстве).
-- Формальная проверка инвариантов: property-тесты (`proptest`) на «никогда не
-  повторяется nonce», «decrypt(encrypt(x)) == x».
+- Client-side encryption before upload; key inside the encrypted message.
+- Chunked, resumable upload (6 MB chunks), progress, preview.
+- Hard cap 50 MB per file, 1 GB total; quota shown in UI.
+- SHA-256 verification; Range downloads; delete on message deletion.
 
-**Критерии приёмки**
+Acceptance:
 
-1. `cargo test -p cipher-core` зелёный, покрытие ключевых модулей ≥ 85%.
-2. Тест-векторы зафиксированы в git; повторная генерация на другой машине даёт
-   байт-в-байт те же файлы (тест `vectors_are_stable`).
-3. Kotlin-тест читает те же векторы через UniFFI и проходит (эмулятор x86_64 + arm64).
-4. Негативные векторы дают ровно ожидаемые ошибки (`ReplayDetected`, `TooManySkipped`,
-   `DecryptFailed`).
-5. `cargo deny` не находит уязвимых зависимостей; секреты `Zeroize` — тест на
-   обнуление после `Drop`.
+1. 50 MB file round-trip, decrypted SHA-256 matches.
+2. Interruption at 60% resumes only missing chunks.
+3. A user cannot read another user's attachment metadata.
+4. The database stores no file name or MIME type.
 
-## Этап 4. Файлы и медиа
+## Stage 5. Groups
 
-**Задачи**
+- Create/leave, roles, invitations, 1000-member limit.
+- Sender-key distribution and rotation on membership change.
+- Admin moderation: remove member, delete message for everyone.
 
-- `0005_uploads.sql`, `StorageBackend` (fs), upload init/chunk/complete, докачка,
-  битовая карта, квоты, sha256-проверка, Range-скачивание.
-- Клиентская часть: STREAM-шифрование, превью, прогресс, возобновление.
-- Метаданные файла — только внутри шифротекста; сервер не знает имён.
-- Лимиты: 2 ГиБ, 4 МиБ чанк, 20 ГиБ квота; 3 параллельные загрузки.
-- Тесты: докачка после обрыва, двойной `complete`, превышение квоты, битый чанк.
+Acceptance:
 
-**Критерии приёмки**
+1. Role matrix covered by negative tests.
+2. Membership change rotates the sender key.
+3. A 1000-member group stays within Realtime limits.
 
-1. Файл 50 МиБ: загрузка, скачивание, расшифровка, sha256 совпадает.
-2. Обрыв на 60% → повтор → докачиваются только недостающие чанки (проверено по метрике).
-3. `GET /attachments/{id}` возвращает 404 для чужого вложения.
-4. Сервер не знает имени файла: в БД нет ни одного поля с именем (тест и review).
+## Stage 6. Presence and search
 
-## Этап 5. Звонки
+- Presence, typing, read receipts with throttling.
+- Local search over decrypted messages (Room FTS / SQLite FTS5).
+- No server-side plaintext index.
 
-**Задачи**
+Acceptance:
 
-- `0006_calls.sql`, REST `/calls`, WS-события `call.*`, пересылка SDP/ICE.
-- coturn в compose, временные TURN-креденшелы (HMAC), STUN.
-- Desktop: `cipher-rtc` на `webrtc-rs` + `cpal` (аудио), тестовый сигналинг.
-- Android: `io.github.webrtc-sdk:android`, аудио-звонок.
-- Верификация отпечатка DTLS + подпись SDP.
+1. Typing is throttled to 1 event per 3 s.
+2. Presence disappears within 60 s after disconnect.
+3. Search works offline and never sends a query to the server.
 
-**Критерии приёмки**
+## Stage 7. Audio calls
 
-1. Два клиента (desktop + Android, в локальной сети) устанавливают аудиозвонок,
-   слышат друг друга; длительность записана в `call_log`.
-2. Через TURN (NAT-симуляция: отключён прямой UDP) звонок устанавливается.
-3. Отклонение/таймаут 30 с → `missed`, корректная запись в БД.
-4. Подмена отпечатка DTLS → предупреждение в UI (тест на клиенте).
+- Realtime signalling: invite/accept/reject/end, SDP/ICE relay.
+- WebRTC peer-to-peer, free STUN + TURN.
+- DTLS-SRTP fingerprint verification in the UI.
 
-## Этап 6. Android-клиент
+Acceptance:
 
-**Задачи**
+1. 1:1 call works directly and through TURN.
+2. Reject and 30 s timeout produce the correct call state.
+3. A changed DTLS fingerprint triggers a warning.
 
-- Проект: Kotlin 2.x, Compose BOM, Hilt, Room (+FTS4), DataStore, ktor-client WS,
-  OkHttp REST, kotlinx.serialization, UniFFI-биндинги.
-- MVVM + Clean: `ui/`, `domain/`, `data/` (repository, local, remote), `keystore/`.
-- Экраны: онбординг (гость/вход/регистрация), список чатов, переписка,
-  профиль, настройки, создание группы, поиск, звонок, просмотр файлов.
-- i18n: `values/strings.xml` (en) + `values-ru/`; проверка в CI на хардкод.
-- Тема: Material 3, dark/light, dynamic color на Android 12+.
-- Уведомления: FCM data-only + локальная сборка, канал с настройкой «скрывать текст».
-- Доступность: contentDescription, размеры тапов, TalkBack.
-- Минимум SDK 26, target — актуальный; разрешения с объяснением в UI.
+## Stage 8. Android
 
-**Критерии приёмки**
+- Kotlin 2.x, Compose, Material 3, Hilt, MVVM + Clean, Room, DataStore.
+- supabase-kt Auth/Realtime/Storage; UniFFI crypto.
+- Offline-first outbox; FCM data-only push with hidden preview by default.
+- RU/EN resources, no hardcoded strings; min SDK 26.
 
-1. Сборка `assembleRelease` + `lint` без ошибок; APK ≤ 25 МБ (arm64+armv7).
-2. Сценарий гостя: создание чата, приглашение, обмен текстом и фото, звонок.
-3. Второе устройство не видит гостевые данные (ограничение соблюдено).
-4. Перезапуск приложения: история на месте, непрочитанные сохранены.
-5. Локализация: русский и английский, переключение без перезапуска.
-6. `CryptoInteropTest` проходит на эмуляторе и физическом устройстве.
+Acceptance:
 
-## Этап 7. Десктоп-клиент
+1. `assembleRelease` and `lint` pass; APK ≤ 25 MB.
+2. Guest scenario: create chat, invite, text, photo, call.
+3. Restart preserves history and unread state.
+4. RU/EN switch without restart.
+5. Crypto interop test passes on emulator and device.
 
-**Задачи**
+## Stage 9. Desktop
 
-- Tauri 2 + Svelte 5 + TS + Tailwind: те же экраны, адаптивная вёрстка.
-- Rust-сторона: `cipher-core`, SQLite (sqlx migrate), WS-клиент, tray, hotkeys,
-  автозапуск (опция), системные уведомления, офлайн-очередь.
-- Шифрование локальной БД (SQLCipher → `rusqlite`+`sqlcipher`, или шифрованные поля).
-- i18n: JSON-словари RU/EN.
-- Сборки: Windows (`msi`), macOS (`dmg`), Linux (`deb`/`AppImage`).
+- Tauri 2, Svelte 5 + TypeScript, Tailwind.
+- Rust core: `cipher-core`, sync, SQLite with encryption at rest.
+- Tray, hotkeys, system notifications, autostart option.
+- Windows/macOS/Linux builds.
 
-**Критерии приёмки**
+Acceptance:
 
-1. `cargo tauri build` на Windows и Linux проходит (macOS — в CI, если доступен runner).
-2. Обмен сообщениями между Android и десктопом с корректной расшифровкой.
-3. Трей, горячие клавиши, автозапуск — работают.
-4. Локальная БД на диске зашифрована (тест: `strings` по файлу не находит текста сообщений).
+1. `cargo tauri build` passes on Windows and Linux.
+2. Android ↔ desktop message exchange decrypts correctly.
+3. Tray, hotkeys and autostart work.
+4. `strings` on the local database finds no message text.
 
-## Этап 8. Сайт-витрина
+## Stage 10. Site
 
-**Задачи**
+- Astro + Tailwind, static export to Vercel.
+- Hero, features, encryption explainer, downloads, privacy, FAQ, changelog.
+- Honest threat model: what Supabase sees.
+- SEO, OG images, sitemap, robots, favicon, RU/EN.
 
-- Astro + Tailwind: hero, возможности, «как работает шифрование» (схема),
-  скачать (кнопки с версиями из JSON-манифеста), приватность (из threat model),
-  инструкции, FAQ, changelog, контакты.
-- SEO: метатеги, OG-изображения, `sitemap.xml`, `robots.txt`, ЧПУ, скорость
-  Lighthouse ≥ 95.
-- i18n RU/EN для витрины.
-- Деплой: статика (nginx) в compose, отдельный домен.
+Acceptance:
 
-**Критерии приёмки**
+1. Lighthouse Performance/SEO/Accessibility ≥ 95.
+2. Download buttons point to current artifacts with version and checksum.
+3. Privacy page matches `docs/threat-model.md`.
+4. Works at 320–2560 px, usable without JS.
 
-1. `astro build` → статика, Lighthouse Performance/SEO/Accessibility ≥ 95.
-2. Все кнопки скачивания ведут на актуальные артефакты с подписью версии.
-3. Страница приватности дословно соответствует `threat-model.md`.
-4. Работает без JS (кроме мелочей), адаптивно на 320…2560 px.
+## Stage 11. Hardening
 
----
+- RLS review with negative tests for every table and policy branch.
+- Load test within Free limits; documented throttling.
+- Security checklist: token storage, XSS/CSRF on the site, key export only on
+  explicit action, rate limits.
+- Accessibility pass, RU/EN completeness, release checklist.
+- Migration guide from Free to Pro/self-hosted.
 
-## Сквозные требования к каждому этапу
+Acceptance:
 
-1. **Отчёт**: что сделано, что проверено командой и её выводом, что не сделано и почему.
-2. **Не ломать предыдущее**: все тесты предыдущих этапов остаются зелёными.
-3. **Документация**: изменение контракта → правка `docs/03-api.md`/`04-e2e-protocol.md` в том же коммите.
-4. **Безопасность**: никаких секретов в репозитории; `cargo deny`/`cargo audit` зелёные.
-5. **Миграции только вперёд**: правка применённой миграции запрещена.
+1. 100% of tables have RLS and tests.
+2. Load test stays within the limits in `docs/infra-limits.md`.
+3. Release checklist signed off; backup/export tested.
+4. `docs/roadmap.md` lists everything deferred from v1.

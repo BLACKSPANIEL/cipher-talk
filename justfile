@@ -1,53 +1,69 @@
-# Cipher Talk — dev-команды. Требует `just`: https://github.com/casey/just
+# Cipher Talk — dev commands. Requires `just`: https://github.com/casey/just
 set shell := ["pwsh", "-NoProfile", "-Command"]
 
-# Показать список команд
+# List commands
 default:
     @just --list
 
-# Собрать всё
+# Build the Rust workspace
 build:
     cargo build --workspace
 
-# Запустить сервер локально (нужен .env или переменные окружения)
-dev:
-    cargo run -p cipher-server
-
-# Все тесты
+# Run all Rust tests
 test:
     cargo test --workspace --all-features
 
-# Быстрая проверка без сборки артефактов
+# Fast type check
 check:
     cargo check --workspace --all-targets
 
-# Форматирование
+# Format
 fmt:
     cargo fmt --all
 
-# Проверка форматирования (как в CI)
+# Format check (CI)
 fmt-check:
     cargo fmt --all -- --check
 
-# Линт (как в CI)
+# Lint (CI)
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-# Уязвимости и лицензии (требует установленного cargo-deny)
+# Dependency advisories, licenses, sources
 deny:
     cargo deny check
 
-# Применить миграции вручную (если сервер не делает этого при старте)
-migrate:
-    sqlx migrate run --source server/migrations
+# Start the local Supabase stack (requires Docker)
+supabase-up:
+    supabase start
 
-# Поднять dev-БД, Redis и сервер в контейнерах
-docker-up:
-    docker compose -f deploy/docker-compose.yml up --build
+# Stop the local Supabase stack
+supabase-down:
+    supabase stop
 
-# Остановить контейнеры и удалить тома
-docker-down:
-    docker compose -f deploy/docker-compose.yml down -v
+# Reset the local database and apply all migrations + seed
+db-reset:
+    supabase db reset
 
-# Полная проверка перед коммитом
-verify: fmt-check lint test
+# Apply migrations to a linked project
+db-push:
+    supabase db push
+
+# Run pgTAP database tests
+db-test:
+    supabase test db
+
+# Lint SQL migrations and policies
+db-lint:
+    supabase db lint --level warning
+
+# Serve Edge Functions locally
+functions-serve:
+    supabase functions serve
+
+# Build the marketing site
+site-build:
+    npm --prefix apps/site run build
+
+# Full local verification before commit
+verify: fmt-check lint test db-lint

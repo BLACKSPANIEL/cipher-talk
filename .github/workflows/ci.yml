@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [master, main]
   pull_request:
 
 concurrency:
@@ -17,23 +17,6 @@ jobs:
   rust:
     name: rust (fmt, clippy, test)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: cipher
-          POSTGRES_PASSWORD: cipher
-          POSTGRES_DB: cipher_talk
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U cipher -d cipher_talk"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgres://cipher:cipher@localhost:5432/cipher_talk
-      CIPHER__ENV: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -53,21 +36,41 @@ jobs:
       - name: test
         run: cargo test --workspace --all-features
 
-      - name: migrations are idempotent
-        run: |
-          set -eu
-          cargo build -p cipher-server
-          # Первый запуск применяет миграции; процесс завершается по таймауту.
-          timeout 25 ./target/debug/cipher-server || true
-          first=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM _sqlx_migrations")
-          timeout 25 ./target/debug/cipher-server || true
-          second=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM _sqlx_migrations")
-          echo "migrations: $first -> $second"
-          [ "$first" = "$second" ] || { echo "migrations are not idempotent"; exit 1; }
-          psql "$DATABASE_URL" -c "SELECT key, value FROM schema_meta ORDER BY key;"
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  supabase:
+    name: supabase (db reset, RLS tests, lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: start local stack
+        run: supabase start
+
+      - name: apply migrations and seed
+        run: supabase db reset
+
+      - name: RLS and domain tests
+        run: supabase test db
+
+      - name: SQL lint
+        run: supabase db lint --level warning
+
+      - name: stop stack
+        if: always()
+        run: supabase stop --no-backup
 
   configs:
-    name: configs (compose, workflow, Dockerfile)
+    name: configs and secrets
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,35 +80,37 @@ jobs:
           python-version: "3.12"
 
       - name: install deps
-        run: pip install pyyaml jsonschema
+        run: pip install pyyaml
 
-      # Проверяет синтаксис и инварианты compose/workflow/Dockerfile без Docker.
-      # Публикация портов postgres/redis — осознанное dev-удобство, поэтому не --strict.
-      - name: validate configs
-        run: python tools/validate-configs.py
+      - name: validate
+        run: python tools/validate-configs.py --strict
 
-  deny:
-    name: cargo deny
+  site:
+    name: site build
     runs-on: ubuntu-latest
+    if: hashFiles('apps/site/package.json') != ''
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: actions/setup-node@v4
         with:
-          command: check advisories licenses sources
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/site/package-lock.json
+      - run: npm ci
+        working-directory: apps/site
+      - run: npm run build
+        working-directory: apps/site
 
-  docs:
-    name: docs links
+  android:
+    name: android checks
     runs-on: ubuntu-latest
+    if: hashFiles('apps/android/settings.gradle.kts') != ''
     steps:
       - uses: actions/checkout@v4
-      - name: every docs file is linked
-        run: |
-          set -eu
-          for f in docs/*.md; do
-            base=$(basename "$f")
-            grep -rq "$base" README.md docs/ || { echo "ERROR: $f is not linked"; exit 1; }
-          done
-          for f in docs/adr/[0-9]*.md; do
-            base=$(basename "$f")
-            grep -q "$base" docs/adr/README.md || { echo "ERROR: $f missing in docs/adr/README.md"; exit 1; }
-          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew lint test
+        working-directory: apps/android

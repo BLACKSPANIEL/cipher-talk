@@ -27,14 +27,20 @@ desktop.ini
 *.rs.bk
 *.pdb
 
-# Node / сайт
+# Node / site / desktop UI
 node_modules/
-/site/dist/
-/site/.astro/
+**/node_modules/
+**/dist/
+**/.astro/
 pnpm-debug.log*
 npm-debug.log*
 
-# Секреты и подпись — никогда в git
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# Secrets and signing — never in git
 /keystore.properties
 keystore.properties
 signing.properties
@@ -48,24 +54,24 @@ secrets.properties
 *.pem
 google-services.json
 
-# Локальные БД и данные dev-окружения
+# Local databases and dev data
 *.sqlite
 *.sqlite3
 *.db
 /data/
 /var/
 
-# Кэш валидатора конфигов
+# Config validator cache
 /tools/.cache/
 __pycache__/
 
-# Логи и дампы
+# Logs and dumps
 *.log
 hs_err_pid*.log
 replay_pid*.log
 *.hprof
 
-# Артефакты сборки, если их положили вне build/
+# Build artifacts placed outside build/
 *.apk
 *.aab
 *.aar

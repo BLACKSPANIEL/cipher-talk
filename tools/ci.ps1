@@ -1,14 +1,10 @@
-﻿# Локальный «CI»: те же проверки, что в GitHub Actions, одной командой.
+﻿# Local CI: the same checks as GitHub Actions in one command.
 #
-#   .\tools\ci.ps1            # все проверки
-#   .\tools\ci.ps1 -Quick     # без cargo-deny (медленный, качает advisory-db)
-#   .\tools\ci.ps1 -Strict    # предупреждения валидатора = ошибка
+#   .\tools\ci.ps1            # all checks
+#   .\tools\ci.ps1 -Quick     # skip cargo-deny (slow, downloads advisory-db)
+#   .\tools\ci.ps1 -Strict    # validator warnings become errors
 #
-# Код возврата 0 — всё зелено; 1 — есть упавший шаг (имя печатается в конце).
-#
-# Особенность: `cargo deny check` обновляет advisory-базу из сети. Сетевой сбой
-# выглядит как «deny упал», хотя код в порядке, поэтому этот шаг повторяется
-# один раз, а при ошибке печатается хвост вывода для диагноза.
+# Exit code 0 — everything is green; 1 — at least one step failed.
 
 param(
     [switch]$Quick,
@@ -30,7 +26,7 @@ $python = 'C:\Users\seryu\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\pyt
 if (-not (Test-Path $python)) { $python = 'python' }
 
 $results = [System.Collections.Generic.List[object]]::new()
-$interesting = '^test result:|^advisories ok|^error\[|^ок:|^ERROR |^WARN  |^провалено'
+$interesting = '^test result:|^advisories ok|^error\[|^ok:|^ERROR |^WARN  |^failed:|^RLS tests passed'
 
 function Step {
     param(
@@ -46,7 +42,7 @@ function Step {
     $code = $LASTEXITCODE
 
     if ($code -ne 0 -and $Retry) {
-        Write-Host '  повтор шага (возможен сетевой сбой при обновлении advisory-db)' -ForegroundColor Yellow
+        Write-Host '  retrying (possible network failure while updating advisory-db)' -ForegroundColor Yellow
         & $Action *> $log
         $code = $LASTEXITCODE
     }
@@ -56,7 +52,7 @@ function Step {
             Select-String -Pattern $interesting -CaseSensitive |
             ForEach-Object { $_.Line }
         if ($code -ne 0) {
-            Write-Host '  --- хвост вывода ---' -ForegroundColor DarkGray
+            Write-Host '  --- tail ---' -ForegroundColor DarkGray
             Get-Content $log | Select-Object -Last 12 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
         }
         Remove-Item $log -ErrorAction SilentlyContinue
@@ -91,17 +87,26 @@ Step 'validate configs' {
     & $python @arguments
 }
 
-Write-Host "`n=== итог ===" -ForegroundColor Cyan
+if ($env:DATABASE_URL -and (Get-Command psql -ErrorAction SilentlyContinue)) {
+    Step 'RLS tests (local PostgreSQL)' {
+        & .\tools\test-rls.ps1
+    }
+}
+else {
+    Write-Host "`n=== RLS tests skipped (DATABASE_URL or psql is unavailable) ===" -ForegroundColor Yellow
+}
+
+Write-Host "`n=== summary ===" -ForegroundColor Cyan
 $results | ForEach-Object {
     $mark = if ($_.Code -eq 0) { 'OK  ' } else { 'FAIL' }
     $color = if ($_.Code -eq 0) { 'Green' } else { 'Red' }
-    Write-Host ("{0} {1,-28} {2,6}s" -f $mark, $_.Step, $_.Seconds) -ForegroundColor $color
+    Write-Host ("{0} {1,-32} {2,6}s" -f $mark, $_.Step, $_.Seconds) -ForegroundColor $color
 }
 
 $failed = @($results | Where-Object { $_.Code -ne 0 })
 if ($failed.Count -gt 0) {
-    Write-Host ("`nпровалено шагов: {0}" -f $failed.Count) -ForegroundColor Red
+    Write-Host ("`nfailed steps: {0}" -f $failed.Count) -ForegroundColor Red
     exit 1
 }
-Write-Host "`nвсе проверки прошли" -ForegroundColor Green
+Write-Host "`nall checks passed" -ForegroundColor Green
 exit 0
