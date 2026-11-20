@@ -202,6 +202,76 @@ def check_compose_schema(compose: dict) -> None:
         err(f"compose-spec: {location}: {problem.message}")
 
 
+def check_monitoring() -> None:
+    """Мониторинг: YAML/JSON валидны, ссылки на метрики и uid согласованы."""
+    monitoring = ROOT / "deploy" / "monitoring"
+    if not monitoring.exists():
+        warn("нет deploy/monitoring — стек мониторинга не настроен")
+        return
+
+    prometheus = load_yaml(monitoring / "prometheus.yml")
+    if prometheus:
+        jobs = {j.get("job_name") for j in (prometheus.get("scrape_configs") or [])}
+        if "cipher-server" not in jobs:
+            err(f"{prometheus_path()}: нет job `cipher-server`")
+        for job in prometheus.get("scrape_configs") or []:
+            if job.get("job_name") == "cipher-server":
+                if job.get("metrics_path") != "/metrics":
+                    err(f"{prometheus_path()}: metrics_path должен быть /metrics")
+                targets = (job.get("static_configs") or [{}])[0].get("targets") or []
+                if not any(t.endswith(":9090") for t in targets):
+                    err(f"{prometheus_path()}: target должен указывать на порт метрик 9090")
+
+    alerts = load_yaml(monitoring / "alerts.yml")
+    if alerts:
+        allowed_prefixes = ("cipher_", "up", "sum", "histogram_quantile", "rate", "on", "and", "(")
+        for group in alerts.get("groups") or []:
+            for rule in group.get("rules") or []:
+                expr = (rule.get("expr") or "").strip()
+                if not expr:
+                    err(f"alerts.yml: у правила {rule.get('alert')} пустой expr")
+                    continue
+                if "cipher_" not in expr and "up{" not in expr:
+                    err(
+                        f"alerts.yml: правило {rule.get('alert')} не использует "
+                        f"метрики сервера: {expr[:40]}"
+                    )
+                if not rule.get("for"):
+                    warn(f"alerts.yml: у правила {rule.get('alert')} нет `for` (мгновенные срабатывания)")
+        del allowed_prefixes
+
+    datasources_dir = monitoring / "grafana" / "provisioning" / "datasources"
+    dashboard_file = monitoring / "grafana" / "dashboards" / "cipher-server.json"
+    if datasources_dir.exists():
+        uids = set()
+        for path in datasources_dir.glob("*.yml"):
+            data = load_yaml(path) or {}
+            for ds in data.get("datasources") or []:
+                uids.add(ds.get("uid"))
+        if not uids:
+            err("grafana: нет датасорсов в provisioning")
+        if dashboard_file.exists():
+            try:
+                dashboard = json.loads(dashboard_file.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                err(f"grafana/dashboards/cipher-server.json: невалидный JSON: {exc}")
+                return
+            refs = {
+                panel.get("datasource", {}).get("uid")
+                for panel in dashboard.get("panels") or []
+                if isinstance(panel.get("datasource"), dict)
+            }
+            unknown = {u for u in refs if u not in uids}
+            if unknown:
+                err(f"grafana: дашборд ссылается на неизвестный uid {sorted(unknown)}")
+            if not dashboard.get("uid"):
+                err("grafana: у дашборда нет uid")
+
+
+def prometheus_path() -> str:
+    return "deploy/monitoring/prometheus.yml"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Проверка конфигов Cipher Talk")
     parser.add_argument("--strict", action="store_true", help="считать предупреждения ошибками")
@@ -215,6 +285,7 @@ def main() -> int:
 
     check_workflow(load_yaml(WORKFLOW))
     check_dockerfile()
+    check_monitoring()
 
     for message in warnings:
         print(f"WARN  {message}")

@@ -73,6 +73,14 @@ docker compose -f deploy/docker-compose.yml up --build
 
 Проверка: `docker compose ps` — все сервисы `healthy`; `curl http://localhost:8080/health`.
 
+С мониторингом (Prometheus `:9091`, Grafana `:3000`, admin/`cipher_admin`):
+
+```powershell
+docker compose -f deploy/docker-compose.yml --profile monitoring up -d
+```
+
+Подробности и список алертов — [deploy/monitoring/README.md](deploy/monitoring/README.md).
+
 ## 6. Метрики
 
 Метрики слушают отдельный порт (по умолчанию `127.0.0.1:9090`, отключается

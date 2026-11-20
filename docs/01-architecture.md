@@ -159,8 +159,10 @@ services:
   --scale server=3` за nginx (healthcheck-балансировка), WS — sticky не нужен,
   т.к. состояние в Redis.
 - Бэкапы: `pg_dump` ежедневно + WAL-архивация; хранилище вложений — rsync/S3.
-- Метрики: `/metrics` на отдельном порту 9090, Prometheus + Grafana (заготовка
-  в `deploy/monitoring/`).
+- Метрики: `/metrics` на отдельном порту 9090 (Prometheus text exposition,
+  счётчик и гистограмма запросов по шаблону маршрута, gauge «в полёте»).
+  Стек Prometheus + Grafana — заготовка в `deploy/monitoring/`, поднимается
+  профилем `--profile monitoring`; там же 5 алертов и дашборд на 4 панели.
 
 ## 7. Наблюдаемость
 

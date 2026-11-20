@@ -1,0 +1,65 @@
+# Алерты по метрикам, которые сервер отдаёт в /metrics.
+# Пороговые значения — стартовые: заменить на реальные после первых нагрузочных
+# прогонов (этап 2, критерий p95 < 200 мс).
+
+groups:
+  - name: cipher-availability
+    rules:
+      - alert: CipherServerDown
+        expr: up{job="cipher-server"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "cipher-server недоступен"
+          description: "Prometheus не может собрать метрики сервера более минуты."
+
+      - alert: CipherReadinessFailing
+        # 503 от readiness-пробы означает, что сервер жив, но не готов принимать
+        # трафик (обычно недоступна БД).
+        expr: |
+          sum(rate(cipher_http_requests_total{path="/health/ready",status="503"}[5m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "readiness возвращает 503"
+          description: "Сервер не готов: проверьте PostgreSQL и логи миграций."
+
+  - name: cipher-performance
+    rules:
+      - alert: CipherHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(cipher_http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 задержки API выше 200 мс"
+          description: "Цель из ТЗ — p95 ≤ 200 мс. Проверьте БД и пул соединений."
+
+      - alert: CipherServerErrors
+        expr: |
+          sum(rate(cipher_http_requests_total{status=~"5.."}[5m]))
+            /
+          sum(rate(cipher_http_requests_total[5m])) > 0.02
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Доля 5xx выше 2%"
+          description: "Смотрите логи с уровнем error и метрику по конкретному маршруту."
+
+      - alert: CipherNoTraffic
+        expr: |
+          sum(rate(cipher_http_requests_total[10m])) == 0
+          and on() (up{job="cipher-server"} == 1)
+        for: 15m
+        labels:
+          severity: info
+        annotations:
+          summary: "Нет запросов 15 минут при живом сервере"
+          description: "Ожидаемо для dev. В prod проверьте балансировщик и DNS."

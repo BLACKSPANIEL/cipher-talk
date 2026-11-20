@@ -35,7 +35,10 @@
 - `server`: axum, конфиг из env (валидация), tracing JSON, `GET /health`,
   `GET /health/ready`, graceful shutdown, CORS, лимит тела, request-id middleware.
 - наблюдаемость: `/metrics` на отдельном порту (Prometheus text exposition),
-  счётчик и гистограмма HTTP-запросов по шаблону маршрута.
+  счётчик и гистограмма HTTP-запросов по шаблону маршрута; заготовка стека
+  Prometheus + Grafana (профиль `monitoring`, 5 алертов, дашборд).
+- тесты на реальной БД: применение миграций, идемпотентность, наличие расширений,
+  `SELECT 1` для readiness (пропускаются, если `DATABASE_URL` не задан).
 - SQLx: пул, `migrate!` при старте, `0001_extensions.sql` + функция партиций.
 - `deploy/docker-compose.yml`: postgres, redis, server; healthchecks; `.env.example`.
 - CI `.github/workflows/ci.yml`: `fmt --check`, `clippy -D warnings`, `test`,
