@@ -20,6 +20,8 @@ anyhow.workspace = true
 axum = "0.8"
 cipher-proto = { path = "../crates/cipher-proto", version = "0.1.0" }
 dotenvy.workspace = true
+metrics.workspace = true
+metrics-exporter-prometheus.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true

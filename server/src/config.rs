@@ -74,6 +74,8 @@ pub struct Config {
     pub log_filter: String,
     /// Включённые возможности, отдаются в `/v1/meta`.
     pub features: Vec<String>,
+    /// Адрес отдельного слушателя метрик; `None` — метрики не отдаются.
+    pub metrics_bind: Option<SocketAddr>,
 }
 
 impl Config {
@@ -148,6 +150,24 @@ impl Config {
             })
             .unwrap_or_default();
 
+        // Метрики по умолчанию слушают только loopback: наружу их отдаёт
+        // отдельный сборщик, а не публичный прокси.
+        let metrics_bind = match get("CIPHER__METRICS__BIND") {
+            Some(raw)
+                if matches!(
+                    raw.to_ascii_lowercase().as_str(),
+                    "off" | "none" | "disabled"
+                ) =>
+            {
+                None
+            }
+            Some(raw) => Some(
+                SocketAddr::from_str(&raw)
+                    .with_context(|| format!("invalid metrics address {raw:?}"))?,
+            ),
+            None => Some(SocketAddr::from_str("127.0.0.1:9090").expect("static address")),
+        };
+
         let config = Self {
             environment,
             bind,
@@ -159,6 +179,7 @@ impl Config {
             log_format,
             log_filter,
             features,
+            metrics_bind,
         };
         config.validate()?;
         Ok(config)
@@ -222,6 +243,7 @@ mod tests {
             log_format: LogFormat::Pretty,
             log_filter: DEFAULT_LOG_FILTER.to_owned(),
             features: Vec::new(),
+            metrics_bind: Some(SocketAddr::from_str("127.0.0.1:9090").expect("addr")),
         }
     }
 

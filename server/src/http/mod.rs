@@ -1,10 +1,13 @@
-//! HTTP-слой: сборка роутера, слои middleware, health-пробы.
+//! HTTP-слой: сборка роутера, слои middleware, health-пробы, метрики.
 
 pub mod health;
 
-use axum::extract::State;
-use axum::http::{header, HeaderMap, HeaderName, HeaderValue, Method, Uri};
-use axum::response::IntoResponse;
+use std::time::Instant;
+
+use axum::extract::{MatchedPath, State};
+use axum::http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use cipher_proto::ServerMeta;
@@ -31,6 +34,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/meta", get(meta))
         .fallback(fallback)
         .with_state(state)
+        .layer(middleware::from_fn(track_metrics))
         .layer(SetResponseHeaderLayer::overriding(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
@@ -49,6 +53,56 @@ pub fn router(state: AppState) -> Router {
             MakeRequestUuid,
         ))
         .layer(TraceLayer::new_for_http())
+}
+
+/// Отдельный роутер метрик: он слушает свой порт и не проходит через CORS,
+/// лимиты тела и трассировку запросов API.
+pub fn metrics_router(state: AppState) -> Router {
+    Router::new()
+        .route("/metrics", get(metrics_text))
+        .with_state(state)
+}
+
+async fn metrics_text(State(state): State<AppState>) -> Response {
+    match state.metrics() {
+        Some(metrics) => (
+            [(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/plain; version=0.0.4; charset=utf-8"),
+            )],
+            metrics.render(),
+        )
+            .into_response(),
+        None => (axum::http::StatusCode::NOT_FOUND, "metrics are not enabled").into_response(),
+    }
+}
+
+/// Считает запросы и задержки. Метка `path` — шаблон маршрута, а не сырой URL:
+/// иначе кардинальность метрик растёт от каждого `chat_id` в пути.
+async fn track_metrics(request: Request<axum::body::Body>, next: Next) -> Response {
+    let path = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|matched| matched.as_str().to_owned())
+        .unwrap_or_else(|| "unmatched".to_owned());
+    let method = request.method().clone();
+    let started = Instant::now();
+
+    metrics::gauge!("cipher_http_requests_in_flight").increment(1.0);
+    let response = next.run(request).await;
+    metrics::gauge!("cipher_http_requests_in_flight").decrement(1.0);
+
+    let status = response.status().as_u16().to_string();
+    let labels = [
+        ("method", method.to_string()),
+        ("path", path),
+        ("status", status),
+    ];
+    metrics::counter!("cipher_http_requests_total", &labels).increment(1);
+    metrics::histogram!("cipher_http_request_duration_seconds", &labels)
+        .record(started.elapsed().as_secs_f64());
+
+    response
 }
 
 fn cors_layer(config: &Config) -> CorsLayer {

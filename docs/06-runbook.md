@@ -25,10 +25,13 @@ PostgreSQL 17.6 — портативная сборка в `E:\toolchains\pgsql`
 
 ```powershell
 cargo build --workspace
-cargo test --workspace          # 15 тестов: proto, core, config, telemetry, http
+cargo test --workspace          # 26 тестов: proto, core, config, telemetry, http, metrics
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 ```
+
+Всё сразу (как в CI): `.\tools\ci.ps1` (флаг `-Quick` пропускает медленный
+`cargo deny`, `-Strict` делает предупреждения валидатора ошибками).
 
 ## 3. Запуск сервера
 
@@ -70,7 +73,24 @@ docker compose -f deploy/docker-compose.yml up --build
 
 Проверка: `docker compose ps` — все сервисы `healthy`; `curl http://localhost:8080/health`.
 
-## 6. Проверка конфигов без Docker
+## 6. Метрики
+
+Метрики слушают отдельный порт (по умолчанию `127.0.0.1:9090`, отключается
+`CIPHER__METRICS__BIND=off`). Они не проходят через CORS и лимиты API.
+
+```powershell
+curl.exe -s http://127.0.0.1:9090/metrics | Select-String 'cipher_http_requests_total'
+```
+
+```
+cipher_http_requests_total{method="GET",path="/v1/meta",status="200"} 3
+cipher_http_request_duration_seconds_count{method="GET",path="/health",status="200"} 1
+```
+
+Метка `path` — шаблон маршрута (`/v1/meta`), а не сырой URL: кардинальность
+метрик не растёт от идентификаторов. Персональных данных в метках нет.
+
+## 7. Проверка конфигов без Docker
 
 ```powershell
 $py='C:\Users\seryu\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe'
@@ -84,7 +104,7 @@ $env:PYTHONIOENCODING='utf-8'
 объявленные тома, отсутствие секретов-литералов, состав CI-джоб, многостадийность
 и `USER` в Dockerfile. `--strict` превращает предупреждения в ошибки.
 
-## 7. Частые проблемы
+## 8. Частые проблемы
 
 | Симптом | Причина | Решение |
 |---|---|---|

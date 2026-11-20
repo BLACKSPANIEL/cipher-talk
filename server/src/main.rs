@@ -1,7 +1,10 @@
 //! Точка входа сервера Cipher Talk.
+//!
+//! Поднимает два слушателя: публичный API (REST, позже WebSocket) и отдельный
+//! порт метрик. Оба закрываются по SIGINT/SIGTERM.
 
 use anyhow::{Context, Result};
-use cipher_server::{config::Config, db, http, state::AppState, telemetry};
+use cipher_server::{config::Config, db, http, metrics, state::AppState, telemetry};
 use tokio::net::TcpListener;
 
 #[tokio::main]
@@ -19,20 +22,48 @@ async fn main() -> Result<()> {
         "starting cipher-server"
     );
 
+    // Метрики ставим всегда: метрики должны считаться, даже если порт выключен.
+    let metrics = metrics::init_metrics().context("cannot initialise metrics")?;
+
     let db = db::connect(&config).await?;
-    let state = AppState::new(config.clone(), db);
-    let app = http::router(state);
+    let state = AppState::new(config.clone(), db, Some(metrics));
+    let app = http::router(state.clone());
 
     let listener = TcpListener::bind(config.bind)
         .await
         .with_context(|| format!("cannot bind {}", config.bind))?;
-
     tracing::info!(addr = %listener.local_addr()?, "listening");
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .context("server error")?;
+    let api = async {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(shutdown_signal())
+            .await
+            .context("api server error")
+    };
+
+    let metrics_server = async {
+        match config.metrics_bind {
+            None => {
+                tracing::info!("metrics listener disabled");
+                std::future::pending::<Result<()>>().await
+            }
+            Some(addr) => {
+                let listener = TcpListener::bind(addr)
+                    .await
+                    .with_context(|| format!("cannot bind metrics listener {addr}"))?;
+                tracing::info!(addr = %listener.local_addr()?, "metrics listening");
+                axum::serve(listener, http::metrics_router(state))
+                    .with_graceful_shutdown(shutdown_signal())
+                    .await
+                    .context("metrics server error")
+            }
+        }
+    };
+
+    tokio::select! {
+        result = api => result?,
+        result = metrics_server => result?,
+    }
 
     tracing::info!("shutdown complete");
     Ok(())

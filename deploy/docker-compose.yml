@@ -49,8 +49,11 @@ services:
       CIPHER__CORS__ORIGINS: ${CIPHER_CORS_ORIGINS:-http://localhost:4321}
       CIPHER__FEATURES: health
       CIPHER__LOG__FORMAT: json
+      # В контейнере слушаем на всех интерфейсах, наружу отдаём только порт 9090.
+      CIPHER__METRICS__BIND: 0.0.0.0:9090
     ports:
       - "${SERVER_PORT:-8080}:8080"
+      - "${METRICS_PORT:-9090}:9090"
     depends_on:
       postgres:
         condition: service_healthy

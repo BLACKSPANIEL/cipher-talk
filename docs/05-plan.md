@@ -34,6 +34,8 @@
   `deploy/`, `docs/`.
 - `server`: axum, конфиг из env (валидация), tracing JSON, `GET /health`,
   `GET /health/ready`, graceful shutdown, CORS, лимит тела, request-id middleware.
+- наблюдаемость: `/metrics` на отдельном порту (Prometheus text exposition),
+  счётчик и гистограмма HTTP-запросов по шаблону маршрута.
 - SQLx: пул, `migrate!` при старте, `0001_extensions.sql` + функция партиций.
 - `deploy/docker-compose.yml`: postgres, redis, server; healthchecks; `.env.example`.
 - CI `.github/workflows/ci.yml`: `fmt --check`, `clippy -D warnings`, `test`,

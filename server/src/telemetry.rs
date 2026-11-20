@@ -57,6 +57,7 @@ mod tests {
             log_format: LogFormat::Pretty,
             log_filter: filter.to_owned(),
             features: Vec::new(),
+            metrics_bind: None,
         }
     }
 

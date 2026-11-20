@@ -20,11 +20,12 @@ fn test_config() -> Config {
         log_format: LogFormat::Pretty,
         log_filter: "warn".to_owned(),
         features: vec!["health".to_owned()],
+        metrics_bind: None,
     }
 }
 
 fn test_app() -> axum::Router {
-    http::router(AppState::new(test_config(), None))
+    http::router(AppState::new(test_config(), None, None))
 }
 
 async fn get_json(app: axum::Router, uri: &str) -> (StatusCode, serde_json::Value) {
@@ -46,6 +47,64 @@ async fn get_json(app: axum::Router, uri: &str) -> (StatusCode, serde_json::Valu
         .to_bytes();
     let json = serde_json::from_slice(&bytes).expect("json body");
     (status, json)
+}
+
+async fn get_text(app: axum::Router, uri: &str) -> (StatusCode, String) {
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(uri)
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("router call");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    (status, String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Глобальный recorder можно поставить только один раз на процесс, поэтому
+/// тесты делят его через `OnceLock`.
+fn shared_metrics() -> &'static cipher_server::metrics::Metrics {
+    static METRICS: std::sync::OnceLock<cipher_server::metrics::Metrics> =
+        std::sync::OnceLock::new();
+    METRICS.get_or_init(|| {
+        cipher_server::metrics::init_metrics().expect("install prometheus recorder")
+    })
+}
+
+#[tokio::test]
+async fn metrics_endpoint_counts_requests_by_route_template() {
+    let state = AppState::new(test_config(), None, Some(shared_metrics().clone()));
+
+    // Один запрос к /health — метрика должна появиться.
+    let (status, _) = get_json(http::router(state.clone()), "/health").await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, body) = get_text(http::metrics_router(state), "/metrics").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body.contains("cipher_http_requests_total"),
+        "нет счётчика: {body}"
+    );
+    assert!(body.contains("path=\"/health\""), "нет метки пути: {body}");
+    assert!(
+        body.contains("cipher_http_request_duration_seconds"),
+        "нет гистограммы задержки: {body}"
+    );
+}
+
+#[tokio::test]
+async fn metrics_endpoint_is_404_when_disabled() {
+    let state = AppState::new(test_config(), None, None);
+    let (status, _) = get_text(http::metrics_router(state), "/metrics").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
