@@ -5,6 +5,10 @@
 #   .\tools\ci.ps1 -Strict    # предупреждения валидатора = ошибка
 #
 # Код возврата 0 — всё зелено; 1 — есть упавший шаг (имя печатается в конце).
+#
+# Особенность: `cargo deny check` обновляет advisory-базу из сети. Сетевой сбой
+# выглядит как «deny упал», хотя код в порядке, поэтому этот шаг повторяется
+# один раз, а при ошибке печатается хвост вывода для диагноза.
 
 param(
     [switch]$Quick,
@@ -26,21 +30,45 @@ $python = 'C:\Users\seryu\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\pyt
 if (-not (Test-Path $python)) { $python = 'python' }
 
 $results = [System.Collections.Generic.List[object]]::new()
+$interesting = '^test result:|^advisories ok|^error\[|^ок:|^ERROR |^WARN  |^провалено'
 
 function Step {
-    param([string]$Name, [scriptblock]$Action)
+    param(
+        [string]$Name,
+        [scriptblock]$Action,
+        [switch]$Retry
+    )
     Write-Host "`n=== $Name ===" -ForegroundColor Cyan
     $started = Get-Date
-    & $Action
+    $log = Join-Path $env:TEMP ("ci-" + ([guid]::NewGuid().ToString('N')) + ".log")
+
+    & $Action *> $log
     $code = $LASTEXITCODE
+
+    if ($code -ne 0 -and $Retry) {
+        Write-Host '  повтор шага (возможен сетевой сбой при обновлении advisory-db)' -ForegroundColor Yellow
+        & $Action *> $log
+        $code = $LASTEXITCODE
+    }
+
+    if (Test-Path $log) {
+        Get-Content $log -ErrorAction SilentlyContinue |
+            Select-String -Pattern $interesting -CaseSensitive |
+            ForEach-Object { $_.Line }
+        if ($code -ne 0) {
+            Write-Host '  --- хвост вывода ---' -ForegroundColor DarkGray
+            Get-Content $log | Select-Object -Last 12 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+        }
+        Remove-Item $log -ErrorAction SilentlyContinue
+    }
+
     $elapsed = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
     $results.Add([pscustomobject]@{ Step = $Name; Code = $code; Seconds = $elapsed })
-    if ($code -ne 0) { Write-Host "FAILED: $Name (exit $code)" -ForegroundColor Red }
+    if ($code -ne 0) { Write-Host "  FAILED: $Name (exit $code)" -ForegroundColor Red }
 }
 
 Step 'cargo fmt --check' {
     cargo fmt --all -- --check
-    $global:LASTEXITCODE = $LASTEXITCODE
 }
 
 Step 'cargo clippy -D warnings' {
@@ -48,20 +76,19 @@ Step 'cargo clippy -D warnings' {
 }
 
 Step 'cargo test' {
-    $out = cargo test --workspace 2>&1
-    $out | Select-String -Pattern 'test result:|FAILED|error\[' | ForEach-Object { $_.Line }
+    cargo test --workspace
 }
 
 if (-not $Quick) {
-    Step 'cargo deny check' {
-        cargo deny check 2>&1 | Select-String -Pattern 'advisories|bans|licenses|sources|error\[' | ForEach-Object { $_.Line }
+    Step 'cargo deny check' -Retry {
+        cargo deny check
     }
 }
 
 Step 'validate configs' {
-    $args = @('tools\validate-configs.py')
-    if ($Strict) { $args += '--strict' }
-    & $python @args
+    $arguments = @('tools\validate-configs.py')
+    if ($Strict) { $arguments += '--strict' }
+    & $python @arguments
 }
 
 Write-Host "`n=== итог ===" -ForegroundColor Cyan
