@@ -1,0 +1,20 @@
+# Единый перевод строки: LF во всём репозитории, чтобы diffs не шумели
+# на Windows. Бинарные форматы исключены.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.apk binary
+*.aab binary
+*.jks binary
+*.keystore binary
+*.p12 binary
+*.pem binary
+
+# Windows-скрипты по-прежнему CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
