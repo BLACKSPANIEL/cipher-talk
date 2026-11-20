@@ -66,6 +66,24 @@ jobs:
           [ "$first" = "$second" ] || { echo "migrations are not idempotent"; exit 1; }
           psql "$DATABASE_URL" -c "SELECT key, value FROM schema_meta ORDER BY key;"
 
+  configs:
+    name: configs (compose, workflow, Dockerfile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: install deps
+        run: pip install pyyaml jsonschema
+
+      # Проверяет синтаксис и инварианты compose/workflow/Dockerfile без Docker.
+      # Публикация портов postgres/redis — осознанное dev-удобство, поэтому не --strict.
+      - name: validate configs
+        run: python tools/validate-configs.py
+
   deny:
     name: cargo deny
     runs-on: ubuntu-latest

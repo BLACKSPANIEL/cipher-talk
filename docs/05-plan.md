@@ -49,7 +49,10 @@
    требует БД, но `GET /health` отвечает 200 до подключения к БД (liveness),
    `/health/ready` — 503 пока БД недоступна, 200 после.
 3. Миграции применяются на чистой БД идемпотентно (повторный запуск — no-op).
-4. `docker compose config` валиден; есть healthcheck у всех сервисов.
+4. `python tools/validate-configs.py` — 0 ошибок: YAML валиден, compose проходит
+   официальную схему compose-spec, healthcheck/условия `depends_on`/тома на месте,
+   Dockerfile многостадийный и без root. (`docker compose config` требует Docker,
+   который на dev-машине не установлен — валидатор заменяет эту проверку.)
 5. CI-файл проходит локальную проверку `cargo deny check` (или задокументированный
    allowlist).
 6. README описывает запуск за 5 команд.

@@ -55,6 +55,10 @@ google-services.json
 /data/
 /var/
 
+# Кэш валидатора конфигов
+/tools/.cache/
+__pycache__/
+
 # Логи и дампы
 *.log
 hs_err_pid*.log

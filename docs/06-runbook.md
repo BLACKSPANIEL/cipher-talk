@@ -70,7 +70,21 @@ docker compose -f deploy/docker-compose.yml up --build
 
 Проверка: `docker compose ps` — все сервисы `healthy`; `curl http://localhost:8080/health`.
 
-## 6. Частые проблемы
+## 6. Проверка конфигов без Docker
+
+```powershell
+$py='C:\Users\seryu\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe'
+$env:PYTHONPATH='E:\toolchains\pylib'      # pyyaml + jsonschema
+$env:PYTHONIOENCODING='utf-8'
+& $py tools\validate-configs.py            # 0 ошибок, 2 предупреждения (порты БД в dev)
+```
+
+Что проверяется: YAML, схема compose-spec (официальная, кэшируется в
+`tools/.cache/`), healthcheck у stateful-сервисов, `depends_on: service_healthy`,
+объявленные тома, отсутствие секретов-литералов, состав CI-джоб, многостадийность
+и `USER` в Dockerfile. `--strict` превращает предупреждения в ошибки.
+
+## 7. Частые проблемы
 
 | Симптом | Причина | Решение |
 |---|---|---|
