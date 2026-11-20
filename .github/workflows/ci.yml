@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  rust:
+    name: rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cipher
+          POSTGRES_PASSWORD: cipher
+          POSTGRES_DB: cipher_talk
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cipher -d cipher_talk"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://cipher:cipher@localhost:5432/cipher_talk
+      CIPHER__ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: fmt
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: test
+        run: cargo test --workspace --all-features
+
+      - name: migrations are idempotent
+        run: |
+          set -eu
+          cargo build -p cipher-server
+          # Первый запуск применяет миграции; процесс завершается по таймауту.
+          timeout 25 ./target/debug/cipher-server || true
+          first=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM _sqlx_migrations")
+          timeout 25 ./target/debug/cipher-server || true
+          second=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM _sqlx_migrations")
+          echo "migrations: $first -> $second"
+          [ "$first" = "$second" ] || { echo "migrations are not idempotent"; exit 1; }
+          psql "$DATABASE_URL" -c "SELECT key, value FROM schema_meta ORDER BY key;"
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses sources
+
+  docs:
+    name: docs links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: every docs file is linked
+        run: |
+          set -eu
+          for f in docs/*.md; do
+            base=$(basename "$f")
+            grep -rq "$base" README.md docs/ || { echo "ERROR: $f is not linked"; exit 1; }
+          done
+          for f in docs/adr/[0-9]*.md; do
+            base=$(basename "$f")
+            grep -q "$base" docs/adr/README.md || { echo "ERROR: $f missing in docs/adr/README.md"; exit 1; }
+          done

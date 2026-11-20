@@ -1,0 +1,15 @@
+[package]
+name = "cipher-core"
+description = "Криптографическое ядро Cipher Talk: X3DH, Double Ratchet, sender keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[features]
+default = []
+# Сериализация состояния сессии для генерации и сверки тест-векторов.
+testvec = []

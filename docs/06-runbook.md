@@ -1,0 +1,81 @@
+# Как запустить и проверить
+
+## 1. Локальное окружение (Windows, без Docker)
+
+В этой рабочей машине тулчейн установлен портативно:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force   # если политика запрещает скрипты
+. E:\toolchains\env.ps1     # PATH: rust/mingw/postgres, DATABASE_URL
+```
+
+Что внутри `env.ps1`:
+
+| Переменная | Значение |
+|---|---|
+| `CARGO_HOME` / `RUSTUP_HOME` | `%USERPROFILE%\.cargo`, `%USERPROFILE%\.rustup` |
+| `PATH` | `E:\toolchains\mingw64\bin`, `%USERPROFILE%\.cargo\bin`, `E:\toolchains\pgsql\bin` |
+| `DATABASE_URL` | `postgres://postgres@127.0.0.1:55432/cipher_talk` |
+
+PostgreSQL 17.6 — портативная сборка в `E:\toolchains\pgsql`, данные в
+`E:\toolchains\pgdata`, порт `55432`, авторизация `trust` (только localhost).
+Запуск: `E:\toolchains\start-postgres.ps1` (создаёт кластер и БД при первом запуске).
+
+## 2. Сборка и тесты
+
+```powershell
+cargo build --workspace
+cargo test --workspace          # 15 тестов: proto, core, config, telemetry, http
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all -- --check
+```
+
+## 3. Запуск сервера
+
+```powershell
+$env:DATABASE_URL='postgres://postgres@127.0.0.1:55432/cipher_talk'
+cargo run -p cipher-server
+```
+
+Проверка в другом терминале:
+
+```powershell
+curl.exe -s http://127.0.0.1:8080/health | ConvertFrom-Json
+curl.exe -s http://127.0.0.1:8080/health/ready | ConvertFrom-Json
+curl.exe -s http://127.0.0.1:8080/v1/meta | ConvertFrom-Json
+```
+
+Ожидаемо: `/health` → `status: ok`, `/v1/meta` → `protocol_version: 1`,
+`/health/ready` → `checks.database: up`.
+
+## 4. Миграции
+
+Применяются автоматически при старте (`CIPHER__DB__RUN_MIGRATIONS=true`).
+Проверить, что применились и повторный запуск ничего не меняет:
+
+```powershell
+psql -d cipher_talk -c "SELECT key, value FROM schema_meta ORDER BY key;"
+cargo run -p cipher-server   # второй запуск: в логах "migrations applied", изменений нет
+```
+
+Отключить автоприменение: `CIPHER__DB__RUN_MIGRATIONS=false` (например, когда
+миграции выполняет отдельная job в CI/CD).
+
+## 5. Docker
+
+```powershell
+Copy-Item deploy\.env.example deploy\.env
+docker compose -f deploy/docker-compose.yml up --build
+```
+
+Проверка: `docker compose ps` — все сервисы `healthy`; `curl http://localhost:8080/health`.
+
+## 6. Частые проблемы
+
+| Симптом | Причина | Решение |
+|---|---|---|
+| `execution of scripts is disabled` | политика PowerShell | `Set-ExecutionPolicy -Scope Process Bypass -Force` |
+| `cannot connect to PostgreSQL` | сервер не запущен | `E:\toolchains\start-postgres.ps1` |
+| порт 8080 занят | другой процесс | `CIPHER__SERVER__BIND=0.0.0.0:8081` |
+| `linker 'x86_64-w64-mingw32-gcc' not found` | mingw не в PATH | выполнить `. E:\toolchains\env.ps1` |
+| миграция не применяется | нет прав на `CREATE EXTENSION` | БД должна принадлежать суперпользователю (dev: `postgres`) |
