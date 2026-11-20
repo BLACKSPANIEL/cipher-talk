@@ -53,8 +53,9 @@
    официальную схему compose-spec, healthcheck/условия `depends_on`/тома на месте,
    Dockerfile многостадийный и без root. (`docker compose config` требует Docker,
    который на dev-машине не установлен — валидатор заменяет эту проверку.)
-5. CI-файл проходит локальную проверку `cargo deny check` (или задокументированный
-   allowlist).
+5. `cargo deny check` — advisories/bans/licenses/sources зелёные (проверено локально
+   на `cargo-deny 0.22.0`); собственные крейты помечены `publish = false` и не
+   требуют SPDX-лицензии.
 6. README описывает запуск за 5 команд.
 
 ## Этап 1. Аутентификация
