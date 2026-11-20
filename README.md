@@ -36,6 +36,7 @@
 | [docs/05-plan.md](docs/05-plan.md) | План этапов с критериями приёмки |
 | [docs/06-runbook.md](docs/06-runbook.md) | Как запустить, проверить и что делать при сбоях |
 | [docs/07-auth-design.md](docs/07-auth-design.md) | Дизайн этапа 1: состояния токенов, ротация refresh, равенство таймингов, тест-матрица |
+| [docs/08-messaging-design.md](docs/08-messaging-design.md) | Дизайн этапа 2: семантика доставки, выдача `seq`, WS-хаб, статусы, тесты |
 | [docs/adr/README.md](docs/adr/README.md) | Записи об архитектурных решениях (8 ADR) |
 
 ## Быстрый старт (dev)
