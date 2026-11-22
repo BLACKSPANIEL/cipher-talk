@@ -10,11 +10,11 @@
 | Обмен ключами | **X3DH** (X25519, HKDF-SHA256, F = 0xFF × 32) | хорошо разобран, прост в реализации, совместим с libsignal-подходом | PQXDH — отложен в v1.1 |
 | Постквантовая защита | зарезервировано поле `pq_bundle` в конверте, реализация в v1.1 (ML-KEM-768 + X25519, гибрид) | удваивает объём кода и векторов; сначала надо стабилизировать базу | сразу PQXDH |
 | Сессия | **Double Ratchet** | forward secrecy + future secrecy, эталон | Sesame, Olm |
-| AEAD | **XChaCha20-Poly1305** | 24-байтовый nonce, нет риска повтора nonce; быстрее AES-GCM без AES-NI (мобилки); RustCrypto/CTR-реализация | AES-256-GCM |
+| AEAD | **AES-256-GCM** (ADR-0010) | аппаратный AES на ARMv8/x86, 16-байтовый тег; уникальный ключ на сообщение снимает риск повтора nonce | XChaCha20-Poly1305 |
 | KDF | HKDF-SHA256, HMAC-SHA256 | стандарт, есть в обоих рантаймах | BLAKE3 |
 | KEM/подпись prekeys | X25519 + **Ed25519** (отдельная пара) | нет XEdDSA: проще, стандартные крейты, меньше шансов на ошибку | XEdDSA на одном ключе |
 | Группы | **sender keys** | O(n) рассылка, 1 шифротекст на сообщение, просто | MLS (RFC 9420) |
-| Файлы | XChaCha20-Poly1305 **STREAM**, ключ в конверте сообщения | проверяемая по чанкам расшифровка без знания размера | age/HPKE |
+| Файлы | AES-256-GCM, ключ чанка из HKDF, ключ файла в конверте сообщения | проверяемая по чанкам расшифровка без знания размера | age/HPKE |
 
 ## 1. Примитивы
 
@@ -25,7 +25,7 @@
 | Хэш | SHA-256 / SHA-512 | 32 / 64 Б |
 | KDF | HKDF-SHA256 (RFC 5869) | — |
 | HMAC | HMAC-SHA256 | 32 Б |
-| AEAD | XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha) | ключ 32 Б, nonce 24 Б, tag 16 Б |
+| AEAD | AES-256-GCM (NIST SP 800-38D) | ключ 32 Б, nonce 12 Б, tag 16 Б |
 | Пароль | Argon2id (m=19456 КиБ, t=2, p=1), соль 16 Б | 32 Б |
 | Случайность | `OsRng` (CSPRNG ОС) | инъекция через `Rng` |
 
@@ -133,12 +133,17 @@ KDF_CK(ck)         = ( mk = HMAC-SHA256(ck, 0x01),
                        ck' = HMAC-SHA256(ck, 0x02) )
 ```
 
-Ключ и nonce сообщения детерминированы из `mk` — это важно для тест-векторов:
+Ключ сообщения детерминирован из `mk`, nonce — из номера сообщения в цепочке.
+Это важно для тест-векторов:
 
 ```
-okm   = HKDF-SHA256(salt=zeros, ikm=mk, info="CipherTalk-MSG-v1", len=56)
-key   = okm[0..32]; nonce = okm[32..56]
+key   = HKDF-SHA256(salt=zeros, ikm=mk, info="CipherTalk-MSG-v1", len=32)
+nonce = 8 × 0x00 || n.to_be_bytes()        // 96 бит, n из заголовка
 ```
+
+Ключ уникален для каждого сообщения (KDF_CK), поэтому nonce не может
+повториться под одним ключом. Повтор `(key, nonce)` дополнительно ловится
+детектором повторов до расшифровки.
 
 ### 4.3 Отправка
 
@@ -146,7 +151,7 @@ key   = okm[0..32]; nonce = okm[32..56]
    `(rk, ck) = KDF_RK(...)`, `dh_self = new keypair`, `dh_remote = remote_dh_from_last_recv`.
 2. `(mk, ck) = KDF_CK(ck)`; `N_s += 1`.
 3. `header = { dh: dh_self_pub, pn, n: N_s }` (32 + 4 + 4 Б).
-4. `ct = XChaCha20-Poly1305(key, nonce, plaintext_padded, aad = header || AD)`.
+4. `ct = AES-256-GCM(key, nonce, plaintext_padded, aad = header || AD)`.
 5. `dh_self`, `dh_remote`, `rk`, `ck` нигде не покидают устройство.
 
 ### 4.4 Приём
@@ -237,7 +242,7 @@ kind=1 (PreKeyMessage):
 
 kind=2 (WhisperMessage):
   dh : 32, pn : u32, n : u32
-  body_len : u32, body : body_len        // XChaCha20-Poly1305 ciphertext||tag
+  body_len : u32, body : body_len        // AES-256-GCM ciphertext||tag
 
 kind=3 (SenderKeyMessage):
   chat_id : 16, sender_device : 16, iteration : u32
@@ -263,15 +268,17 @@ msg_inner :=
 
 ## 7. Файлы
 
-1. Клиент генерирует `file_key = 32 Б` (`OsRng`) и `file_nonce_base = 8 Б`.
-2. Шифрование **STREAM**: каждый чанк 64 КиБ шифруется
-   XChaCha20-Poly1305 с `nonce = file_nonce_base || counter(u32) || last_flag(u8)`;
-   AAD = `"CipherTalk-file-v1" || total_chunks(u32)`.
+1. Клиент генерирует `file_key = 32 Б` (`OsRng`).
+2. Каждый чанк открытого текста (64 КиБ) шифруется отдельным ключом:
+   `chunk_key = HKDF-SHA256(salt=zeros, ikm=file_key,
+   info="CipherTalk-file-chunk-v1" || counter(u32), len=32)`;
+   `nonce = 8 × 0x00 || counter(u32).to_be_bytes()`;
+   AAD = `"CipherTalk-file-v1" || total_chunks(u32) || counter(u32) || last_flag(u8)`.
    Порядок и количество чанков проверяются при расшифровке — перестановка/обрезка
    обнаруживается.
-3. Шифротекст грузится чанками по 4 МиБ (внутри чанка загрузки — 64 целых
-   STREAM-блоков); сервер видит только размер и `sha256` шифротекста.
-4. `file_key`, `file_nonce_base`, `name`, `mime`, `size`, `sha256_plaintext` —
+3. Шифротекст грузится чанками по 6 МБ (внутри чанка загрузки — целые
+   64-кибибайтные блоки); сервер видит только размер и `sha256` шифротекста.
+4. `file_key`, `name`, `mime`, `size`, `sha256_plaintext` —
    внутри `msg_inner` сообщения типа `file`.
 5. Превью: отдельный ключ `thumb_key`, отдельный attachment, первым сообщением.
 
@@ -295,7 +302,7 @@ forward secrecy и позволило бы серверу (знающему хэ
 ```
 helper_key = Argon2id(password, salt = random 16 Б, m=19456, t=2, p=1)   // 32 Б
 db_key     = random 32 Б                                   // ключ локальной БД
-wrapped    = XChaCha20-Poly1305(helper_key, nonce, db_key, aad="CipherTalk-localdb-v1")
+wrapped    = AES-256-GCM(helper_key, nonce, db_key, aad="CipherTalk-localdb-v1")
 ```
 
 `wrapped` хранится на устройстве (файл/Keystore). Смена пароля = пересчёт
@@ -345,7 +352,7 @@ UI при регистрации (чекбокс «понимаю, что…») 
 
 Покрытие векторов: X3DH (с OPK и без), первый DR-обмен, 100 сообщений подряд,
 пропуск/переупорядочивание, `MAX_SKIP` fail, повтор (replay), sender key
-шифрование/подпись/ротация, паддинг, STREAM-файл (3 чанка, обрезка, перестановка),
+шифрование/подпись/ротация, паддинг, файловые чанки (3 чанка, обрезка, перестановка),
 HKDF/HMAC/KDF_RK/KDF_CK на фиксированных ключах.
 
 Как обеспечивается совместимость Android:
@@ -369,7 +376,7 @@ cipher-core/src/
 ├── session.rs      // SessionManager: одна сессия на (chat, peer_device)
 ├── senderkey.rs    // SenderKeyState, SKDM, group encrypt/decrypt
 ├── envelope.rs     // бинарный формат, версия, паддинг
-├── filecrypto.rs   // STREAM: encrypt_chunk / decrypt_chunk
+├── filecrypto.rs   // AES-256-GCM по чанкам: encrypt_chunk / decrypt_chunk
 ├── localcrypto.rs  // Argon2id обёртка db_key, keystore trait
 ├── verify.rs       // safety number, QR-payload, статусы
 └── testvec.rs      // сериализация состояния для сверки (только feature = "testvec")

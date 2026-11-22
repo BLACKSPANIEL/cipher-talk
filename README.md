@@ -86,7 +86,7 @@ With the Supabase CLI and Docker: `supabase db reset`, `supabase test db`,
 
 | Document | Content |
 |---|---|
-| [docs/00-spec.md](docs/00-spec.md) | Product specification (Russian, translation pending) |
+| [docs/00-spec.md](docs/00-spec.md) | Product specification (English) |
 | [docs/01-architecture.md](docs/01-architecture.md) | Components, trust boundaries, delivery, migration path |
 | [docs/02-data-model.md](docs/02-data-model.md) | Tables, RLS rules, invariants |
 | [docs/03-api.md](docs/03-api.md) | Auth, PostgREST, Realtime, Edge Functions |

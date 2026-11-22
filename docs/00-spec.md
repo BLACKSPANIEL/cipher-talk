@@ -1,320 +1,340 @@
-# Техническое задание — Cipher Talk v1
+# Product Specification — Cipher Talk v1
 
-Версия документа: 1.0 (черновик на утверждение)
-Дата: 2026-11-21
+Status: approved scope, Supabase edition. Date: 2026-11-21.
 
----
+This document supersedes the archived Rust-server specification
+(`archive/00-spec-rust-server-ru.md`). Where this document and an ADR disagree,
+the ADR wins. Limits are verified in [`infra-limits.md`](infra-limits.md).
 
-## 1. Видение
+## 1. Vision
 
-Cipher Talk — кроссплатформенный мессенджер, в котором содержимое переписки не
-доступно серверу ни в какой момент. Ценности, в порядке приоритета:
+Cipher Talk is a cross-platform messenger where the service never holds the
+plaintext of a conversation. Priorities, in order:
 
-1. **Приватность.** Сквозное шифрование по умолчанию, минимум метаданных, честная
-   и понятная модель угроз, никакой рекламы и трекинга.
-2. **Скорость.** Сообщение доезжает до собеседника быстрее, чем пользователь успевает
-   убрать палец с экрана; UI не ждёт сети.
-3. **Надёжность.** Ни одно отправленное сообщение не теряется: офлайн-очередь,
-   идемпотентная повторная отправка, доставка после перезапуска.
-4. **Минимализм.** Один экран — один смысл. Никаких баннеров, сторис и лент.
+1. **Privacy.** End-to-end encryption by default, minimal metadata, an honest
+   threat model, no ads and no tracking.
+2. **Speed.** A message reaches the other device before the user lifts a finger;
+   the UI never waits for the network.
+3. **Reliability.** A message accepted by the service is not lost: offline
+   outbox, idempotent retry, delivery after restart.
+4. **Minimalism.** One screen, one purpose. No banners, stories or feeds.
 
-Слоган для витрины: *«Разговор, который слышите только вы»*.
+Marketing tagline: *«Разговор, который слышите только вы»*.
 
-## 2. Объём v1
+## 2. Scope of v1
 
-### Входит
+### Included
 
-| # | Функция | Ключевое ограничение v1 |
+| # | Feature | v1 constraint |
 |---|---|---|
-| Ф-1 | Гостевой режим без регистрации | нет синхронизации между устройствами, данные на сервере 30 дней |
-| Ф-2 | Регистрация email + пароль, подтверждение, восстановление, смена пароля | один аккаунт = один email |
-| Ф-3 | Личные чаты 1-на-1 | |
-| Ф-4 | Групповые чаты, роли, приглашения | до 1000 участников |
-| Ф-5 | Текстовые сообщения, статусы ✓/✓✓/прочитано | до 16 КиБ открытого текста |
-| Ф-6 | Файлы: фото, видео, документы, голосовые | до 2 ГиБ, докачка чанками |
-| Ф-7 | Presence, «печатает…», отчёты о прочтении | точность presence ±60 с |
-| Ф-8 | E2E: X3DH + Double Ratchet, sender keys в группах | см. `04-e2e-protocol.md` |
-| Ф-9 | Аудиозвонки 1-на-1 (WebRTC) | только аудио, P2P + TURN |
-| Ф-10 | Push: FCM (Android), системные уведомления (десктоп) | скрытый предпросмотр по умолчанию |
-| Ф-11 | Поиск по чатам и сообщениям | локальный, по расшифрованным данным |
-| Ф-12 | Ответ, редактирование, удаление (себе/всем), реакции | окно правки 15 минут |
-| Ф-13 | Мультиустройство | до 5 активных устройств на аккаунт |
+| F-1 | Guest mode without registration | one device, no cross-device sync, server data expires in 30 days |
+| F-2 | Email + password registration, confirmation, recovery, password change | one account per email |
+| F-3 | 1:1 direct chats | — |
+| F-4 | Group chats, roles, invitations | up to 1000 members |
+| F-5 | Text messages, ✓/✓✓/read statuses | up to 16 KiB of plaintext |
+| F-6 | Files: photos, video, documents, voice notes | up to 50 MB per file, resumable upload |
+| F-7 | Presence, typing, read receipts | presence accurate within ±60 s |
+| F-8 | E2E: X3DH + Double Ratchet, sender keys for groups | see `04-e2e-protocol.md` |
+| F-9 | 1:1 audio calls (WebRTC) | audio only, P2P with STUN/TURN |
+| F-10 | Push: FCM (Android), system notifications (desktop) | hidden preview by default |
+| F-11 | Search over chats and messages | local, over decrypted data only |
+| F-12 | Reply, edit, delete (for me/everyone), reactions | 15-minute edit window |
+| F-13 | Multi-device | up to 5 active devices per account |
 
-### Не входит в v1 (и почему)
+### Excluded from v1
 
-- **iOS** — отложено. Ограничения архитектуры учтены: криптоядро вынесено в
-  отдельный крейт с FFI, синхронизация ключей описана независимо от платформы.
-- **Видеозвонки и конференции** — заложен тип медиа и структура `call_sessions`,
-  UI не реализуется.
-- **MLS-группы** — v1 на sender keys, роадмап в ADR-0003.
-- **Федерация серверов, анонимные аккаунты без идентификатора, исчезающие сообщения
-  по таймеру** — после v1.
-- **Веб-клиент** — только витрина; веб-мессенджер требует отдельной модели угроз
-  (XSS + E2E несовместимы без изоляции ключей).
+- **iOS** — deferred. The crypto core is a separate crate with FFI bindings, so
+  the protocol is platform-independent when iOS starts.
+- **Video and group calls** — media types and call state are reserved, UI is not
+  implemented.
+- **MLS groups** — v1 uses sender keys; see the roadmap and ADR-0003.
+- **Server federation, anonymous accounts without an identifier, timed
+  disappearing messages** — after v1.
+- **Web messenger** — the site is marketing only; a browser client needs a
+  separate threat model (XSS plus E2E requires key isolation).
+- **2 GB files and 20 GB attachment quotas** — impossible on the Free plan; see
+  `roadmap.md`.
 
-## 3. Платформы и клиенты
+## 3. Platforms and stack
 
-| Платформа | Стек | Минимальные требования |
+| Platform | Stack | Minimum requirements |
 |---|---|---|
-| Android | Kotlin 2.x, Compose BOM, Material 3, Hilt, Room, ktor-client | SDK 26 (Android 8.0), target SDK — актуальный стабильный |
-| Десктоп | Rust + Tauri 2, Svelte 5 + TypeScript, SQLite | Windows 10 1809+, macOS 12+, Ubuntu 22.04+ (WebKitGTK 2.40+) |
-| Сайт | Astro, Tailwind, без JS-фреймворка в рантайме | evergreen-браузеры, WCAG 2.1 AA |
-| Сервер | Rust 1.8x, axum, sqlx, tokio | Linux x86_64/aarch64 в Docker |
+| Android | Kotlin 2.x, Compose, Material 3, Hilt, Room, supabase-kt, UniFFI | SDK 26 (Android 8.0), current stable target SDK |
+| Desktop | Rust + Tauri 2, Svelte 5 + TypeScript, SQLite | Windows 10 1809+, macOS 12+, Ubuntu 22.04+ (WebKitGTK 2.40+) |
+| Site | Astro, Tailwind, static output, no runtime JS framework | evergreen browsers, WCAG 2.1 AA |
+| Backend | Supabase: Auth, Postgres + RLS, Realtime, Storage, Edge Functions | Free plan in v1; paid plan only as a documented escalation |
 
-## 4. Роли
+There is no self-hosted application server, no Redis and no docker-compose in
+the product runtime. Docker is optional for local Supabase development only.
 
-| Роль | Права |
+## 4. Roles
+
+| Role | Rights |
 |---|---|
-| Гость | всё, кроме: второго устройства, экспорта истории, смены email; данные живут 30 дней |
-| Пользователь | полный доступ к своим чатам, до 5 устройств |
-| Владелец группы | всё, что админ + удаление группы, передача владения |
-| Админ группы | добавление/удаление участников, изменение названия и аватара, удаление любого сообщения в группе |
-| Участник | чтение, отправка, выход, удаление своих сообщений |
+| Guest | everything except a second device, history export and email change; data lives 30 days |
+| User | full access to own chats, up to 5 devices |
+| Group owner | everything an admin can do, plus deleting the group and transferring ownership |
+| Group admin | add/remove members, change name and avatar, delete any message in the group |
+| Member | read, send, leave, delete own messages |
 
-Правила эскалации: владелец не может быть удалён другим админом; последний админ
-не может выйти, не назначив преемника.
+Escalation rules: the owner cannot be removed by another admin; the last admin
+cannot leave without appointing a successor.
 
-## 5. Функциональные требования
+## 5. Functional requirements
 
-### Ф-1. Гостевой режим
+### F-1. Guest mode
 
-- Приложение при первом запуске не требует сети и не требует аккаунта: генерирует
-  `device_id` (UUIDv7) и identity-ключи локально, показывает список чатов.
-- Создание чата: приглашение ссылкой `ciphtalk://join/<invite_token>` или кодом
-  из 8 символов (Base32, без похожих символов `0/O/1/I`).
-- Сервер регистрирует гостя как `users.kind = 'guest'` с серверным `user_id`;
-  `email`, `password_hash` пусты.
-- Ограничения: одно устройство, `guest_expires_at = created_at + 30 дней`.
-- **Апгрейд гостя в аккаунт** без потери истории: `POST /v1/auth/upgrade`
-  добавляет email/пароль к существующему `user_id`, ключи устройства не меняются.
-- По истечении срока сервер удаляет переписку и вложения; клиент показывает
-  предупреждение за 7 и за 1 день.
+- First launch requires neither network nor account: the client generates a
+  `device_id` (UUIDv7) and identity keys locally and shows the chat list.
+- Chat creation uses an invite link `ciphtalk://join/<invite_token>` or an
+  8-character code (Base32, no look-alike `0/O/1/I`).
+- The `guest-session` Edge Function registers a guest as
+  `accounts.kind = 'guest'` with a server-issued `accounts.id` and a custom JWT.
+  No `auth.users` row and no anonymous sign-in are used (ADR-0013).
+- Constraints: one device, `guest_expires_at = created_at + 30 days`. A cleanup
+  job deletes expired guest rows and attachments.
+- **Guest upgrade** to an account keeps the same `accounts.id`: chats, devices
+  and history survive, device keys do not change.
+- The client warns 7 days and 1 day before expiry.
 
-### Ф-2. Регистрация и вход
+### F-2. Registration and sign-in
 
-- Email + пароль ≥ 12 символов, проверка по списку утечек — после v1.
-- Подтверждение email: 6-значный код (TTL 15 мин, 5 попыток) + ссылка.
-  До подтверждения разрешён только `GET /v1/me`.
-- Пароль хранится как Argon2id (`m=19456 KiB, t=2, p=1`, соль 16 Б, хэш 32 Б) —
-  параметры OWASP 2024. Перефразировка пароля для локального шифрования ключей —
-  отдельный KDF (см. Ф-13 и `04-e2e-protocol.md`).
-- Восстановление: одноразовый токен на email, TTL 30 мин, одноразовое использование.
-- Восстановление пароля **не восстанавливает** доступ к истории: локальные ключи
-  зашифрованы производной от пароля. Восстановление = новый аккаунт-ключ, старые
-  сообщения остаются нечитаемыми. Это осознанное решение, описано в UI и на витрине.
-- Одинаковый ответ (200 + «письмо отправлено») на `login`/`register`/`forgot`
-  для несуществующего и существующего email — запрет enumerate.
+- Email + password, at least 12 characters. Breach-list checks are post-v1.
+- Email confirmation: 6-digit code (15-minute TTL, 5 attempts) plus a link.
+  Before confirmation only `GET /me` is allowed.
+- Passwords are handled by Supabase Auth (bcrypt); the client never stores the
+  password. Local key wrapping uses Argon2id (see F-13 and
+  `04-e2e-protocol.md §9`).
+- Recovery: single-use email token, 30-minute TTL. Recovery restores account
+  access, **not** old local history: local keys are wrapped with a
+  password-derived key. This is stated in the UI and on the site.
+- Identical responses (200 + "email sent") for `login`/`register`/`forgot`
+  whether or not the email exists — no account enumeration.
 
-### Ф-3. Личные чаты
+### F-3. Direct chats
 
-- Создание: по `user_id`, `@username` или из приглашения.
-- Ровно 2 участника, `chats.type = 'direct'`, уникальность пары через
+- Create by `user_id`, `@username` or invite.
+- Exactly two members, `chats.type = 'direct'`; the pair is unique through
   `direct_key = least(a,b) || ':' || greatest(a,b)`.
-- Второй чат с тем же собеседником не создаётся.
+- A second chat with the same peer is not created.
 
-### Ф-4. Группы
+### F-4. Groups
 
-- Создание: название 1..64 символа, аватар опционально; создатель = owner.
-- Приглашение: ссылка/код с TTL и лимитом использований (по умолчанию 7 дней,
-  без лимита использований); прямые приглашения по `@username`.
-- Роли: `owner`, `admin`, `member`. Изменение ролей — только owner.
-- Удаление участника: сообщение `system` в чат, ключи sender-key ротируются.
-- Лимит: 1000 участников; при превышении — `409 group_full`.
-- Выход: удаление `chat_members`, ротация sender key, оставшимся приходит событие.
+- Create: name 1..64 characters, optional avatar; creator becomes owner.
+- Invite: link/code with TTL and usage limit (default 7 days, unlimited uses);
+  direct invites by `@username`.
+- Roles: `owner`, `admin`, `member`. Only the owner changes roles.
+- Removing a member posts a `system` message and rotates sender keys.
+- Limit: 1000 members; above that the API returns `409 group_full`.
+- Leaving removes `chat_members`, rotates the sender key and emits an event to
+  the remaining members.
 
-### Ф-5. Сообщения
+### F-5. Messages
 
-- Типы: `text`, `file`, `voice`, `system`, `call_log`.
-- Статусы: `sent` (принят сервером, присвоен `seq`), `delivered` (устройство
-  получателя подтвердило доставку), `read` (открыт чат).
-- Порядок: монотонный `seq` в пределах чата, выдаётся сервером атомарно.
-- Оптимистичный UI: сообщение показывается сразу с `client_nonce`, при `ack`
-  заменяется серверным `id`/`seq`.
-- Правка: 15 минут, только автор, история правок не хранится; `edited_at`.
-- Удаление: «для себя» — локальная метка, сервер не уведомляется; «для всех» —
-  автор или админ группы, `deleted_at`, клиенты стирают содержимое, сервер
-  обнуляет `ciphertext` (см. `02-data-model.md`).
-- Реакции: emoji из белого списка (~40 штук + последние использованные),
-  один пользователь — одна реакция на сообщение.
-- Ответы: `reply_to` на сообщение того же чата; цитирование — снимок превью
-  на клиенте, сервер превью не хранит.
+- Types: `text`, `file`, `voice`, `system`, `call_log`.
+- Statuses: `sent` (accepted, `seq` assigned), `delivered` (recipient device
+  acknowledged), `read` (chat opened).
+- Ordering: monotonic `seq` within a chat, allocated atomically by the database.
+- Optimistic UI: the message is shown immediately with `client_nonce`; on `ack`
+  it is replaced with the server `id`/`seq`. Retries with the same nonce are
+  idempotent.
+- Edit: 15 minutes, author only, no edit history; `edited_at`.
+- Delete: "for me" is a local flag; "for everyone" is allowed for the author or
+  a group admin, sets `deleted_at`, clients erase the content and the server
+  clears `ciphertext`.
+- Reactions: emoji from an allow-list (about 40 plus recent), one reaction per
+  user per message.
+- Replies: `reply_to` points to a message in the same chat; the quote preview is
+  built on the client, the server stores no preview.
 
-### Ф-6. Файлы
+### F-6. Files
 
-- Лимиты: 2 ГиБ на файл, 50 файлов в одном сообщении, квота 20 ГиБ на аккаунт
-  (гость — 2 ГиБ).
-- Шифрование на клиенте до загрузки: XChaCha20-Poly1305 в режиме STREAM,
-  ключ 32 Б генерируется на устройстве, лежит в зашифрованном сообщении.
-- Загрузка чанками по 4 МиБ, возобновление по `upload_id` + битовой карте
-  принятых чанков; дедупликация по `sha256` шифротекста в пределах владельца.
-- Прогресс, пауза/возобновление, докачка после обрыва сети и перезапуска.
-- Предпросмотр изображений: превью-«миниатюра» генерируется клиентом, шифруется
-  отдельным ключом и грузится первым, чтобы чат открывался мгновенно.
-- Голосовые: запись opus 32 кбит/с моно, waveform (массив амплитуд) в метаданных
-  сообщения (не на сервере в открытом виде — внутри шифротекста).
+- Limits: 50 MB per file, 1 GB total project storage on Free. The UI shows real
+  usage and the effective limit; the 2 GB requirement is on the roadmap.
+- Encrypt on the client before upload: AES-256-GCM with a per-chunk key derived
+  from a random 32-byte file key. The file key, name, MIME type and plaintext
+  hash travel only inside the encrypted message.
+- Upload in 6 MB chunks with resume by `upload_id` and a bitmap of accepted
+  chunks; deduplicate by ciphertext SHA-256 within the owner.
+- Progress, pause/resume, recovery after network loss and restart.
+- Image previews: the client generates and encrypts a thumbnail with a separate
+  key and uploads it first so the chat opens instantly.
+- Voice notes: Opus 32 kbit/s mono; the waveform lives inside the encrypted
+  message metadata, never in plaintext on the server.
 
-### Ф-7. Presence и индикаторы
+### F-7. Presence and indicators
 
-- Presence: `online`, `away` (нет активности 5 мин), `offline` с `last_seen`
-  (точность до минуты; для не-контактов — «был(а) недавно» без времени).
-- «Печатает…»: TTL 5 с, обновляется раз в 3 с, не более 1 события в секунду на чат.
-- Отчёт о прочтении: только когда чат открыт и приложение на переднем плане;
-  отключаемо в настройках (тогда и входящие отчёты скрываются — взаимность).
-- В группах presence и «печатает…» показываются только для admins? Нет: показываются
-  всем участникам, но список «кто прочитал» — до 50 первых, остальные «и ещё N».
+- Presence: `online`, `away` (no activity for 5 minutes), `offline` with
+  `last_seen` (minute precision; non-contacts see "recently" without a time).
+- Typing: 5-second TTL, refreshed at most every 3 seconds, at most one event per
+  second per chat.
+- Read receipts: only when the chat is open and the app is in the foreground;
+  can be disabled (incoming receipts are then hidden too — reciprocity).
+- In groups, presence and typing are visible to all members; the "read by" list
+  shows the first 50 and then "and N more".
 
-### Ф-8. Сквозное шифрование
+### F-8. End-to-end encryption
 
-Детали — `04-e2e-protocol.md`. Требования верхнего уровня:
+Details in `04-e2e-protocol.md`. Top-level requirements:
 
-- Сервер не имеет ни одного приватного ключа и не может расшифровать ни сообщение,
-  ни файл, ни метаданные вложения (имя файла, mime, размер в открытом виде не уходят).
-- Каждое устройство — отдельный участник шифрования; новое устройство получает
-  историю только с момента добавления (без «дырявого» бэкфилла в v1).
-- Верификация: сравнение 60-значного отпечатка или сканирование QR; предупреждение
-  при смене identity key собеседника (TOFU + явная отметка).
-- Downgrade невозможен: клиент отказывается отправлять сообщение, если для
-  устройства собеседника нет prekey bundle.
+- The service holds no private key and cannot decrypt a message, a file or
+  attachment metadata (name, MIME type, plaintext size never leave the device).
+- Every device is a separate encryption participant; a new device receives
+  history only from the moment it was added (no gap-filling backfill in v1).
+- Verification: compare a 60-digit fingerprint or scan a QR code; warn on an
+  identity-key change (TOFU plus an explicit mark).
+- Downgrade is impossible: the client refuses to send if the peer device has no
+  prekey bundle.
+- AEAD is AES-256-GCM (ADR-0010); one message key per message, unique nonce.
 
-### Ф-9. Звонки
+### F-9. Calls
 
-- Только 1-на-1, только аудио. Сигналинг — WebSocket (`call.*`).
-- Медиа — WebRTC P2P, DTLS-SRTP; STUN публичный, TURN — self-hosted coturn.
-- Верификация: отпечаток DTLS-сертификата сравнивается с identity key собеседника
-  в SDP-обмене; несовпадение — предупреждение и требование подтверждения.
-- История звонков — сообщение типа `call_log` (длительность внутри шифротекста).
-- Групповые звонки: структура `call_sessions` допускает `scope = 'group'`,
-  v1 возвращает `501`.
+- 1:1 audio only. Signalling goes over Supabase Realtime (`call.*`).
+- Media is WebRTC P2P with DTLS-SRTP; public STUN plus a free TURN service.
+- Verification: the DTLS certificate fingerprint is compared with the peer's
+  identity key in the SDP exchange; a mismatch requires explicit confirmation.
+- Call history is a `call_log` message (duration inside the ciphertext).
+- Group calls: the schema allows `scope = 'group'`; v1 returns `501`.
 
-### Ф-10. Уведомления
+### F-10. Notifications
 
-- Android: FCM, data-only push, текст восстанавливается локально после
-  расшифровки; **по умолчанию** уведомление без содержимого («Новое сообщение»).
-- Десктоп: системные уведомления через Tauri plugin-notification, скрытые по умолчанию.
-- Настройки: вкл/выкл, показывать текст (default off), звук, «не беспокоить» по расписанию.
+- Android: FCM data-only push; text is restored locally after decryption; the
+  default notification shows no content ("New message").
+- Desktop: system notifications through the Tauri notification plugin, hidden by
+  default.
+- Settings: on/off, show text (default off), sound, scheduled do-not-disturb.
 
-### Ф-11. Поиск
+### F-11. Search
 
-- Полностью локальный (Room FTS4 / SQLite FTS5) по расшифрованным сообщениям.
-- Поиск по названиям чатов, участникам, сообщениям; фильтры по типу файла и дате.
-- На сервере поиска нет и не будет в v1 (иначе нарушается E2E).
+- Fully local (Room FTS4 / SQLite FTS5) over decrypted messages.
+- Search chat names, members and messages; filter by file type and date.
+- No server-side search in v1 — it would break E2E.
 
-### Ф-12. Ответ/правка/удаление/реакции — см. Ф-5.
+### F-12. Reply, edit, delete, reactions — see F-5.
 
-### Ф-13. Мультиустройство (только аккаунт)
+### F-13. Multi-device (accounts only)
 
-- До 5 устройств; список устройств в настройках, отзыв устройства.
-- Отзыв = удаление prekeys и device-записи; остальные участники получают
-  `device.removed` и перестают шифровать этому устройству.
-- Синхронизация истории между устройствами: **не в v1** (требует отдельного
-  протокола передачи ключей между устройствами; см. роадмап).
+- Up to 5 devices; the settings screen lists devices and allows revocation.
+- Revocation deletes prekeys and the device row; other participants receive
+  `device.removed` and stop encrypting to that device.
+- History sync between devices is **not** in v1 (it needs a separate key-transfer
+  protocol; see the roadmap).
 
-## 6. Нефункциональные требования
+## 6. Non-functional requirements
 
-### Производительность
+### Performance
 
-| Метрика | Цель v1 |
+| Metric | v1 target |
 |---|---|
-| Задержка сообщения p50 / p95 (оба онлайн, одна страна) | ≤ 80 мс / ≤ 200 мс |
-| Время до интерактивного первого экрана (Android, холодный старт) | ≤ 1.2 с |
-| Размер APK (arm64, R8, без ресурсов звонков) | ≤ 25 МБ |
-| Одновременных WebSocket-соединений на инстанс (4 vCPU) | ≥ 10 000 |
-| Пропускная способность записи сообщений | ≥ 1 000 msg/s на инстанс |
-| Поиск по 100 000 локальных сообщений | ≤ 150 мс |
+| Message latency p50 / p95 (both online, same region) | ≤ 150 ms / ≤ 300 ms |
+| Time to interactive first screen (Android, cold start) | ≤ 1.2 s |
+| APK size (arm64, R8, without call resources) | ≤ 25 MB |
+| Search over 100,000 local messages | ≤ 150 ms |
+| Realtime connections | within the Free plan limit (200) |
 
-### Надёжность
+### Reliability
 
-- Доставка: сообщение, принятое сервером (`201` + `seq`), не теряется никогда —
-  хранится в PostgreSQL, досылается по `seq`-курсору при подключении.
-- Redis — ускоритель (presence, fan-out, кэш), не источник истины: падение Redis
-  деградирует presence, но не ломает доставку.
-- SLO доступности API: 99.5% в месяц.
-- RPO ≤ 5 мин (WAL-архивация), RTO ≤ 1 ч. В v1 — бэкап раз в сутки + WAL.
+- Delivery: a message accepted by the service (`201` + `seq`) is never dropped —
+  it lives in Postgres and is replayed by `seq` cursor on reconnect.
+- The client is the source of truth for history; Postgres stores ciphertext for
+  relay and catch-up.
+- Free plan has **no backups** and pauses a project after 7 days of inactivity.
+  The runbook describes export and recovery; daily backups and a 99.5% SLO are
+  paid-plan targets, not v1 promises.
+- RPO/RTO on Free: manual export, best effort. This is published honestly.
 
-### Безопасность
+### Security
 
-- TLS 1.2+ обязателен, HSTS, HTTP/2.
-- JWT access 15 мин (ES256, ключ в env/KMS), refresh 30 дней, ротация при каждом
-  использовании, в БД только SHA-256 хэш refresh-токена.
-- Пароли — Argon2id, см. Ф-2.
-- Rate limiting: 5 попыток входа/мин на IP+email, 20 регистраций/час на IP,
-  100 сообщений/мин на устройство, 1000 REST-запросов/мин на пользователя.
-- Валидация всех входных размеров; лимит тела запроса 1 МиБ (кроме upload-чанков).
-- CORS: только домен витрины, для API — `*` не разрешён.
-- Заголовки: CSP для витрины, `X-Content-Type-Options`, `Referrer-Policy`.
-- Зависимости: `cargo deny` в CI (лицензии, уязвимости), `cargo audit`.
+- TLS 1.2+ only, HSTS on the site, HTTP/2.
+- Supabase Auth JWT: short-lived access token, rotating refresh token, family
+  revocation on reuse; guest tokens are HS256 custom JWTs minted by an Edge
+  Function.
+- Row Level Security on every table, deny by default; `service_role` is never
+  shipped to clients.
+- Rate limits: 5 sign-ins/minute per IP+email, 20 registrations/hour per IP,
+  100 messages/minute per device, 1000 REST requests/minute per user.
+- Validate all input sizes; request body limit 1 MiB (except upload chunks).
+- CORS: marketing site origin only; `*` is not allowed for the API.
+- Headers: CSP for the site, `X-Content-Type-Options`, `Referrer-Policy`.
+- Dependencies: `cargo deny` in CI (licenses, advisories).
 
-### Приватность и метаданные
+### Privacy and metadata
 
-Сервер знает: кто, кому, когда, размер и тип (файл/текст) сообщения, IP-адреса
-подключений, список устройств. Сервер **не знает**: содержимое, имена файлов, mime,
-размеры открытых файлов, реакции, содержимое правок, текст звонков.
-Полный список — `threat-model.md`; он же публикуется на витрине в человекочитаемом виде.
+The service knows: who, to whom, when, size and type (file/text), connection
+IPs, the device list. The service does **not** know: content, file names, MIME
+types, plaintext sizes, reactions, edit content, call media. The full list is in
+`threat-model.md`; a human-readable version is published on the site.
 
-### Локализация
+### Localization
 
-- Язык по умолчанию — русский, второй — английский. Все строки в ресурсах
-  (`strings.xml` / i18n-словарь Tauri), хардкод в коде запрещён (проверка в CI:
-  grep по кириллице вне ресурсов).
-- Даты/время/числа — через ICU/intl, формат по локали устройства.
-- RTL-вёрстка не требуется в v1, но не должна ломаться.
+- Default language Russian, second English. All strings live in resources
+  (`strings.xml` / Tauri i18n dictionaries); hardcoded UI text is forbidden and
+  checked in CI (grep for Cyrillic outside resources).
+- Dates, times and numbers via ICU/intl, formatted for the device locale.
+- RTL is not required in v1 but must not break the layout.
 
-### Доступность (a11y)
+### Accessibility
 
-- Все интерактивные элементы ≥ 48×48 dp, `contentDescription` у иконок и аватаров.
-- Поддержка TalkBack/VoiceOver: порядок фокуса, объявления новых сообщений.
-- Контраст ≥ 4.5:1 в обеих темах; масштабирование шрифта до 200% без обрезки.
+- All interactive elements ≥ 48×48 dp; icons and avatars have
+  `contentDescription`.
+- TalkBack/VoiceOver support: focus order, announcements for new messages.
+- Contrast ≥ 4.5:1 in both themes; font scaling up to 200% without clipping.
 
-## 7. Ограничения и значения по умолчанию (единый источник — конфиг)
+## 7. Limits and defaults (single source: config)
 
-| Параметр | Значение |
+| Parameter | Value |
 |---|---|
-| Лимит участников группы | 1000 |
-| Лимит размера файла | 2 ГиБ |
-| Чанк загрузки | 4 МиБ |
-| Лимит текста сообщения (открытый) | 16 КиБ |
-| Срок жизни гостя | 30 дней |
-| Устройств на аккаунт | 5 |
-| Окно редактирования | 15 мин |
-| TTL access / refresh токена | 15 мин / 30 дней |
-| Квота вложений (аккаунт / гость) | 20 ГиБ / 2 ГиБ |
-| TTL «печатает…» | 5 с |
-| Порог «был(а) недавно» | 7 дней |
+| Group member limit | 1000 |
+| File size limit | 50 MB |
+| Total attachment storage (Free project) | 1 GB |
+| Upload chunk | 6 MB |
+| Message text limit (plaintext) | 16 KiB |
+| Guest lifetime | 30 days |
+| Devices per account | 5 |
+| Edit window | 15 minutes |
+| Access / refresh token | 1 hour / rotating refresh token |
+| Attachment quota (account / guest) | derived from the 1 GB project quota, shown in UI |
+| Typing TTL | 5 s |
+| "Recently" threshold | 7 days |
 
-Значения конфигурируются через env, но по умолчанию именно такие; UI показывает
-их пользователю (экран «Ограничения»).
+Values are configurable through environment variables, but the defaults are
+exactly these; the UI shows them on the "Limits" screen.
 
-## 8. Критерии готовности v1
+## 8. Definition of done for v1
 
-1. Сквозной сценарий: гость A создаёт чат → приглашает гостя B по ссылке →
-   обмен текстом и файлом 50 МиБ с докачкой → статусы доставляются → звонок 2 мин.
-2. Регистрация нового аккаунта, подтверждение email, вход со второго устройства,
-   отзыв устройства, смена пароля.
-3. Группа на 1000 участников: отправка сообщения, добавление/удаление, ротация
-   sender keys, выход.
-4. `cargo test -p cipher-core` зелёный на наборе общих тест-векторов; те же векторы
-   проходят в Kotlin (byte-for-byte совместимость).
-5. Threat model просмотрен и подписан; сайт публикует честную модель.
-6. CI зелёный: `cargo fmt --check`, `clippy -D warnings`, тесты, `cargo deny`,
-   Gradle `lint` + unit-тесты, сборка сайта.
-7. Docker Compose поднимает server+postgres+redis+coturn, healthcheck `healthy`,
-   миграции применяются автоматически при старте.
+1. End-to-end scenario: guest A creates a chat → invites guest B by link →
+   exchanges text and a 50 MB file with resume → statuses arrive → 2-minute call.
+2. Register a new account, confirm email, sign in from a second device, revoke a
+   device, change the password.
+3. A 1000-member group: send a message, add/remove a member, rotate sender keys,
+   leave.
+4. `cargo test -p cipher-core` is green on the shared test vectors; the same
+   vectors pass byte-for-byte through the Kotlin UniFFI bindings.
+5. Threat model reviewed and signed off; the site publishes the honest version.
+6. CI is green: `cargo fmt --check`, `clippy -D warnings`, tests, `cargo deny`,
+   Gradle `lint` + unit tests, site build.
+7. Supabase migrations apply to a clean database; RLS and Edge Function tests are
+   green; the app works on the Free plan within the documented limits.
 
-## 9. Риски
+## 9. Risks
 
-| Риск | Влияние | Смягчение |
+| Risk | Impact | Mitigation |
 |---|---|---|
-| Расхождение криптореализаций Rust/Kotlin | невозможно расшифровать | одна реализация (UniFFI) + общие тест-векторы в CI, см. ADR-0004 |
-| Собственная реализация Double Ratchet содержит ошибку | компрометация E2E | минимум кода, инварианты через `debug_assert`, тест-векторы, внешний аудит до релиза |
-| Desktop WebRTC в Rust нестабилен | звонки не работают | отдельный крейт `cipher-rtc`, fallback на WebView WebRTC, ADR-0006 |
-| Объём v1 не влезает в сроки | срыв | этапы с приёмкой, каждый этап заканчивается работающим инкрементом |
-| Метаданные утекают через push/размеры файлов | деанонимизация | padding размера до 4 КиБ для текста, data-only push, [описание в threat-model] |
+| Rust/Kotlin crypto divergence | messages cannot be decrypted | one implementation (UniFFI) plus shared test vectors in CI, ADR-0004 |
+| Bug in the Double Ratchet implementation | E2E compromise | minimal code, invariant tests, test vectors, external audit before release |
+| Desktop WebRTC instability | calls do not work | separate `cipher-rtc` crate, fallback to WebView WebRTC, ADR-0006 |
+| Free-plan limits (storage, egress, Realtime) | feature cut or outage | hard quotas in UI, `infra-limits.md`, documented migration path |
+| Scope does not fit the schedule | slip | staged acceptance; every stage ships a working increment |
+| Metadata leaks through push or file sizes | de-anonymisation | padding to 4 KiB for text, data-only push, threat model |
 
-## 10. Глоссарий
+## 10. Glossary
 
-- **X3DH** — Extended Triple Diffie-Hellman, установка общего секрета по prekeys.
-- **Double Ratchet** — схема ротации ключей на каждое сообщение, дающая forward secrecy.
-- **Sender key** — групповой ключ, распределяемый отдельно каждому участнику.
-- **Prekey bundle** — публичный набор ключей устройства для установки сессии.
-- **TOFU** — trust on first use: доверие ключу при первой встрече.
-- **Presence** — информация о присутствии пользователя в сети.
+- **X3DH** — Extended Triple Diffie-Hellman; establishes a shared secret from
+  prekeys.
+- **Double Ratchet** — per-message key rotation with forward secrecy.
+- **Sender key** — group key distributed separately to each participant.
+- **Prekey bundle** — public key set of a device used to establish a session.
+- **TOFU** — trust on first use: trust the key at first contact.
+- **Presence** — information about whether a user is online.
+- **RLS** — Row Level Security in PostgreSQL; every query is filtered by policy.
+- **Edge Function** — a Deno function hosted by Supabase.

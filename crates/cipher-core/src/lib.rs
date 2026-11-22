@@ -25,13 +25,13 @@ pub const ENVELOPE_VERSION: u8 = 1;
 /// Максимальное число пропущенных сообщений, которые сессия готова «догнать».
 pub const MAX_SKIP: u32 = 1000;
 
-/// Длина ключа AEAD (XChaCha20-Poly1305).
+/// Длина ключа AEAD (AES-256-GCM).
 pub const AEAD_KEY_LEN: usize = 32;
 
-/// Длина nonce XChaCha20-Poly1305.
-pub const AEAD_NONCE_LEN: usize = 24;
+/// Длина nonce AES-256-GCM.
+pub const AEAD_NONCE_LEN: usize = 12;
 
-/// Длина тега аутентификации Poly1305.
+/// Длина тега аутентификации AES-GCM.
 pub const AEAD_TAG_LEN: usize = 16;
 
 /// Длина ключа X25519/Ed25519.
@@ -83,7 +83,7 @@ mod tests {
         assert_eq!(KEY_LEN, 32);
         assert_eq!(SIGNATURE_LEN, 64);
         assert_eq!(AEAD_KEY_LEN, 32);
-        assert_eq!(AEAD_NONCE_LEN, 24);
+        assert_eq!(AEAD_NONCE_LEN, 12);
         assert_eq!(AEAD_TAG_LEN, 16);
         assert_eq!(MAX_SKIP, 1000);
         assert_eq!(ENVELOPE_VERSION, 1);
