@@ -1,9 +1,35 @@
 # Android client
 
-Kotlin + Jetpack Compose (Material 3). Implemented in **Stage 8**
-(`docs/05-plan.md`); this directory is a placeholder until then.
+The real client — Kotlin + Jetpack Compose (Material 3), Hilt, Room,
+supabase-kt and UniFFI — is implemented in **Stage 8** (`docs/05-plan.md`).
 
-Planned structure:
+## UI preview APK
+
+`preview/` is a dependency-free, static UI shell that can be installed on a
+device now. It has no network, database or cryptography; it exists to check the
+look and feel on real hardware before Stage 8.
+
+Build (uses only the Android SDK build-tools and the JDK, no Gradle, no network):
+
+```powershell
+pwsh apps/android/preview/build.ps1
+# or, with a device connected:
+pwsh apps/android/preview/build.ps1 -Install
+```
+
+The signed debug APK is written to `dist/cipher-talk-preview.apk`
+(`talk.cipher.preview`, minSdk 26, targetSdk 35, signed with a local debug key).
+
+What the preview shows:
+
+- dark Material-style chat list with a preview notice;
+- a sample conversation with incoming/outgoing bubbles and an encrypted file;
+- settings with the v1 limits (AES-256-GCM, 50 MB files, 1 GB storage);
+- RU and EN resources.
+
+It is **not** the messenger: sending is disabled and nothing leaves the device.
+
+## Planned structure (Stage 8)
 
 ```
 apps/android/

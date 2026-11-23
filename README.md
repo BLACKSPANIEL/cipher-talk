@@ -23,7 +23,7 @@ Cross-platform end-to-end encrypted messenger (Signal protocol).
 | 5 | Groups, roles, sender keys | ⏳ |
 | 6 | Presence, typing, read receipts, local search | ⏳ |
 | 7 | 1:1 audio calls | ⏳ |
-| 8 | Android client | ⏳ |
+| 8 | Android client | ⏳ (static UI preview APK available) |
 | 9 | Desktop client (Tauri 2) | ⏳ |
 | 10 | Site on Vercel | ⏳ |
 | 11 | Hardening and release | ⏳ |

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cipher Talk Preview</string>
+    <string name="app_title">Cipher Talk</string>
+    <string name="app_subtitle">Private by default</string>
+    <string name="badge_e2e">E2E</string>
+
+    <string name="tab_chats">Chats</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="preview_title">This is a preview build</string>
+    <string name="preview_body">The full client, end-to-end encryption and Supabase arrive in Stage 8. This APK only demonstrates the visual shell.</string>
+
+    <string name="alice_name">Alice</string>
+    <string name="alice_msg">Keys verified. Ready to talk.</string>
+    <string name="team_name">Team</string>
+    <string name="team_msg">Misha: the file is encrypted</string>
+    <string name="saved_name">Saved messages</string>
+    <string name="saved_msg">Only on this device</string>
+    <string name="time_now">now</string>
+    <string name="time_short">12:40</string>
+
+    <string name="chat_status">online · E2E</string>
+    <string name="chat_system">Device keys verified</string>
+    <string name="chat_in_1">Hey! Is this the new client?</string>
+    <string name="chat_in_2">The design looks calm.</string>
+    <string name="chat_out_1">It is a UI preview for now.</string>
+    <string name="chat_out_2">Encryption lands in Stage 8.</string>
+    <string name="file_name">photo.jpg</string>
+    <string name="file_meta">2.4 MB · encrypted</string>
+    <string name="chat_input">Demo mode — sending is disabled</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_crypto">End-to-end encryption</string>
+    <string name="settings_crypto_value">AES-256-GCM</string>
+    <string name="settings_safety">Safety number</string>
+    <string name="settings_safety_value">Not verified</string>
+    <string name="settings_files">Files</string>
+    <string name="settings_files_value">up to 50 MB</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_value">1 GB · Free plan</string>
+    <string name="settings_guest">Guest mode</string>
+    <string name="settings_guest_value">30 days</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">0.1.0-preview</string>
+    <string name="settings_note">The full Android client is Stage 8. This build is a static UI preview, does not connect to the network and contains no cryptography.</string>
+    <string name="footer">Stage 0 · Supabase backend · UI preview</string>
+    <string name="back">Back</string>
+</resources>

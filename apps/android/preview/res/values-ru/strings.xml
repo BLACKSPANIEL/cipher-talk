@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cipher Talk Preview</string>
+    <string name="app_title">Cipher Talk</string>
+    <string name="app_subtitle">Приватность по умолчанию</string>
+    <string name="badge_e2e">E2E</string>
+
+    <string name="tab_chats">Чаты</string>
+    <string name="tab_settings">Настройки</string>
+
+    <string name="preview_title">Это предпросмотр</string>
+    <string name="preview_body">Полный клиент, сквозное шифрование и Supabase появятся на этапе 8. Этот APK показывает только визуальную оболочку.</string>
+
+    <string name="alice_name">Алиса</string>
+    <string name="alice_msg">Ключи проверены. Можно писать.</string>
+    <string name="team_name">Команда</string>
+    <string name="team_msg">Миша: файл зашифрован</string>
+    <string name="saved_name">Сохранённое</string>
+    <string name="saved_msg">Только на этом устройстве</string>
+    <string name="time_now">сейчас</string>
+    <string name="time_short">12:40</string>
+
+    <string name="chat_status">online · E2E</string>
+    <string name="chat_system">Ключи устройства проверены</string>
+    <string name="chat_in_1">Привет! Это новый клиент?</string>
+    <string name="chat_in_2">Дизайн спокойный.</string>
+    <string name="chat_out_1">Пока это предпросмотр интерфейса.</string>
+    <string name="chat_out_2">Шифрование будет на этапе 8.</string>
+    <string name="file_name">photo.jpg</string>
+    <string name="file_meta">2,4 МБ · зашифровано</string>
+    <string name="chat_input">Демо-режим — отправка отключена</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_privacy">Приватность</string>
+    <string name="settings_crypto">Сквозное шифрование</string>
+    <string name="settings_crypto_value">AES-256-GCM</string>
+    <string name="settings_safety">Safety number</string>
+    <string name="settings_safety_value">Не проверен</string>
+    <string name="settings_files">Файлы</string>
+    <string name="settings_files_value">до 50 МБ</string>
+    <string name="settings_storage">Хранилище</string>
+    <string name="settings_storage_value">1 ГБ · Free</string>
+    <string name="settings_guest">Гостевой режим</string>
+    <string name="settings_guest_value">30 дней</string>
+    <string name="settings_version">Версия</string>
+    <string name="settings_version_value">0.1.0-preview</string>
+    <string name="settings_note">Полный Android-клиент — этап 8. Эта сборка статична, не подключается к сети и не содержит криптографии.</string>
+    <string name="footer">Stage 0 · Supabase backend · UI preview</string>
+    <string name="back">Назад</string>
+</resources>
