@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cipher Talk — end-to-end encrypted messenger</title>
+  <meta name="description" content="Cipher Talk is a cross-platform messenger with end-to-end encryption. The server forwards sealed envelopes and never sees message or file content.">
+  <meta name="theme-color" content="#070b0f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cipher Talk — a conversation only you can hear">
+  <meta property="og:description" content="End-to-end encryption, minimal metadata and an honest threat model. The Android APK is available now.">
+  <meta property="og:locale" content="en_US">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="Cipher Talk — home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#4ADE80"/>
+          <path d="M12 14.5v-2a4 4 0 0 1 8 0v2" fill="none" stroke="#07100B" stroke-width="2.2" stroke-linecap="round"/>
+          <rect x="10" y="14" width="12" height="9" rx="2.2" fill="#07100B"/>
+          <circle cx="16" cy="18" r="1.5" fill="#4ADE80"/>
+          <rect x="15.2" y="18.6" width="1.6" height="2.4" rx=".8" fill="#4ADE80"/>
+        </svg>
+        <span>Cipher Talk</span>
+      </a>
+
+      <input class="menu-checkbox" type="checkbox" id="menu" aria-label="Open menu">
+      <label class="menu-button" for="menu" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </label>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#how">How it works</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#features">Features</a>
+        <a href="#limits">Limits</a>
+        <a href="#faq">FAQ</a>
+        <a class="lang" href="../index.html" hreflang="ru" lang="ru">RU</a>
+        <a class="btn btn-primary btn-sm" href="#download">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="eyebrow"><span class="dot"></span> Stage 0 · Supabase · open architecture</span>
+          <h1>A conversation only <em>you can hear</em></h1>
+          <p class="lead">Cipher Talk is an end-to-end encrypted messenger. The server forwards sealed envelopes: it knows who and when, but not what is inside. Not the messages, not the files, not the attachment names.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#download">Download for Android</a>
+            <a class="btn btn-ghost" href="#how">How encryption works</a>
+          </div>
+          <p class="hero-note">UI preview · 25 KB · Android 8.0+ · no ads or trackers</p>
+        </div>
+
+        <div class="phone-wrap" aria-hidden="true">
+          <div class="phone">
+            <div class="phone-screen">
+              <div class="phone-status"><span>9:41</span><span>● ● ●</span></div>
+              <div class="phone-head">
+                <span class="avatar">A</span>
+                <div>
+                  <strong>Alice</strong>
+                  <small>online · E2E</small>
+                </div>
+                <svg class="lock-mini" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <rect x="5" y="10" width="14" height="10" rx="2"/>
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                </svg>
+              </div>
+              <div class="phone-msgs">
+                <div class="sys">Device keys verified</div>
+                <div class="bubble">Hey! Is this the new client?</div>
+                <div class="bubble">The design looks calm.</div>
+                <div class="bubble me">It is a UI preview for now.</div>
+                <div class="bubble me">Encryption lands in Stage 8.<time>12:40</time></div>
+                <div class="file-bubble">
+                  <span>▤</span>
+                  <div><strong>photo.jpg</strong><small>2.4 MB · encrypted</small></div>
+                </div>
+              </div>
+              <div class="phone-input">Demo mode <span>↑</span></div>
+            </div>
+          </div>
+          <span class="float-chip chip-a">AES-256-GCM</span>
+          <span class="float-chip chip-b">0 plaintext on the server</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="trust" aria-label="Key properties">
+      <div class="container trust-grid">
+        <div class="trust-item"><strong>0</strong><span>plaintext on the server</span></div>
+        <div class="trust-item"><strong>AES-256-GCM</strong><span>encryption for every message</span></div>
+        <div class="trust-item"><strong>X3DH + DR</strong><span>Signal protocol, forward secrecy</span></div>
+        <div class="trust-item"><strong>50 MB</strong><span>per file, resumable uploads</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="privacy">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">Honest threat model</span>
+          <h2 class="h2">The server sees the envelope, not the letter</h2>
+          <p>We do not promise anonymity — we promise confidentiality of content. Here is the exact list of what Supabase sees and does not see. No fine print.</p>
+        </div>
+
+        <div class="split">
+          <article class="panel panel-bad">
+            <h3><span class="cross" aria-hidden="true">×</span> What the server sees</h3>
+            <ul>
+              <li><span class="cross" aria-hidden="true">×</span> Who sent what, to whom, and when</li>
+              <li><span class="cross" aria-hidden="true">×</span> Envelope size and type: text or file</li>
+              <li><span class="cross" aria-hidden="true">×</span> The device list and connection IPs</li>
+              <li><span class="cross" aria-hidden="true">×</span> Read receipts and delivery time</li>
+              <li><span class="cross" aria-hidden="true">×</span> The size of an encrypted attachment</li>
+            </ul>
+          </article>
+
+          <article class="panel panel-good">
+            <h3><span class="tick" aria-hidden="true">✓</span> What it does not see</h3>
+            <ul>
+              <li><span class="tick" aria-hidden="true">✓</span> Message and edit content</li>
+              <li><span class="tick" aria-hidden="true">✓</span> File names, MIME types and plaintext sizes</li>
+              <li><span class="tick" aria-hidden="true">✓</span> Private keys and prekeys</li>
+              <li><span class="tick" aria-hidden="true">✓</span> Reaction and call content</li>
+              <li><span class="tick" aria-hidden="true">✓</span> Your password in plaintext</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="footnote">The full residual-risk review is on the <a href="privacy.html">Threat model</a> page. On the Supabase Free plan there are no backups, and a project pauses after 7 days of inactivity — we publish this limitation instead of hiding it.</p>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">How it works</span>
+          <h2 class="h2">Keys never leave the device</h2>
+          <p>X3DH and Double Ratchet — the same class of schemes as Signal. The server only helps exchange public keys and deliver ciphertext.</p>
+        </div>
+
+        <div class="steps">
+          <article class="step">
+            <h3>Keys on the device</h3>
+            <p>An identity key, a signed prekey and a pool of one-time prekeys are generated locally. The private half never goes online.</p>
+          </article>
+          <article class="step">
+            <h3>X3DH</h3>
+            <p>The server serves public prekey bundles. Both sides derive a shared secret with X25519 and HKDF-SHA256.</p>
+          </article>
+          <article class="step">
+            <h3>Double Ratchet</h3>
+            <p>Every message gets a fresh key. Compromising the current key does not reveal earlier messages.</p>
+          </article>
+          <article class="step">
+            <h3>Ciphertext only</h3>
+            <p>Files are encrypted before upload. The server stores sealed chunks and serves ranges for resumed downloads.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">v1 features</span>
+          <h2 class="h2">Fewer features. More meaning</h2>
+          <p>No stories, feeds or banners. Just messaging, files, groups and calls — private by default.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+            <h3>Private by default</h3>
+            <p>E2E is always on. Push without text, hidden previews, no ads and no trackers.</p>
+          </article>
+          <article class="card">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></span>
+            <h3>Speed</h3>
+            <p>Optimistic UI: a message appears instantly, sending happens in the background, the interface never waits for the network.</p>
+          </article>
+          <article class="card">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
+            <h3>Reliability</h3>
+            <p>A monotonic seq, idempotent retries and an offline outbox. A message accepted by the service is never lost.</p>
+          </article>
+          <article class="card">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></span>
+            <h3>Files up to 50 MB</h3>
+            <p>Chunked encryption, resume after a drop, image previews. File names and MIME types stay inside the envelope.</p>
+          </article>
+          <article class="card">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg></span>
+            <h3>Groups up to 1000</h3>
+            <p>Owner/admin/member roles, invite links and sender keys rotated whenever membership changes.</p>
+          </article>
+          <article class="card">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+            <h3>Local-only search</h3>
+            <p>Search over decrypted messages runs on the device. The server receives no queries and no index.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="limits">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">v1 limits</span>
+          <h2 class="h2">Honest Free-plan numbers</h2>
+          <p>We show real limits instead of promises the backend cannot keep. 2 GB per file is on the roadmap after moving to a paid plan.</p>
+        </div>
+
+        <div class="limits">
+          <div class="limit"><strong>50 MB</strong><span>per file</span></div>
+          <div class="limit"><strong>1 GB</strong><span>project storage</span></div>
+          <div class="limit"><strong>1000</strong><span>group members</span></div>
+          <div class="limit"><strong>5</strong><span>devices per account</span></div>
+          <div class="limit"><strong>30 days</strong><span>guest data lifetime</span></div>
+          <div class="limit"><strong>16 KiB</strong><span>message text</span></div>
+        </div>
+        <p class="limits-note">Guest mode needs no registration: one device, 30 days, no history sync. Upgrading to an account keeps chats and devices.</p>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="container">
+        <div class="download-card">
+          <div>
+            <span class="kicker">Download</span>
+            <h2>Android · UI preview</h2>
+            <p>Install the interface preview on your phone and see what Cipher Talk looks like. It is a static shell without networking or cryptography — the full client arrives in Stage 8.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-lg" href="../downloads/cipher-talk-preview.apk" download data-release-file>Download APK</a>
+              <a class="btn btn-ghost" href="privacy.html">What the server sees</a>
+            </div>
+            <p class="notice">Important: this is not a working messenger. Sending is disabled, the app does not connect to the network and contains no keys. Verify the SHA-256 before installing.</p>
+          </div>
+
+          <dl class="release-meta">
+            <div><dt>Version</dt><dd data-release-version>0.1.0-preview</dd></div>
+            <div><dt>Size</dt><dd data-release-size>25 KB</dd></div>
+            <div><dt>Android</dt><dd>8.0+ · API 26</dd></div>
+            <div><dt>Signature</dt><dd>debug key</dd></div>
+            <div class="hash-row">
+              <dt>SHA-256</dt>
+              <dd>
+                <code data-release-sha>34AE0EB1A74076453A28006F77A7EBEC1CB106A91DB8D5AC4CB2F0981D9C0DAD</code>
+                <button class="copy" type="button" data-copy="34AE0EB1A74076453A28006F77A7EBEC1CB106A91DB8D5AC4CB2F0981D9C0DAD" data-copied="Copied">Copy</button>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="soon-grid">
+          <div class="soon"><span>Desktop</span><small>Tauri 2 · in progress</small></div>
+          <div class="soon"><span>iOS</span><small>after v1</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="roadmap">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">Roadmap</span>
+          <h2 class="h2">Where we are now</h2>
+          <p>Every stage ends with a working increment and a report. The backend skeleton is ready; authentication and chats are next.</p>
+        </div>
+
+        <div class="timeline" aria-label="Development stages">
+          <div class="t-item done"><span>Stage 0</span><strong>Supabase</strong><small>RLS, guest JWT · done</small></div>
+          <div class="t-item next"><span>Stage 1</span><strong>Authentication</strong><small>next</small></div>
+          <div class="t-item"><span>Stage 2</span><strong>Chats</strong><small>Realtime, seq</small></div>
+          <div class="t-item"><span>Stage 3</span><strong>Crypto core</strong><small>X3DH + DR</small></div>
+          <div class="t-item"><span>Stage 4</span><strong>Files</strong><small>chunks, resume</small></div>
+          <div class="t-item"><span>Stage 8</span><strong>Android</strong><small>full client</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">FAQ</span>
+          <h2 class="h2">The short version</h2>
+        </div>
+
+        <div class="faq">
+          <details>
+            <summary>Is this a working messenger yet?</summary>
+            <p>No. The APK is a static interface preview: you can look at the screens, but you cannot send a message. The backend, authentication, chats and cryptography are delivered stage by stage; the full Android client is Stage 8.</p>
+          </details>
+          <details>
+            <summary>Where are the encryption keys stored?</summary>
+            <p>Private keys, prekeys and file keys are created and stored only on the device, encrypted at rest. The server receives the public parts needed to establish a session and cannot decrypt the conversation.</p>
+          </details>
+          <details>
+            <summary>What exactly does the server see?</summary>
+            <p>Metadata: who, to whom, when, envelope size and type, IP, the device list and read receipts. It does not see text, file names, MIME types, private keys or call content. Details are on the <a href="privacy.html">Threat model</a> page.</p>
+          </details>
+          <details>
+            <summary>Why are files limited to 50 MB?</summary>
+            <p>The Supabase Free plan provides 1 GB of storage and a 50 MB per-object limit. We show this limit in the UI and do not promise 2 GB that the infrastructure cannot support. 2 GB is on the roadmap after moving to a paid plan.</p>
+          </details>
+          <details>
+            <summary>When will Desktop and iOS arrive?</summary>
+            <p>Desktop on Tauri 2 comes after the Android client. iOS is deferred until v1: the crypto core already lives in a separate Rust crate with FFI, so the protocol will not need a rewrite.</p>
+          </details>
+          <details>
+            <summary>Is it safe to install this APK?</summary>
+            <p>The build is signed with a local debug key, requests no internet access and contains no cryptography. Verify the SHA-256 against the value on this page before installing. A real client will use a separate release signature.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#4ADE80"/>
+            <path d="M12 14.5v-2a4 4 0 0 1 8 0v2" fill="none" stroke="#07100B" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="10" y="14" width="12" height="9" rx="2.2" fill="#07100B"/>
+            <circle cx="16" cy="18" r="1.5" fill="#4ADE80"/>
+            <rect x="15.2" y="18.6" width="1.6" height="2.4" rx=".8" fill="#4ADE80"/>
+          </svg>
+          <span>Cipher Talk</span>
+        </a>
+        <p>A cross-platform end-to-end encrypted messenger. 2026 prototype: Supabase, a Rust crypto core, Android and desktop.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#limits">Limits</a>
+        <a href="#download">Download APK</a>
+      </div>
+      <div class="footer-col">
+        <h4>Documents</h4>
+        <a href="privacy.html">Threat model</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#faq">FAQ</a>
+        <a href="../index.html" hreflang="ru" lang="ru">Русская версия</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© <span data-year>2026</span> Cipher Talk · prototype</span>
+      <span>Built with respect for privacy</span>
+    </div>
+  </footer>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+    "android":  {
+                    "version":  "0.1.0-preview",
+                    "file":  "downloads/cipher-talk-preview.apk",
+                    "size":  25153,
+                    "sha256":  "34AE0EB1A74076453A28006F77A7EBEC1CB106A91DB8D5AC4CB2F0981D9C0DAD",
+                    "minSdk":  26,
+                    "released":  "2026-11-23"
+                }
+}

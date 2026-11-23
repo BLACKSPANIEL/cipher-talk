@@ -75,3 +75,5 @@ replay_pid*.log
 *.apk
 *.aab
 *.aar
+# The static site ships a small debug preview APK as a download artifact.
+!apps/site/downloads/*.apk
