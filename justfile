@@ -61,9 +61,5 @@ db-lint:
 functions-serve:
     supabase functions serve
 
-# Build the marketing site
-site-build:
-    npm --prefix apps/site run build
-
 # Full local verification before commit
 verify: fmt-check lint test db-lint

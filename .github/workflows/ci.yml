@@ -85,22 +85,6 @@ jobs:
       - name: validate
         run: python tools/validate-configs.py --strict
 
-  site:
-    name: site build
-    runs-on: ubuntu-latest
-    if: hashFiles('apps/site/package.json') != ''
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/site/package-lock.json
-      - run: npm ci
-        working-directory: apps/site
-      - run: npm run build
-        working-directory: apps/site
-
   android:
     name: android checks
     runs-on: ubuntu-latest

@@ -178,7 +178,8 @@ Acceptance:
 
 ## Stage 10. Site
 
-- Astro + Tailwind, static export to Vercel.
+- Static export to Vercel (dependency-free HTML/CSS/JS; Astro per ADR-0007
+  deferred). Source lives in the separate `cipher-talk-site` repository.
 - Hero, features, encryption explainer, downloads, privacy, FAQ, changelog.
 - Honest threat model: what Supabase sees.
 - SEO, OG images, sitemap, robots, favicon, RU/EN.

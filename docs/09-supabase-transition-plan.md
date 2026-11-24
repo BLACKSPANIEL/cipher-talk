@@ -74,7 +74,6 @@ component with its own threat-model entry and rate limits.
 apps/
   android/            Kotlin + Compose (Hilt, Room, supabase-kt)
   desktop/            Tauri 2 + Svelte 5 + Rust core
-  apps/site/          Astro + Tailwind, static export
 crates/
   cipher-core/        X3DH, Double Ratchet, sender keys, file crypto
   cipher-core-uniffi/ UniFFI bindings for Kotlin
@@ -93,8 +92,9 @@ justfile
 README.md
 ```
 
-The existing `clients/`, `site/` and `crates/` moved under `apps/` where
-appropriate; `server/` and `deploy/` were removed from the default branch.
+The existing `clients/` and `crates/` moved under `apps/` where appropriate;
+`server/` and `deploy/` were removed from the default branch. The marketing
+site is now a separate repository, `cipher-talk-site`, deployed to Vercel.
 
 ## 4. Free-plan constraints (verified 2026-11-21)
 
@@ -180,7 +180,7 @@ in all three cases.
 1. Rust: `fmt`, `clippy -D warnings`, `test`.
 2. Supabase: start the local stack in CI, `db reset`, `db lint`,
    `test db` (pgTAP).
-3. Site: build once `apps/site` exists.
+3. Site: checked in its own repository, `cipher-talk-site`.
 4. Android: Gradle checks once the project exists.
 5. Secret scanning and `cargo deny` stay in place.
 
