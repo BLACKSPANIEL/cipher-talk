@@ -20,6 +20,30 @@
   const KIND_LABEL = Object.fromEntries(KINDS.map((item) => [item.value, item.label]));
   const TIERS = ['free', 'plus', 'elite'];
   const TIER_LABEL = { free: 'Free', plus: 'Plus', elite: 'Elite' };
+  const ROLES = ['user', 'moderator', 'admin', 'senior_admin', 'zga', 'ga'];
+  const ROLE_LABEL = {
+    user: 'Пользователь',
+    moderator: 'Модератор',
+    admin: 'Админ',
+    senior_admin: 'Старший админ',
+    zga: 'ЗГА',
+    ga: 'ГА'
+  };
+  const ROLE_RANK = { user: 0, moderator: 1, admin: 2, senior_admin: 3, zga: 4, ga: 5 };
+
+  function roleRank(role) {
+    return ROLE_RANK[role] ?? 0;
+  }
+
+  function roleOf(user) {
+    return user.role ?? (user.is_admin ? 'admin' : 'user');
+  }
+
+  function canManage(user) {
+    if (user.id === $profile?.id) return false;
+    const actor = roleRank($profile?.role ?? ($profile?.is_admin ? 'admin' : 'user'));
+    return actor >= 5 || roleRank(roleOf(user)) < actor;
+  }
 
   let tab = 'overview';
   let metrics = null;
@@ -172,7 +196,7 @@
       const updated = await invoke('admin_update_user', {
         id: user.id,
         tier,
-        isAdmin: null
+        role: null
       });
       users = users.map((item) => (item.id === updated.id ? updated : item));
       info = `Тариф @${updated.username ?? user.id}: ${TIER_LABEL[updated.tier] ?? updated.tier}`;
@@ -181,10 +205,10 @@
     }
   }
 
-  async function toggleAdmin(user) {
-    const next = !(user.is_admin ?? false);
-    if (user.id === $profile?.id && !next) {
-      if (!confirm('Снять права администратора с себя? Панель станет недоступна.')) return;
+  async function updateRole(user, role) {
+    if (user.id === $profile?.id) {
+      error = 'Свою роль менять нельзя: попросите другого администратора';
+      return;
     }
     error = null;
     info = null;
@@ -192,12 +216,10 @@
       const updated = await invoke('admin_update_user', {
         id: user.id,
         tier: null,
-        isAdmin: next
+        role
       });
       users = users.map((item) => (item.id === updated.id ? updated : item));
-      info = next
-        ? `@${updated.username ?? user.id} теперь администратор`
-        : `@${updated.username ?? user.id} больше не администратор`;
+      info = `@${updated.username ?? user.id}: роль ${ROLE_LABEL[role] ?? role}`;
     } catch (e) {
       error = String(e);
     }
@@ -292,8 +314,10 @@
       <div class="notice" style="margin-top:16px">
         <Icon name="shield" size={17} />
         <p>
-          Доступ проверяется на сервере: запись объявлений и смена ролей доступны только
-          профилям с флагом <code>is_admin</code>. Обычный клиент видит лишь активные объявления.
+          Доступ проверяется на сервере по иерархии ролей: ГА, ЗГА, старший админ,
+          админ и модератор. Писать объявления могут роли от администратора и выше,
+          модератор видит панель только для чтения. Обычный клиент видит лишь
+          активные объявления.
         </p>
       </div>
     {:else if tab === 'announcements'}
@@ -391,22 +415,26 @@
               </div>
               <select
                 class="tier-select"
+                value={roleOf(user)}
+                on:change={(event) => updateRole(user, event.currentTarget.value)}
+                disabled={!canManage(user)}
+                title={user.id === $profile?.id ? 'Свою роль менять нельзя' : 'Роль'}
+              >
+                {#each ROLES as role}
+                  <option value={role}>{ROLE_LABEL[role]}</option>
+                {/each}
+              </select>
+              <select
+                class="tier-select"
                 value={user.tier ?? 'free'}
                 on:change={(event) => updateTier(user, event.currentTarget.value)}
+                disabled={!canManage(user)}
+                title={user.id === $profile?.id ? 'Свой тариф менять нельзя' : 'Тариф'}
               >
                 {#each TIERS as tier}
                   <option value={tier}>{TIER_LABEL[tier]}</option>
                 {/each}
               </select>
-              <button
-                class="admin-flag"
-                class:on={user.is_admin}
-                on:click={() => toggleAdmin(user)}
-                title={user.is_admin ? 'Снять администратора' : 'Сделать администратором'}
-              >
-                <Icon name="shield" size={15} />
-                {user.is_admin ? 'Админ' : 'Сделать админом'}
-              </button>
             </div>
           {/each}
         </div>

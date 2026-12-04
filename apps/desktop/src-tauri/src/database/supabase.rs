@@ -891,7 +891,7 @@ conversation_participants!inner(user_id,joined_at)\
     pub async fn admin_users(&self) -> Result<Vec<User>, AppError> {
         let value = self
             .get(
-                "/rest/v1/profiles?select=id,username,display_name,avatar_url,status,tier,is_admin,created_at\
+                "/rest/v1/profiles?select=id,username,display_name,avatar_url,status,tier,role,is_admin,created_at\
 &order=created_at.desc",
             )
             .await?;
@@ -904,14 +904,14 @@ conversation_participants!inner(user_id,joined_at)\
         &self,
         id: &str,
         tier: Option<String>,
-        is_admin: Option<bool>,
+        role: Option<String>,
     ) -> Result<User, AppError> {
         let mut body = serde_json::Map::new();
         if let Some(tier) = tier {
             body.insert("tier".into(), Value::String(tier));
         }
-        if let Some(is_admin) = is_admin {
-            body.insert("is_admin".into(), Value::Bool(is_admin));
+        if let Some(role) = role {
+            body.insert("role".into(), Value::String(role));
         }
 
         let value = self

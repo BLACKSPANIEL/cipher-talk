@@ -13,6 +13,7 @@ pub struct User {
     pub avatar_url: Option<String>,
     pub status: Option<String>,
     pub tier: Option<String>,
+    pub role: Option<String>,
     pub is_admin: Option<bool>,
     pub created_at: Option<String>,
 }

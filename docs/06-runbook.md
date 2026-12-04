@@ -63,25 +63,44 @@ just functions-serve          # Edge Functions locally
 
 ### Admin panel and announcements
 
-`20261204000000_admin_panel.sql` adds `public.announcements`, the `elite`
-tier, RLS policies and `public.admin_metrics()`. Apply it before using the
-web `/admin` page or the desktop admin screen:
+Two migrations implement the panel:
+
+- `20261204000000_admin_panel.sql` — `public.announcements`, the `elite` tier,
+  RLS policies and `public.admin_metrics()`;
+- `20261204010000_admin_roles.sql` — the staff hierarchy
+  `ga → zga → senior_admin → admin → moderator → user`, role guards and
+  staff-only RLS.
+
+Apply both before using the web `/admin` page or the desktop admin screen:
 
 ```powershell
 supabase db push
 ```
 
-The first administrator must be promoted by the schema owner (SQL Editor):
+The first chief administrator (`ga`) must be promoted by the schema owner
+(SQL Editor). Replace the username if needed:
 
 ```sql
 update public.profiles
-set is_admin = true
-where username = 'your_username';
+set role = 'ga'
+where username = 'black_spaniel';
 ```
 
-After that, the same account can promote others from the admin panel. The
-client apps never send the service role key; all writes are checked by RLS
-through `private.is_admin()`.
+After that, the chief administrator can assign every other role from the admin
+panel. `profiles.is_admin` is kept in sync (`role <> 'user'`) for older clients,
+but `profiles.role` is the source of truth. The client apps never send the
+service role key; all writes are checked by RLS through `private.admin_rank()`.
+
+Role rules:
+
+| Role | Read panel | Write notices | Manage users |
+|---|---|---|---|
+| `ga` | yes | yes | everyone except own row |
+| `zga` | yes | yes | lower ranks only |
+| `senior_admin` | yes | yes | lower ranks only |
+| `admin` | yes | yes | lower ranks only |
+| `moderator` | yes | no | no |
+| `user` | no | no | no |
 
 ## 5. Edge Functions
 

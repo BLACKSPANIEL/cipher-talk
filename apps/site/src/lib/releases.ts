@@ -13,6 +13,6 @@ export const releases = {
     file: '/downloads/CipherTalk-Desktop.exe',
     sizeRu: '4,8 МБ',
     sizeEn: '4.8 MB',
-    sha256: 'F0BB5AD5DD0110F845D128294CFB45460AA9A04AFC7321F5E3817A086AB661C8',
+    sha256: 'CFB0A47A88F501676E2E2C087D83A10857EB64B5AA7E1E73FF12776E70ECE27F',
   },
 } as const;

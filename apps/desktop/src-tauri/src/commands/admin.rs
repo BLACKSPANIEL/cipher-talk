@@ -57,7 +57,7 @@ pub async fn admin_update_user(
     state: State<'_, AppState>,
     id: String,
     tier: Option<String>,
-    is_admin: Option<bool>,
+    role: Option<String>,
 ) -> Result<User, AppError> {
-    state.api()?.admin_update_user(&id, tier, is_admin).await
+    state.api()?.admin_update_user(&id, tier, role).await
 }

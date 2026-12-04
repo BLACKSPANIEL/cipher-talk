@@ -32,7 +32,8 @@ enabled in the clients yet.
 | 11 | Hardening and release | ⏳ |
 
 Service announcements and the admin panel (web `/admin` + desktop screen)
-are implemented on top of `profiles.is_admin` and `public.announcements`.
+are implemented on top of `public.announcements` and the staff hierarchy in
+`profiles.role` (`ga`, `zga`, `senior_admin`, `admin`, `moderator`, `user`).
 
 The earlier self-hosted Rust server is preserved on branch `legacy/rust-server`
 and tag `legacy-stage1`. It is not part of the product.

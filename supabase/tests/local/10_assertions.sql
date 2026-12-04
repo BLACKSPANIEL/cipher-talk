@@ -291,12 +291,12 @@ begin
     if exists (
         select 1 from public.profiles
         where id = '00000000-0000-0000-0000-0000000000b2'
-          and (tier <> 'free' or is_admin)
+          and (tier <> 'free' or is_admin or role <> 'user')
     ) then
-        raise exception 'ASSERT FAILED: guard allowed tier/is_admin escalation';
+        raise exception 'ASSERT FAILED: guard allowed tier/is_admin/role escalation';
     end if;
 
-    raise notice 'ok: profiles: guard resets tier/is_admin for non-admin';
+    raise notice 'ok: profiles: guard resets tier/is_admin/role for non-admin';
 end;
 $$;
 
@@ -313,21 +313,21 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Alice (админ): видит черновики, пишет объявления, меняет роли
+-- Alice (ГА): видит черновики, пишет объявления, управляет ролями
 -- ---------------------------------------------------------------------------
 
--- Назначаем администратора без auth.uid(): так же поступает SQL Editor.
+-- Назначаем главного администратора без auth.uid(): так же поступает SQL Editor.
 reset role;
 set request.jwt.claims = '{}';
 update public.profiles
-set is_admin = true
+set role = 'ga'
 where id = '00000000-0000-0000-0000-0000000000a1';
 set role authenticated;
 set request.jwt.claims =
     '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 select pg_temp.assert_eq((select count(*) from public.announcements), 3,
-    'announcements: admin sees drafts and expired notices');
+    'announcements: GA sees drafts and expired notices');
 
 insert into public.announcements (id, title, body, kind)
 values (
@@ -338,17 +338,19 @@ values (
 );
 
 select pg_temp.assert_eq((select count(*) from public.announcements), 4,
-    'announcements: admin can create a notice');
+    'announcements: GA can create a notice');
 
+-- ГА может назначить Боба администратором и выдать тариф.
 update public.profiles
-set tier = 'elite'
+set role = 'admin', tier = 'elite'
 where id = '00000000-0000-0000-0000-0000000000b2';
 
 select pg_temp.assert_eq(
     (select count(*) from public.profiles
-     where id = '00000000-0000-0000-0000-0000000000b2' and tier = 'elite'),
+     where id = '00000000-0000-0000-0000-0000000000b2'
+       and role = 'admin' and tier = 'elite' and is_admin),
     1,
-    'profiles: admin can change another profile tier'
+    'profiles: GA can set another role and tier'
 );
 
 select pg_temp.assert_eq(
@@ -361,6 +363,126 @@ select pg_temp.assert_eq(
     (public.admin_metrics() ->> 'active_announcements')::bigint,
     2,
     'admin_metrics: only live notices are counted as active'
+);
+
+select pg_temp.assert_eq(
+    (public.admin_metrics() ->> 'staff')::bigint,
+    2,
+    'admin_metrics: staff count'
+);
+
+-- ---------------------------------------------------------------------------
+-- Bob (админ): видит черновики, пишет, но не управляет равными и высшими
+-- ---------------------------------------------------------------------------
+
+set request.jwt.claims =
+    '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+    'announcements: admin sees drafts');
+
+do $$
+begin
+    begin
+        update public.profiles set role = 'user'
+        where id = '00000000-0000-0000-0000-0000000000a1';
+        raise exception 'ASSERT FAILED: admin changed a higher role';
+    exception
+        when insufficient_privilege then
+            raise notice 'ok: profiles: admin cannot change a higher role';
+    end;
+end;
+$$;
+
+do $$
+begin
+    update public.profiles set role = 'ga'
+    where id = '00000000-0000-0000-0000-0000000000b2';
+
+    if exists (
+        select 1 from public.profiles
+        where id = '00000000-0000-0000-0000-0000000000b2'
+          and role <> 'admin'
+    ) then
+        raise exception 'ASSERT FAILED: admin promoted self';
+    end if;
+
+    raise notice 'ok: profiles: admin cannot change own role';
+end;
+$$;
+
+do $$
+begin
+    begin
+        update public.profiles set role = 'admin'
+        where id = '00000000-0000-0000-0000-0000000000c3';
+        raise exception 'ASSERT FAILED: admin granted an equal role';
+    exception
+        when insufficient_privilege then
+            raise notice 'ok: profiles: admin cannot grant an equal role';
+    end;
+end;
+$$;
+
+update public.profiles
+set role = 'moderator'
+where id = '00000000-0000-0000-0000-0000000000c3';
+
+select pg_temp.assert_eq(
+    (select count(*) from public.profiles
+     where id = '00000000-0000-0000-0000-0000000000c3'
+       and role = 'moderator' and is_admin),
+    1,
+    'profiles: admin can grant moderator'
+);
+
+-- Админ может писать объявления; удаляем тестовую запись, чтобы не менять
+-- ожидаемые счётчики ниже.
+insert into public.announcements (id, title, body)
+values (
+    '00000000-0000-0000-0000-0000000000e5',
+    'Проверка прав',
+    'Администратор может создавать объявления.'
+);
+
+select pg_temp.assert_eq((select count(*) from public.announcements), 5,
+    'announcements: admin can create a notice');
+
+delete from public.announcements
+where id = '00000000-0000-0000-0000-0000000000e5';
+
+-- ---------------------------------------------------------------------------
+-- Bob (модератор): видит черновики и метрики, но не пишет
+-- ---------------------------------------------------------------------------
+
+set request.jwt.claims =
+    '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+update public.profiles set role = 'moderator'
+where id = '00000000-0000-0000-0000-0000000000b2';
+
+set request.jwt.claims =
+    '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+    'announcements: moderator sees drafts');
+
+do $$
+begin
+    begin
+        insert into public.announcements (title, body)
+        values ('Модератор', 'Модератор не должен писать объявления.');
+        raise exception 'ASSERT FAILED: moderator inserted an announcement';
+    exception
+        when insufficient_privilege then
+            raise notice 'ok: announcements: moderator is read-only';
+    end;
+end;
+$$;
+
+select pg_temp.assert_eq(
+    (public.admin_metrics() ->> 'staff')::bigint,
+    3,
+    'admin_metrics: moderator can read metrics'
 );
 
 -- ---------------------------------------------------------------------------

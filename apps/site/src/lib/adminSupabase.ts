@@ -45,12 +45,15 @@ export interface Announcement {
   updated_at: string | null;
 }
 
+export type AdminRole = 'user' | 'moderator' | 'admin' | 'senior_admin' | 'zga' | 'ga';
+
 export interface AdminUser {
   id: string;
   username: string | null;
   display_name: string | null;
   status: string | null;
   tier: string | null;
+  role: AdminRole | null;
   is_admin: boolean | null;
   created_at: string | null;
 }
@@ -61,6 +64,7 @@ export interface AdminMetrics {
   messages: number;
   announcements: number;
   active_announcements: number;
+  staff?: number;
 }
 
 /** Объявление активно сейчас: включено и попадает в окно показа. */
