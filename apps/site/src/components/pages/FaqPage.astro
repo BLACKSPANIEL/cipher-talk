@@ -1,0 +1,216 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, site, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'FAQ',
+          title: 'Вопросы и ответы',
+          description:
+            'Коротко и без маркетинга: что работает, чего нет, как устроена безопасность и что делать с данными. Если ответа нет — напишите нам.',
+        },
+        groups: [
+          {
+            title: 'Продукт',
+            items: [
+              { q: 'Что такое Cipher Talk?', a: 'Кроссплатформенный мессенджер для личной переписки. Android-приложение и Windows-клиент используют один аккаунт Supabase, общую историю и доставку сообщений в реальном времени.' },
+              { q: 'Это бесплатно?', a: 'Да. Текущая MVP-версия бесплатна. В приложении нет рекламы, подписок и встроенных платежей.' },
+              { q: 'Нужен ли номер телефона?', a: 'Нет. Регистрация выполняется по email и username. Телефон не запрашивается.' },
+              { q: 'На каких платформах работает?', a: 'Android 8.0+ и Windows 10/11 x64. Мобильной версии для iOS и веб-клиента пока нет.' },
+              { q: 'Есть ли группы, файлы и звонки?', a: 'Нет. В MVP доступны только личные чаты и текст. Группы, файлы, фото, голосовые и звонки не реализованы.' },
+              { q: 'Работает ли приложение без интернета?', a: 'Нет. Для входа, загрузки истории и получения новых сообщений нужен интернет. Полноценного офлайн-режима и очереди отправки нет.' },
+              { q: 'Приходят ли push-уведомления?', a: 'В текущей сборке нет push-уведомлений при закрытом приложении. Новые сообщения видны, когда приложение открыто или когда вы возвращаетесь в него.' },
+              { q: 'Как обновлять приложение?', a: 'Вручную: скачайте новую сборку на этой странице и установите поверх старой. Автоматического обновления нет.' },
+            ],
+          },
+          {
+            title: 'Аккаунт',
+            items: [
+              { q: 'Как зарегистрироваться?', a: 'Откройте приложение, выберите регистрацию и укажите email, username и пароль. Username должен быть уникальным и соответствовать допустимым символам.' },
+              { q: 'Можно ли изменить username?', a: 'Да, username можно изменить в профиле. Учтите, что по нему вас находят другие пользователи, а старый username может стать доступен снова.' },
+              { q: 'Что делать, если забыл пароль?', a: 'В текущей MVP-сборке восстановление пароля может быть недоступно в интерфейсе. После открытия каналов связи напишите через раздел «Контакты» с email аккаунта — мы поможем.' },
+              { q: 'Можно ли использовать один аккаунт на нескольких устройствах?', a: 'Да. Один аккаунт можно открыть на Android и Windows. Ограничения числа устройств сейчас нет; управление сессиями появится позже.' },
+              { q: 'Как удалить аккаунт?', a: 'Встроенной кнопки удаления нет. После открытия каналов связи отправьте запрос через раздел «Контакты»: email аккаунта и username. Мы подтвердим запрос и удалим данные в установленный срок.' },
+              { q: 'Что будет с сообщениями после удаления аккаунта?', a: 'Мы удалим профиль, участие в чатах и сообщения, где вы единственный участник. Сообщения в общих чатах могут сохраняться для целостности переписки; их можно запросить на удаление отдельно.' },
+            ],
+          },
+          {
+            title: 'Безопасность',
+            items: [
+              { q: 'Сообщения шифруются end-to-end?', a: 'Нет. В MVP текст сообщений хранится в PostgreSQL в открытом виде. Трафик защищён HTTPS/WSS, а доступ к строкам ограничен RLS, но администратор проекта технически может прочитать сообщения.' },
+              { q: 'Кто может прочитать мои сообщения?', a: 'Другие пользователи — нет, если RLS настроен корректно. Участники вашего чата — да. Администратор проекта и лицо с доступом к базе — технически да.' },
+              { q: 'Что такое RLS?', a: 'Row Level Security — механизм PostgreSQL, который проверяет права на каждую строку. В Cipher Talk политики разрешают читать чат и сообщения только его участникам.' },
+              { q: 'Видны ли метаданные?', a: 'Да. Сервер видит, кто, когда и с кем переписывается, даже если позже появится E2E. Метаданные нужны для доставки и списка чатов.' },
+              { q: 'Куда сообщать об уязвимости?', a: 'Через раздел «Контакты» после открытия каналов связи. Опишите проблему, платформу, шаги воспроизведения и потенциальный эффект. Не затрагивайте чужие аккаунты и данные.' },
+              { q: 'Есть ли bug bounty?', a: 'Сейчас нет. Мы благодарим авторов в документах или публикациях, если они не против, но фиксированную выплату не обещаем.' },
+            ],
+          },
+          {
+            title: 'Данные и документы',
+            items: [
+              { q: 'Какие данные вы собираете?', a: 'Email, username, id аккаунта, текст сообщений, метаданные чатов и технические журналы провайдера. Подробный перечень — в Политике конфиденциальности.' },
+              { q: 'Используете ли вы cookies и аналитику?', a: 'Сайт статический: собственных cookies, аналитики и рекламных пикселей нет. Приложение хранит только токены сессии на устройстве.' },
+              { q: 'Сколько данные хранятся?', a: 'Пока существует аккаунт или чат, если нет законного основания хранить дольше. Сроки по категориям описаны в Политике хранения и удаления.' },
+              { q: 'Можно ли экспортировать данные?', a: 'Отдельного экспорта в приложении нет. Запросите данные через раздел «Контакты» после открытия каналов связи — мы предоставим их в машиночитаемом виде, если это технически возможно.' },
+              { q: 'Где почитать юридические документы?', a: 'В разделе «Документы»: конфиденциальность, условия, cookies, обработка данных, допустимое использование, безопасность, хранение и авторские права.' },
+            ],
+          },
+          {
+            title: 'Установка',
+            items: [
+              { q: 'Почему Windows предупреждает об опасности?', a: 'Установщик не подписан сертификатом code signing, поэтому SmartScreen показывает предупреждение. Сверьте SHA-256 с указанным на сайте и запускайте файл, только если он совпадает.' },
+              { q: 'Почему Android блокирует установку?', a: 'APK распространяется вне Google Play, поэтому нужно разрешить установку из неизвестных источников для браузера или файлового менеджера. Это стандартное ограничение Android.' },
+              { q: 'Как проверить SHA-256?', a: 'В Windows используйте Get-FileHash в PowerShell, в Linux/macOS — sha256sum или shasum -a 256. Сравните результат со значением в карточке загрузки.' },
+              { q: 'Приложение не запускается. Что делать?', a: 'Проверьте версию ОС, свободное место и интернет. На Windows может понадобиться WebView2. Если проблема остаётся, напишите через раздел «Контакты» после открытия каналов связи, указав версию ОС и текст ошибки.' },
+            ],
+          },
+        ],
+        stillTitle: 'Не нашли ответ?',
+        stillText: 'Публичные каналы связи откроются до запуска. Пока используйте правовые документы и раздел «Контакты» — там описан текущий статус.',
+        support: 'Поддержка',
+        privacy: 'По вопросам данных',
+        security: 'По вопросам безопасности',
+      }
+    : {
+        hero: {
+          eyebrow: 'FAQ',
+          title: 'Questions and answers',
+          description:
+            'Short and without marketing: what works, what does not, how security is built and what happens to your data. If an answer is missing, write to us.',
+        },
+        groups: [
+          {
+            title: 'Product',
+            items: [
+              { q: 'What is Cipher Talk?', a: 'A cross-platform messenger for direct conversations. The Android app and Windows client share one Supabase account, history and real-time message delivery.' },
+              { q: 'Is it free?', a: 'Yes. The current MVP is free. There are no ads, subscriptions or in-app payments.' },
+              { q: 'Do I need a phone number?', a: 'No. Sign-up uses an email address and a username. We do not ask for a phone number.' },
+              { q: 'Which platforms are supported?', a: 'Android 8.0+ and Windows 10/11 x64. There is no iOS app or web client yet.' },
+              { q: 'Are there groups, files and calls?', a: 'No. The MVP offers direct chats and text only. Groups, files, photos, voice messages and calls are not implemented.' },
+              { q: 'Does it work offline?', a: 'No. Internet is required for sign-in, history and new messages. There is no full offline mode or send queue.' },
+              { q: 'Are push notifications supported?', a: 'The current build has no push notifications when the app is closed. New messages appear while the app is open or when you return to it.' },
+              { q: 'How do I update the app?', a: 'Manually: download a new build from this page and install it over the old one. There is no auto-update.' },
+            ],
+          },
+          {
+            title: 'Account',
+            items: [
+              { q: 'How do I sign up?', a: 'Open the app, choose sign-up and enter your email, username and password. The username must be unique and use allowed characters.' },
+              { q: 'Can I change my username?', a: 'Yes, you can change it in your profile. Keep in mind that people find you by username, and the old one may become available again.' },
+              { q: 'What if I forgot my password?', a: 'In the current MVP build, password recovery may not be available in the interface. Once contact channels open, use the Contacts page with your account email and we will help.' },
+              { q: 'Can I use one account on several devices?', a: 'Yes. You can sign in on Android and Windows with one account. There is no device limit right now; session management will come later.' },
+              { q: 'How do I delete my account?', a: 'There is no in-app delete button. Once contact channels open, send a request through the Contacts page with your account email and username. We will confirm the request and delete the data within the stated period.' },
+              { q: 'What happens to messages after deletion?', a: 'We delete the profile, chat participation and messages where you are the only participant. Messages in shared chats may remain for conversation integrity; you can request their deletion separately.' },
+            ],
+          },
+          {
+            title: 'Security',
+            items: [
+              { q: 'Are messages end-to-end encrypted?', a: 'No. In the MVP message text is stored in PostgreSQL in plaintext. Traffic is protected by HTTPS/WSS and row access is limited by RLS, but the project administrator can technically read messages.' },
+              { q: 'Who can read my messages?', a: 'Other users cannot if RLS is configured correctly. Participants of your chat can. The project administrator and anyone with database access technically can.' },
+              { q: 'What is RLS?', a: 'Row Level Security is a PostgreSQL mechanism that checks permissions for each row. In Cipher Talk, policies allow only chat participants to read a chat and its messages.' },
+              { q: 'Is metadata visible?', a: 'Yes. The server sees who talks to whom and when, even if E2E is added later. Metadata is needed for delivery and the chat list.' },
+              { q: 'Where do I report a vulnerability?', a: 'Use the Contacts page once contact channels open. Describe the issue, platform, reproduction steps and potential impact. Do not touch other accounts or data.' },
+              { q: 'Is there a bug bounty?', a: 'Not at the moment. We credit reporters in documents or posts if they agree, but we do not promise a fixed payment.' },
+            ],
+          },
+          {
+            title: 'Data and documents',
+            items: [
+              { q: 'What data do you collect?', a: 'Email, username, account id, message text, chat metadata and provider technical logs. The full list is in the Privacy Policy.' },
+              { q: 'Do you use cookies and analytics?', a: 'The website is static: no first-party cookies, analytics or advertising pixels. The app stores only session tokens on the device.' },
+              { q: 'How long is data kept?', a: 'While the account or chat exists, unless we have a lawful reason to keep it longer. Periods by category are described in the Retention and Deletion Policy.' },
+              { q: 'Can I export my data?', a: 'There is no dedicated export in the app. Request your data through the Contacts page once contact channels open and we will provide it in a machine-readable format where technically possible.' },
+              { q: 'Where can I read the legal documents?', a: 'In the Documents section: privacy, terms, cookies, data processing, acceptable use, security, retention and copyright.' },
+            ],
+          },
+          {
+            title: 'Installation',
+            items: [
+              { q: 'Why does Windows warn me?', a: 'The installer is not code-signed, so SmartScreen shows a warning. Compare the SHA-256 with the value on the site and run the file only if it matches.' },
+              { q: 'Why does Android block the install?', a: 'The APK is distributed outside Google Play, so you must allow installation from unknown sources for your browser or file manager. This is a standard Android restriction.' },
+              { q: 'How do I verify SHA-256?', a: 'On Windows use Get-FileHash in PowerShell; on Linux/macOS use sha256sum or shasum -a 256. Compare the result with the value in the download card.' },
+              { q: 'The app will not start. What should I do?', a: 'Check your OS version, free space and internet connection. On Windows you may need WebView2. If the problem persists, use the Contacts page once contact channels open and include your OS version and the error text.' },
+            ],
+          },
+        ],
+        stillTitle: 'Did not find an answer?',
+        stillText: 'Public contact channels will open before launch. For now, use the legal documents and the Contacts page, which describes the current status.',
+        support: 'Support',
+        privacy: 'Data questions',
+        security: 'Security questions',
+      };
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max grid gap-12 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <aside class="hidden lg:block">
+      <nav class="sticky top-24 space-y-1 border-l border-white/10">
+        {
+          copy.groups.map((group, index) => (
+            <a
+              href={`#group-${index}`}
+              class="block border-l border-transparent py-1.5 pl-3 text-xs font-medium text-slate-400 transition hover:border-brand-400 hover:text-white"
+            >
+              {group.title}
+            </a>
+          ))
+        }
+      </nav>
+    </aside>
+
+    <div class="space-y-12">
+      {
+        copy.groups.map((group, index) => (
+          <section id={`group-${index}`} class="scroll-mt-24">
+            <h2 class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-400">{group.title}</h2>
+            <div class="mt-4 divide-y divide-white/10 border-y border-white/10">
+              {group.items.map((item) => (
+                <details class="group py-4">
+                  <summary class="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-semibold text-white">
+                    <span>{item.q}</span>
+                    <span class="mt-0.5 shrink-0 text-brand-400 transition group-open:rotate-45">
+                      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </span>
+                  </summary>
+                  <p class="mt-3 max-w-3xl text-sm leading-relaxed text-slate-400">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        ))
+      }
+
+      <section class="rounded-2xl border border-white/10 bg-ink-900/60 p-6 sm:p-8">
+        <h2 class="text-xl font-semibold text-white">{copy.stillTitle}</h2>
+        <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">{copy.stillText}</p>
+        <div class="mt-5">
+          <a href={localePath(locale, '/contacts')} class="flex flex-col gap-1 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-brand-400/30 sm:max-w-md">
+            <span class="flex items-center gap-2 text-xs font-semibold text-white"><Icon name="mail" class="h-3.5 w-3.5 text-brand-400" />{locale === 'ru' ? 'Статус каналов связи' : 'Contact channel status'}</span>
+            <span class="text-[11px] leading-relaxed text-slate-400">{site.contactNote[locale]}</span>
+          </a>
+        </div>
+        <a href={localePath(locale, '/legal')} class="link-arrow mt-5">
+          {locale === 'ru' ? 'Все документы' : 'All documents'}
+          <Icon name="arrow-right" class="h-4 w-4" />
+        </a>
+      </section>
+    </div>
+  </div>
+</section>
+
+<CTA locale={locale} />

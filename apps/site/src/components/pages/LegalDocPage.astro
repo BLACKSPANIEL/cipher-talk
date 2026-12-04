@@ -1,0 +1,140 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import Block from '@components/legal/Block.astro';
+import { getLegalDocs, type LegalDoc } from '@lib/legal';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  doc: LegalDoc;
+  locale: Locale;
+}
+
+const { doc, locale } = Astro.props;
+const docs = getLegalDocs(locale);
+const related = (doc.related ?? []).map((slug) => docs.find((item) => item.slug === slug)).filter(Boolean) as LegalDoc[];
+
+const copy =
+  locale === 'ru'
+    ? {
+        home: 'Главная',
+        legal: 'Документы',
+        updated: 'Обновлено',
+        version: 'Версия',
+        toc: 'Содержание',
+        print: 'Версия для печати',
+        related: 'Связанные документы',
+        all: 'Все документы',
+        note: 'Этот документ описывает текущую MVP-версию. Он не заменяет индивидуальную юридическую консультацию.',
+      }
+    : {
+        home: 'Home',
+        legal: 'Documents',
+        updated: 'Updated',
+        version: 'Version',
+        toc: 'Contents',
+        print: 'Print version',
+        related: 'Related documents',
+        all: 'All documents',
+        note: 'This document describes the current MVP. It is not a substitute for individual legal advice.',
+      };
+---
+
+<div class="container-max py-10 sm:py-14">
+  <nav class="flex flex-wrap items-center gap-2 text-xs text-slate-450" aria-label="Breadcrumb">
+    <a href={localePath(locale, '/')} class="hover:text-white">{copy.home}</a>
+    <span aria-hidden="true">/</span>
+    <a href={localePath(locale, '/legal')} class="hover:text-white">{copy.legal}</a>
+    <span aria-hidden="true">/</span>
+    <span class="text-slate-300">{doc.shortTitle}</span>
+  </nav>
+
+  <div class="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px]">
+    <article>
+      <header class="border-b border-white/10 pb-8">
+        <p class="eyebrow">{copy.legal}</p>
+        <h1 class="mt-3 text-balance text-3xl sm:text-4xl">{doc.title}</h1>
+        <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">{doc.description}</p>
+        <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
+          <span class="badge">{copy.updated}: {doc.updated}</span>
+          <span class="badge">{copy.version}: {doc.version}</span>
+          <button
+            type="button"
+            class="badge transition hover:border-brand-400/30 hover:text-brand-300"
+            data-print
+          >
+            <Icon name="file" class="h-3.5 w-3.5" />
+            {copy.print}
+          </button>
+        </div>
+      </header>
+
+      <div class="legal-prose mt-8">
+        {
+          doc.sections.map((section) => (
+            <section id={section.id} class="scroll-mt-28">
+              <h2>{section.title}</h2>
+              {section.blocks.map((block) => (
+                <Block block={block} />
+              ))}
+            </section>
+          ))
+        }
+      </div>
+
+      <div class="mt-12 rounded-xl border border-white/10 bg-white/[0.02] p-5">
+        <p class="text-xs leading-relaxed text-slate-450">{copy.note}</p>
+      </div>
+
+      {
+        related.length > 0 && (
+          <section class="mt-12 border-t border-white/10 pt-8">
+            <h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-slate-450">{copy.related}</h2>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              {related.map((item) => (
+                <a
+                  href={localePath(locale, `/legal/${item.slug}`)}
+                  class="group rounded-xl border border-white/10 bg-ink-900/60 p-4 transition hover:border-brand-400/30"
+                >
+                  <span class="flex items-center justify-between gap-3 text-sm font-semibold text-white">
+                    {item.shortTitle}
+                    <Icon name="arrow-up-right" class="h-4 w-4 text-slate-450 transition group-hover:text-brand-400" />
+                  </span>
+                  <span class="mt-1 block text-xs leading-relaxed text-slate-400">{item.description}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      <a href={localePath(locale, '/legal')} class="link-arrow mt-8">
+        <Icon name="arrow-right" class="h-4 w-4 rotate-180" />
+        {copy.all}
+      </a>
+    </article>
+
+    <aside class="hidden lg:block">
+      <div class="sticky top-24">
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-450">{copy.toc}</p>
+        <nav class="mt-4 space-y-1 border-l border-white/10">
+          {
+            doc.sections.map((section) => (
+              <a
+                href={`#${section.id}`}
+                class="block border-l border-transparent py-1.5 pl-3 text-xs leading-snug text-slate-400 transition hover:border-brand-400 hover:text-white"
+              >
+                {section.title}
+              </a>
+            ))
+          }
+        </nav>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-print]').forEach((button) => {
+    button.addEventListener('click', () => window.print());
+  });
+</script>

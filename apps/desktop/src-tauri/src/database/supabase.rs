@@ -1,0 +1,1013 @@
+// HTTP-клиент Supabase для desktop-клиента.
+//
+// Здесь собраны:
+//   * загрузка конфигурации из .env;
+//   * хранение сессии в файле конфигурации;
+//   * автообновление access token;
+//   * обёртки над Auth и PostgREST.
+//
+// Все сетевые вызовы возвращают `Result<T, AppError>`, чтобы команды
+// Tauri могли отдать ошибку фронтенду без паники.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use reqwest::{Method, StatusCode};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tokio::sync::RwLock;
+
+use crate::database::models::{
+    AdminMetrics, Announcement, Conversation, Message, SessionInfo, User,
+};
+use crate::error::AppError;
+
+const SESSION_FILE: &str = "session.json";
+
+/// Берёт значение из окружения (включая .env), иначе — встроенное при сборке.
+///
+/// Публичный publishable/anon key можно безопасно встроить в клиент: доступ
+/// к данным всё равно ограничен RLS. Переменные окружения по-прежнему
+/// переопределяют встроенные значения — удобно для разработки.
+fn config_value(name: &str, embedded: Option<&'static str>) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            embedded
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        })
+}
+
+/// Приводит email-префикс к допустимому username: `[a-z0-9_]{3,32}`.
+fn sanitize_username(raw: &str) -> String {
+    let mut cleaned: String = raw
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .collect();
+
+    cleaned = cleaned.trim_matches('_').to_string();
+
+    if cleaned.len() < 3 {
+        cleaned = format!("user_{cleaned}");
+    }
+
+    cleaned.chars().take(32).collect()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub access_token: String,
+    pub refresh_token: String,
+    pub expires_at: i64,
+    pub user_id: String,
+    pub email: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TokenResponse {
+    access_token: Option<String>,
+    refresh_token: Option<String>,
+    expires_in: Option<i64>,
+    user: Option<AuthUser>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AuthUser {
+    id: String,
+    email: Option<String>,
+}
+
+pub struct Supabase {
+    http: reqwest::Client,
+    pub url: String,
+    anon_key: String,
+    session_path: PathBuf,
+    session: RwLock<Option<Session>>,
+    loaded: AtomicBool,
+}
+
+impl Supabase {
+    pub fn new() -> Result<Self, AppError> {
+        // .env ищем рядом с exe, в %APPDATA%\CipherTalk, в текущем каталоге
+        // и на уровень выше (src-tauri -> apps/desktop).
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                dotenvy::from_path(dir.join(".env")).ok();
+            }
+        }
+        if let Some(dir) = dirs::config_dir() {
+            dotenvy::from_path(dir.join("CipherTalk").join(".env")).ok();
+        }
+        dotenvy::dotenv().ok();
+        dotenvy::from_filename("../.env").ok();
+
+        let url = config_value("SUPABASE_URL", option_env!("SUPABASE_URL"))
+            .ok_or_else(|| AppError::Config("не задан SUPABASE_URL в .env".into()))?
+            .trim_end_matches('/')
+            .to_string();
+
+        let anon_key = config_value("SUPABASE_ANON_KEY", option_env!("SUPABASE_ANON_KEY"))
+            .ok_or_else(|| AppError::Config("не задан SUPABASE_ANON_KEY в .env".into()))?;
+
+        let http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(25))
+            .user_agent("CipherTalkDesktop/1.0")
+            .build()
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let base = dirs::config_dir()
+            .unwrap_or_else(std::env::temp_dir)
+            .join("CipherTalk");
+
+        Ok(Self {
+            http,
+            url,
+            anon_key,
+            session_path: base.join(SESSION_FILE),
+            session: RwLock::new(None),
+            loaded: AtomicBool::new(false),
+        })
+    }
+
+    pub fn status(&self) -> crate::database::models::ConfigStatus {
+        crate::database::models::ConfigStatus {
+            configured: true,
+            url: self.url.clone(),
+            message: None,
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Сессия
+    // -----------------------------------------------------------------------
+
+    async fn ensure_loaded(&self) {
+        if self.loaded.swap(true, Ordering::SeqCst) {
+            return;
+        }
+
+        let raw = match tokio::fs::read_to_string(&self.session_path).await {
+            Ok(value) => value,
+            Err(_) => return,
+        };
+
+        if let Ok(session) = serde_json::from_str::<Session>(&raw) {
+            *self.session.write().await = Some(session);
+        }
+    }
+
+    async fn persist(&self, session: &Session) -> Result<(), AppError> {
+        if let Some(dir) = self.session_path.parent() {
+            tokio::fs::create_dir_all(dir)
+                .await
+                .map_err(|e| AppError::Data(format!("не удалось создать каталог сессии: {e}")))?;
+        }
+
+        let raw = serde_json::to_string_pretty(session)
+            .map_err(|e| AppError::Data(format!("сессия не сериализуется: {e}")))?;
+
+        tokio::fs::write(&self.session_path, raw)
+            .await
+            .map_err(|e| AppError::Data(format!("не удалось сохранить сессию: {e}")))
+    }
+
+    async fn clear_session(&self) {
+        *self.session.write().await = None;
+        let _ = tokio::fs::remove_file(&self.session_path).await;
+    }
+
+    pub async fn session_info(&self) -> Result<Option<SessionInfo>, AppError> {
+        self.ensure_loaded().await;
+
+        let guard = self.session.read().await;
+        Ok(guard.as_ref().map(|s| SessionInfo {
+            user_id: s.user_id.clone(),
+            email: s.email.clone(),
+        }))
+    }
+
+    pub async fn require_user_id(&self) -> Result<String, AppError> {
+        self.ensure_loaded().await;
+        let guard = self.session.read().await;
+        guard
+            .as_ref()
+            .map(|s| s.user_id.clone())
+            .ok_or(AppError::NoSession)
+    }
+
+    async fn access_token(&self) -> Result<String, AppError> {
+        self.ensure_loaded().await;
+
+        let current = {
+            let guard = self.session.read().await;
+            guard.clone().ok_or(AppError::NoSession)?
+        };
+
+        if current.expires_at > now_secs() + 30 {
+            return Ok(current.access_token);
+        }
+
+        let refreshed = self.refresh(&current.refresh_token).await?;
+        Ok(refreshed.access_token)
+    }
+
+    async fn refresh(&self, refresh_token: &str) -> Result<Session, AppError> {
+        let response = self
+            .http
+            .post(format!("{}/auth/v1/token?grant_type=refresh_token", self.url))
+            .header("apikey", &self.anon_key)
+            .json(&json!({ "refresh_token": refresh_token }))
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+
+        if !status.is_success() {
+            self.clear_session().await;
+            return Err(AppError::Api(format_error(status, &text)));
+        }
+
+        let parsed: TokenResponse = serde_json::from_str(&text)
+            .map_err(|e| AppError::Data(format!("ответ refresh не разобран: {e}")))?;
+
+        let session = self.session_from_token(parsed)?;
+        *self.session.write().await = Some(session.clone());
+        self.persist(&session).await?;
+        Ok(session)
+    }
+
+    fn session_from_token(&self, token: TokenResponse) -> Result<Session, AppError> {
+        let access_token = token
+            .access_token
+            .ok_or_else(|| AppError::Api("сервер не вернул access_token".into()))?;
+        let refresh_token = token
+            .refresh_token
+            .ok_or_else(|| AppError::Api("сервер не вернул refresh_token".into()))?;
+        let user = token
+            .user
+            .ok_or_else(|| AppError::Api("сервер не вернул пользователя".into()))?;
+
+        Ok(Session {
+            access_token,
+            refresh_token,
+            expires_at: now_secs() + token.expires_in.unwrap_or(3600),
+            user_id: user.id,
+            email: user.email,
+        })
+    }
+
+    // -----------------------------------------------------------------------
+    // Auth
+    // -----------------------------------------------------------------------
+
+    pub async fn sign_in(&self, email: &str, password: &str) -> Result<SessionInfo, AppError> {
+        let response = self
+            .http
+            .post(format!("{}/auth/v1/token?grant_type=password", self.url))
+            .header("apikey", &self.anon_key)
+            .json(&json!({ "email": email.trim(), "password": password }))
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+
+        if !status.is_success() {
+            return Err(AppError::Api(friendly_auth_error(&text)));
+        }
+
+        let parsed: TokenResponse = serde_json::from_str(&text)
+            .map_err(|e| AppError::Data(format!("ответ входа не разобран: {e}")))?;
+
+        let session = self.session_from_token(parsed)?;
+        *self.session.write().await = Some(session.clone());
+        self.persist(&session).await?;
+
+        Ok(SessionInfo {
+            user_id: session.user_id,
+            email: session.email,
+        })
+    }
+
+    /// Возвращает Some(session), если подтверждение email отключено.
+    pub async fn sign_up(
+        &self,
+        email: &str,
+        password: &str,
+        username: &str,
+    ) -> Result<Option<SessionInfo>, AppError> {
+        let response = self
+            .http
+            .post(format!("{}/auth/v1/signup", self.url))
+            .header("apikey", &self.anon_key)
+            .json(&json!({
+                "email": email.trim(),
+                "password": password,
+                "data": { "username": username.trim() }
+            }))
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+
+        if !status.is_success() {
+            return Err(AppError::Api(friendly_auth_error(&text)));
+        }
+
+        let parsed: TokenResponse = serde_json::from_str(&text)
+            .map_err(|e| AppError::Data(format!("ответ регистрации не разобран: {e}")))?;
+
+        if parsed.access_token.is_none() {
+            // Нужно подтверждение email.
+            return Ok(None);
+        }
+
+        let session = self.session_from_token(parsed)?;
+        *self.session.write().await = Some(session.clone());
+        self.persist(&session).await?;
+
+        Ok(Some(SessionInfo {
+            user_id: session.user_id,
+            email: session.email,
+        }))
+    }
+
+    pub async fn sign_out(&self) -> Result<(), AppError> {
+        if let Ok(token) = self.access_token().await {
+            let _ = self
+                .http
+                .post(format!("{}/auth/v1/logout", self.url))
+                .header("apikey", &self.anon_key)
+                .bearer_auth(token)
+                .send()
+                .await;
+        }
+
+        self.clear_session().await;
+        Ok(())
+    }
+
+    // -----------------------------------------------------------------------
+    // PostgREST
+    // -----------------------------------------------------------------------
+
+    async fn request(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        prefer: Option<&str>,
+    ) -> Result<Value, AppError> {
+        let token = self.access_token().await?;
+        let url = format!("{}{}", self.url, path);
+
+        let mut builder = self
+            .http
+            .request(method.clone(), &url)
+            .header("apikey", &self.anon_key)
+            .bearer_auth(&token);
+
+        if let Some(prefer) = prefer {
+            builder = builder.header("Prefer", prefer);
+        }
+
+        if let Some(body) = &body {
+            builder = builder.json(body);
+        }
+
+        let response = builder
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+
+        // Access token мог истечь между проверкой и запросом.
+        if status == StatusCode::UNAUTHORIZED {
+            let refresh_token = {
+                let guard = self.session.read().await;
+                guard.as_ref().map(|s| s.refresh_token.clone())
+            };
+
+            if let Some(refresh_token) = refresh_token {
+                self.refresh(&refresh_token).await?;
+
+                let token = self.access_token().await?;
+                let mut retry = self
+                    .http
+                    .request(method, &url)
+                    .header("apikey", &self.anon_key)
+                    .bearer_auth(token);
+
+                if let Some(prefer) = prefer {
+                    retry = retry.header("Prefer", prefer);
+                }
+                if let Some(body) = body {
+                    retry = retry.json(&body);
+                }
+
+                let response = retry
+                    .send()
+                    .await
+                    .map_err(|e| AppError::Http(e.to_string()))?;
+
+                let status = response.status();
+                let text = response.text().await.unwrap_or_default();
+
+                return parse_response(status, &text);
+            }
+        }
+
+        parse_response(status, &text)
+    }
+
+    async fn get(&self, path: &str) -> Result<Value, AppError> {
+        self.request(Method::GET, path, None, None).await
+    }
+
+    async fn post(&self, path: &str, body: Value, prefer: &str) -> Result<Value, AppError> {
+        self.request(Method::POST, path, Some(body), Some(prefer))
+            .await
+    }
+
+    async fn patch(&self, path: &str, body: Value, prefer: &str) -> Result<Value, AppError> {
+        self.request(Method::PATCH, path, Some(body), Some(prefer))
+            .await
+    }
+
+    async fn delete(&self, path: &str, prefer: &str) -> Result<Value, AppError> {
+        self.request(Method::DELETE, path, None, Some(prefer)).await
+    }
+
+    // -----------------------------------------------------------------------
+    // Профили
+    // -----------------------------------------------------------------------
+
+    pub async fn profile(&self, user_id: &str) -> Result<User, AppError> {
+        let path = format!("/rest/v1/profiles?id=eq.{user_id}&select=*");
+        let value = self.get(&path).await?;
+
+        let users: Vec<User> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+
+        users
+            .into_iter()
+            .next()
+            .ok_or_else(|| AppError::Data("профиль не найден".into()))
+    }
+
+    pub async fn ensure_profile(&self) -> Result<User, AppError> {
+        let user_id = self.require_user_id().await?;
+
+        match self.profile(&user_id).await {
+            Ok(user) => Ok(user),
+            Err(_) => {
+                let email = {
+                    let guard = self.session.read().await;
+                    guard.as_ref().and_then(|s| s.email.clone())
+                };
+                let fallback = email
+                    .as_deref()
+                    .and_then(|e| e.split('@').next())
+                    .map(sanitize_username)
+                    .unwrap_or_else(|| "user".to_string());
+
+                let created = json!({
+                    "id": user_id,
+                    "display_name": fallback.clone(),
+                    "username": fallback,
+                    "status": "online"
+                });
+
+                let value = self
+                    .post(
+                        "/rest/v1/profiles",
+                        created,
+                        "resolution=merge-duplicates,return=representation",
+                    )
+                    .await?;
+
+                let users: Vec<User> = serde_json::from_value(value)
+                    .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+
+                users
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| AppError::Data("не удалось создать профиль".into()))
+            }
+        }
+    }
+
+    pub async fn update_profile(
+        &self,
+        username: Option<String>,
+        status: Option<String>,
+    ) -> Result<User, AppError> {
+        let user_id = self.require_user_id().await?;
+
+        let mut body = serde_json::Map::new();
+        if let Some(username) = username {
+            body.insert("username".into(), Value::String(username));
+        }
+        if let Some(status) = status {
+            body.insert("status".into(), Value::String(status));
+        }
+
+        let value = self
+            .patch(
+                &format!("/rest/v1/profiles?id=eq.{user_id}"),
+                Value::Object(body),
+                "return=representation",
+            )
+            .await?;
+
+        let users: Vec<User> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+
+        users
+            .into_iter()
+            .next()
+            .ok_or_else(|| AppError::Data("не удалось обновить профиль".into()))
+    }
+
+    pub async fn find_by_username(&self, username: &str) -> Result<Option<User>, AppError> {
+        let clean = username.trim().trim_start_matches('@').to_lowercase();
+        let path = format!(
+            "/rest/v1/profiles?username=eq.{}&select=*",
+            urlencoding::encode(&clean)
+        );
+        let value = self.get(&path).await?;
+
+        let users: Vec<User> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+
+        Ok(users.into_iter().next())
+    }
+
+    pub async fn profiles(&self, ids: &[String]) -> Result<Vec<User>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let list = ids
+            .iter()
+            .map(|id| urlencoding::encode(id).to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+
+        let value = self
+            .get(&format!(
+                "/rest/v1/profiles?id=in.({list})&select=id,username,avatar_url,status,tier,is_admin"
+            ))
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("профили не разобраны: {e}")))
+    }
+
+    // -----------------------------------------------------------------------
+    // Чаты
+    // -----------------------------------------------------------------------
+
+    pub async fn conversations(&self) -> Result<Vec<Conversation>, AppError> {
+        let user_id = self.require_user_id().await?;
+
+        let path = format!(
+            "/rest/v1/conversations?select=id,is_group,title,created_at,\
+conversation_participants!inner(user_id,joined_at)\
+&conversation_participants.user_id=eq.{user_id}&order=created_at.desc"
+        );
+
+        let value = self.get(&path).await?;
+        let mut conversations: Vec<Conversation> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("чаты не разобраны: {e}")))?;
+
+        if conversations.is_empty() {
+            return Ok(conversations);
+        }
+
+        let participant_ids: Vec<String> = conversations
+            .iter()
+            .flat_map(|c| c.participants.iter().map(|p| p.user_id.clone()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+
+        let users = self.profiles(&participant_ids).await.unwrap_or_default();
+        let names: std::collections::HashMap<String, String> = users
+            .into_iter()
+            .map(|u| (u.id, u.username.unwrap_or_else(|| "Без имени".into())))
+            .collect();
+
+        let ids = conversations
+            .iter()
+            .map(|c| c.id.clone())
+            .collect::<Vec<_>>()
+            .join(",");
+
+        let last_messages = self
+            .get(&format!(
+                "/rest/v1/messages?conversation_id=in.({ids})&select=*&order=created_at.desc"
+            ))
+            .await
+            .ok()
+            .and_then(|value| serde_json::from_value::<Vec<Message>>(value).ok())
+            .unwrap_or_default();
+
+        let mut last_by_conversation: std::collections::HashMap<String, Message> =
+            std::collections::HashMap::new();
+
+        for message in last_messages {
+            last_by_conversation
+                .entry(message.conversation_id.clone())
+                .or_insert(message);
+        }
+
+        for conversation in &mut conversations {
+            conversation.last_message = last_by_conversation.get(&conversation.id).cloned();
+
+            conversation.display_title = if conversation.is_group {
+                conversation
+                    .title
+                    .clone()
+                    .unwrap_or_else(|| "Группа".into())
+            } else {
+                conversation
+                    .participants
+                    .iter()
+                    .map(|p| p.user_id.clone())
+                    .find(|id| id != &user_id)
+                    .and_then(|id| names.get(&id).cloned())
+                    .unwrap_or_else(|| conversation.title.clone().unwrap_or_else(|| "Чат".into()))
+            };
+        }
+
+        Ok(conversations)
+    }
+
+    pub async fn start_direct_conversation(
+        &self,
+        username: &str,
+    ) -> Result<Conversation, AppError> {
+        let me = self.require_user_id().await?;
+
+        let target = self
+            .find_by_username(username)
+            .await?
+            .ok_or_else(|| AppError::Data(format!("Пользователь @{username} не найден")))?;
+
+        if target.id == me {
+            return Err(AppError::Data("Нельзя начать чат с самим собой".into()));
+        }
+
+        let existing = self.conversations().await?.into_iter().find(|c| {
+            !c.is_group
+                && c.participants
+                    .iter()
+                    .map(|p| p.user_id.clone())
+                    .collect::<std::collections::BTreeSet<_>>()
+                    == [me.clone(), target.id.clone()]
+                        .into_iter()
+                        .collect::<std::collections::BTreeSet<_>>()
+        });
+
+        if let Some(conversation) = existing {
+            return Ok(conversation);
+        }
+
+        let created = self
+            .post(
+                "/rest/v1/conversations",
+                json!({ "is_group": false }),
+                "return=representation",
+            )
+            .await?;
+
+        let mut conversations: Vec<Conversation> = serde_json::from_value(created)
+            .map_err(|e| AppError::Data(format!("чат не разобран: {e}")))?;
+
+        let mut conversation = conversations
+            .pop()
+            .ok_or_else(|| AppError::Data("не удалось создать чат".into()))?;
+
+        self.post(
+            "/rest/v1/conversation_participants",
+            json!([
+                { "conversation_id": conversation.id, "user_id": me },
+                { "conversation_id": conversation.id, "user_id": target.id }
+            ]),
+            "return=minimal",
+        )
+        .await?;
+
+        conversation.participants = vec![
+            crate::database::models::Participant {
+                user_id: me,
+                joined_at: None,
+            },
+            crate::database::models::Participant {
+                user_id: target.id.clone(),
+                joined_at: None,
+            },
+        ];
+        conversation.display_title = target.username.unwrap_or_else(|| "Чат".into());
+
+        Ok(conversation)
+    }
+
+    pub async fn messages(&self, conversation_id: &str) -> Result<Vec<Message>, AppError> {
+        let path = format!(
+            "/rest/v1/messages?conversation_id=eq.{}&select=*&order=created_at.asc&limit=500",
+            urlencoding::encode(conversation_id)
+        );
+
+        let value = self.get(&path).await?;
+        let mut messages: Vec<Message> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("сообщения не разобраны: {e}")))?;
+
+        if messages.is_empty() {
+            return Ok(messages);
+        }
+
+        let ids: Vec<String> = messages
+            .iter()
+            .map(|m| m.sender_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+
+        let users = self.profiles(&ids).await.unwrap_or_default();
+        let names: std::collections::HashMap<String, String> = users
+            .into_iter()
+            .map(|u| (u.id, u.username.unwrap_or_else(|| "Участник".into())))
+            .collect();
+
+        for message in &mut messages {
+            message.sender_name = names.get(&message.sender_id).cloned();
+        }
+
+        Ok(messages)
+    }
+
+    pub async fn send_message(
+        &self,
+        conversation_id: &str,
+        content: &str,
+    ) -> Result<Message, AppError> {        let me = self.require_user_id().await?;
+        let text = content.trim();
+
+        if text.is_empty() {
+            return Err(AppError::Data("Сообщение пустое".into()));
+        }
+
+        let value = self
+            .post(
+                "/rest/v1/messages",
+                json!({
+                    "conversation_id": conversation_id,
+                    "sender_id": me,
+                    "content": text
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        let mut messages: Vec<Message> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("сообщение не разобрано: {e}")))?;
+
+        let mut message = messages
+            .pop()
+            .ok_or_else(|| AppError::Data("сервер не вернул сообщение".into()))?;
+
+        message.sender_name = self
+            .profile(&me)
+            .await
+            .ok()
+            .and_then(|p| p.username);
+
+        Ok(message)
+    }
+
+    // -----------------------------------------------------------------------
+    // Объявления и администрирование
+    // -----------------------------------------------------------------------
+
+    /// Объявления, видимые текущему пользователю.
+    ///
+    /// RLS отдаёт обычным пользователям только активные объявления в окне
+    /// показа, а администраторам — все, включая черновики и истёкшие.
+    pub async fn announcements(&self) -> Result<Vec<Announcement>, AppError> {
+        let value = self
+            .get("/rest/v1/announcements?select=*&order=starts_at.desc")
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("объявления не разобраны: {e}")))
+    }
+
+    /// Создаёт или обновляет объявление. Доступно только администраторам (RLS).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn save_announcement(
+        &self,
+        id: Option<String>,
+        title: String,
+        body: String,
+        kind: String,
+        is_active: bool,
+        starts_at: Option<String>,
+        ends_at: Option<String>,
+    ) -> Result<Announcement, AppError> {
+        let mut payload = serde_json::Map::new();
+        payload.insert("title".into(), Value::String(title));
+        payload.insert("body".into(), Value::String(body));
+        payload.insert("kind".into(), Value::String(kind));
+        payload.insert("is_active".into(), Value::Bool(is_active));
+
+        if let Some(starts_at) = starts_at.filter(|v| !v.trim().is_empty()) {
+            payload.insert("starts_at".into(), Value::String(starts_at));
+        }
+
+        if let Some(ends_at) = ends_at {
+            if ends_at.trim().is_empty() {
+                payload.insert("ends_at".into(), Value::Null);
+            } else {
+                payload.insert("ends_at".into(), Value::String(ends_at));
+            }
+        }
+
+        let value = match id {
+            Some(id) => {
+                self.patch(
+                    &format!("/rest/v1/announcements?id=eq.{}", urlencoding::encode(&id)),
+                    Value::Object(payload),
+                    "return=representation",
+                )
+                .await?
+            }
+            None => {
+                self.post(
+                    "/rest/v1/announcements",
+                    Value::Object(payload),
+                    "return=representation",
+                )
+                .await?
+            }
+        };
+
+        let mut rows: Vec<Announcement> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("объявление не разобрано: {e}")))?;
+
+        rows.pop()
+            .ok_or_else(|| AppError::Data("сервер не вернул объявление".into()))
+    }
+
+    pub async fn delete_announcement(&self, id: &str) -> Result<(), AppError> {
+        self.delete(
+            &format!("/rest/v1/announcements?id=eq.{}", urlencoding::encode(id)),
+            "return=minimal",
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn admin_metrics(&self) -> Result<AdminMetrics, AppError> {
+        let value = self.get("/rest/v1/rpc/admin_metrics").await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("метрики не разобраны: {e}")))
+    }
+
+    pub async fn admin_users(&self) -> Result<Vec<User>, AppError> {
+        let value = self
+            .get(
+                "/rest/v1/profiles?select=id,username,display_name,avatar_url,status,tier,is_admin,created_at\
+&order=created_at.desc",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("пользователи не разобраны: {e}")))
+    }
+
+    pub async fn admin_update_user(
+        &self,
+        id: &str,
+        tier: Option<String>,
+        is_admin: Option<bool>,
+    ) -> Result<User, AppError> {
+        let mut body = serde_json::Map::new();
+        if let Some(tier) = tier {
+            body.insert("tier".into(), Value::String(tier));
+        }
+        if let Some(is_admin) = is_admin {
+            body.insert("is_admin".into(), Value::Bool(is_admin));
+        }
+
+        let value = self
+            .patch(
+                &format!("/rest/v1/profiles?id=eq.{}", urlencoding::encode(id)),
+                Value::Object(body),
+                "return=representation",
+            )
+            .await?;
+
+        let mut users: Vec<User> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+
+        users
+            .pop()
+            .ok_or_else(|| AppError::Data("не удалось обновить пользователя".into()))
+    }
+
+    /// Данные для Realtime-подключения.
+    pub async fn realtime_params(&self) -> Result<(String, String), AppError> {
+        let token = self.access_token().await?;
+        let ws = self
+            .url
+            .replacen("https://", "wss://", 1)
+            .replacen("http://", "ws://", 1);
+
+        Ok((ws, token))
+    }
+
+    pub fn anon_key(&self) -> &str {
+        &self.anon_key
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Вспомогательные функции
+// ---------------------------------------------------------------------------
+
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn parse_response(status: StatusCode, text: &str) -> Result<Value, AppError> {
+    if !status.is_success() {
+        return Err(AppError::Api(format_error(status, text)));
+    }
+
+    if text.trim().is_empty() {
+        return Ok(Value::Null);
+    }
+
+    serde_json::from_str(text).map_err(|e| AppError::Data(format!("ответ не разобран: {e}")))
+}
+
+fn format_error(status: StatusCode, text: &str) -> String {
+    let detail = serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("message")
+                .or_else(|| value.get("error_description"))
+                .or_else(|| value.get("error"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| text.trim().to_string());
+
+    if detail.is_empty() {
+        format!("HTTP {status}")
+    } else {
+        format!("HTTP {status}: {detail}")
+    }
+}
+
+fn friendly_auth_error(text: &str) -> String {
+    let detail = serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("msg")
+                .or_else(|| value.get("message"))
+                .or_else(|| value.get("error_description"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| text.trim().to_string());
+
+    match detail.as_str() {
+        "Invalid login credentials" => "Неверный email или пароль".into(),
+        "User already registered" => "Пользователь с таким email уже существует".into(),
+        "Email not confirmed" => "Подтвердите email по ссылке из письма".into(),
+        "Signups not allowed for this instance" => "Регистрация отключена в проекте".into(),
+        _ if detail.is_empty() => "Не удалось выполнить вход".into(),
+        _ => detail,
+    }
+}

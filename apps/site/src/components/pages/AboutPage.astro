@@ -1,0 +1,178 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import SectionHeading from '@components/ui/SectionHeading.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'О проекте',
+          title: 'Небольшой проект с ясными правилами',
+          description:
+            'Cipher Talk делают независимые разработчики. Мы не притворяемся крупной компанией и не обещаем того, чего нет в коде. Наша цель — спокойный мессенджер, который честно говорит о своих возможностях.',
+        },
+        storyTitle: 'Зачем это нужно',
+        story: [
+          'Большинство мессенджеров перегружены функциями, рекламой и рекомендациями. Личный разговор теряется среди уведомлений, каналов и виджетов. Cipher Talk начинается с простого вопроса: что нужно, чтобы просто поговорить с одним человеком?',
+          'Ответ — аккаунт, собеседник и сообщения. Без ленты, сторис и алгоритмов. Мы строим продукт вокруг этого минимума, а сложные функции добавляем только тогда, когда они не мешают основному сценарию.',
+          'Проект находится в статусе MVP. Это значит, что часть функций отсутствует, а часть может работать неидеально. Мы считаем важным говорить об этом прямо, а не прятать ограничения в сносках.',
+        ],
+        principlesTitle: 'Принципы',
+        principles: [
+          { icon: 'eye-off' as const, title: 'Честность', text: 'Мы не называем MVP готовым продуктом и не заявляем о шифровании, которого нет.' },
+          { icon: 'sparkles' as const, title: 'Простота', text: 'Минимум настроек и отвлекающих элементов. Один экран — один понятный сценарий.' },
+          { icon: 'shield' as const, title: 'Осторожность', text: 'Сначала безопасность и стабильность, потом новые функции. RLS и проверки доступа — не опция.' },
+          { icon: 'users' as const, title: 'Уважение', text: 'Без рекламы, продажи данных и тёмных паттернов. Вы можете удалить аккаунт по запросу.' },
+        ],
+        stackTitle: 'Стек',
+        stackDesc: 'Мы выбираем технологии, которые хорошо понимаем и можем поддерживать.',
+        stack: [
+          { name: 'Android', text: 'Kotlin, Jetpack Compose, Material 3, Supabase Kotlin SDK.' },
+          { name: 'Windows', text: 'Rust, Tauri, Svelte, Vite.' },
+          { name: 'Backend', text: 'Supabase: PostgreSQL, Auth, PostgREST, Realtime, RLS.' },
+          { name: 'Сайт', text: 'Astro, Tailwind CSS, статическая сборка.' },
+        ],
+        statusTitle: 'Статус',
+        status: [
+          ['Продукт', 'MVP, debug-сборки'],
+          ['Пользователи', 'Закрытое тестирование'],
+          ['E2E', 'Не реализовано'],
+          ['Платежи', 'Нет'],
+          ['Поддержка', 'Каналы откроются до запуска'],
+        ],
+        contactTitle: 'Связаться',
+        contactText: 'Публичные каналы связи откроются до запуска проекта: поддержка, вопросы о данных, безопасность и юридические обращения. Следите за страницей «Контакты».',
+        contactAction: 'Все контакты',
+        legalAction: 'Документы',
+      }
+    : {
+        hero: {
+          eyebrow: 'About',
+          title: 'A small project with clear rules',
+          description:
+            'Cipher Talk is built by independent developers. We do not pretend to be a large company and do not promise what is not in the code. Our goal is a calm messenger that speaks honestly about its capabilities.',
+        },
+        storyTitle: 'Why it exists',
+        story: [
+          'Most messengers are overloaded with features, ads and recommendations. A personal conversation gets lost among notifications, channels and widgets. Cipher Talk starts with a simple question: what do you need to just talk to one person?',
+          'The answer is an account, a person and messages. No feed, stories or algorithms. We build around that minimum and add complex features only when they do not get in the way of the core scenario.',
+          'The project is an MVP. That means some features are missing and some may not work perfectly. We think it is important to say so plainly instead of hiding limitations in footnotes.',
+        ],
+        principlesTitle: 'Principles',
+        principles: [
+          { icon: 'eye-off' as const, title: 'Honesty', text: 'We do not call an MVP a finished product or claim encryption that does not exist.' },
+          { icon: 'sparkles' as const, title: 'Simplicity', text: 'Minimal settings and distractions. One screen — one clear scenario.' },
+          { icon: 'shield' as const, title: 'Caution', text: 'Security and stability first, new features second. RLS and access checks are not optional.' },
+          { icon: 'users' as const, title: 'Respect', text: 'No ads, data sales or dark patterns. You can request account deletion.' },
+        ],
+        stackTitle: 'Stack',
+        stackDesc: 'We choose technologies we understand well and can maintain.',
+        stack: [
+          { name: 'Android', text: 'Kotlin, Jetpack Compose, Material 3, Supabase Kotlin SDK.' },
+          { name: 'Windows', text: 'Rust, Tauri, Svelte, Vite.' },
+          { name: 'Backend', text: 'Supabase: PostgreSQL, Auth, PostgREST, Realtime, RLS.' },
+          { name: 'Website', text: 'Astro, Tailwind CSS, static build.' },
+        ],
+        statusTitle: 'Status',
+        status: [
+          ['Product', 'MVP, debug builds'],
+          ['Users', 'Closed testing'],
+          ['E2E', 'Not implemented'],
+          ['Payments', 'None'],
+          ['Support', 'Channels open before launch'],
+        ],
+        contactTitle: 'Get in touch',
+        contactText: 'Public contact channels will open before the project launch: support, data questions, security and legal requests. Watch the Contacts page.',
+        contactAction: 'All contacts',
+        legalAction: 'Documents',
+      };
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max grid gap-12 lg:grid-cols-[1fr_1.2fr]">
+    <div>
+      <SectionHeading eyebrow="Story" title={copy.storyTitle} />
+      <div class="mt-6 space-y-4">
+        {
+          copy.story.map((paragraph) => (
+            <p class="text-sm leading-relaxed text-slate-400">{paragraph}</p>
+          ))
+        }
+      </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {
+        copy.principles.map((item) => (
+          <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-5">
+            <span class="icon-box">
+              <Icon name={item.icon} class="h-5 w-5" />
+            </span>
+            <h3 class="mt-3 text-sm font-semibold text-white">{item.title}</h3>
+            <p class="mt-2 text-xs leading-relaxed text-slate-400">{item.text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max">
+    <SectionHeading eyebrow="Stack" title={copy.stackTitle} description={copy.stackDesc} />
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        copy.stack.map((item) => (
+          <div class="rounded-2xl border border-white/10 bg-ink-950/60 p-5">
+            <h3 class="text-sm font-semibold text-brand-300">{item.name}</h3>
+            <p class="mt-2 text-xs leading-relaxed text-slate-400">{item.text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max grid gap-10 lg:grid-cols-2">
+    <div>
+      <SectionHeading eyebrow="Status" title={copy.statusTitle} />
+      <div class="mt-6 divide-y divide-white/10 border-y border-white/10">
+        {
+          copy.status.map((row) => (
+            <div class="flex items-center justify-between gap-4 py-3">
+              <span class="text-sm text-slate-400">{row[0]}</span>
+              <span class="text-sm font-medium text-white">{row[1]}</span>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-6 sm:p-8">
+      <h2 class="text-xl font-semibold text-white">{copy.contactTitle}</h2>
+      <p class="mt-3 text-sm leading-relaxed text-slate-400">{copy.contactText}</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href={localePath(locale, '/contacts')} class="btn-primary">
+          <Icon name="mail" class="h-4 w-4" />
+          {copy.contactAction}
+        </a>
+        <a href={localePath(locale, '/legal')} class="btn-secondary">
+          <Icon name="file" class="h-4 w-4" />
+          {copy.legalAction}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<CTA locale={locale} />

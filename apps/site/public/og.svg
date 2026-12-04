@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#4ADE80" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#4ADE80" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="52" height="52" patternUnits="userSpaceOnUse">
+      <path d="M52 0H0V52" fill="none" stroke="#ffffff" stroke-opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#070B0F"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g transform="translate(96 88)">
+    <rect width="64" height="64" rx="18" fill="#4ADE80" fill-opacity="0.12" stroke="#4ADE80" stroke-opacity="0.45"/>
+    <path d="M32 10 12 19v17.5c0 12.8 8.7 23.8 20 28.5 11.3-4.7 20-15.7 20-28.5V19L32 10Z" fill="none" stroke="#4ADE80" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m23 32.5 6.5 6.5L42 26" fill="none" stroke="#4ADE80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="84" y="43" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="28" font-weight="700" fill="#ffffff">Cipher Talk</text>
+  </g>
+  <text x="96" y="290" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="76" font-weight="800" fill="#ffffff" letter-spacing="-2">Твои разговоры.</text>
+  <text x="96" y="378" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="76" font-weight="800" fill="#4ADE80" letter-spacing="-2">Только твои.</text>
+  <text x="96" y="452" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="28" font-weight="400" fill="#9FB0BE">Мессенджер для Android и Windows</text>
+  <g transform="translate(96 512)">
+    <rect width="180" height="44" rx="22" fill="#4ADE80" fill-opacity="0.12" stroke="#4ADE80" stroke-opacity="0.3"/>
+    <text x="24" y="29" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="600" fill="#86EFAC">MVP · Open build</text>
+    <rect x="196" width="196" height="44" rx="22" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="220" y="29" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">Android · Windows</text>
+  </g>
+</svg>

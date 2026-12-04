@@ -1,0 +1,108 @@
+---
+interface Props {
+  locale: 'ru' | 'en';
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        title: 'Cipher Talk',
+        status: 'в сети',
+        incoming1: 'Привет! Ты уже установил Cipher Talk?',
+        outgoing1: 'Да, только что. Интерфейс спокойный, без лишнего.',
+        incoming2: 'Отлично. Напиши, как проверишь на Windows.',
+        outgoing2: 'Обязательно. Один аккаунт на телефоне и ноутбуке — удобно.',
+        placeholder: 'Сообщение…',
+        realtime: 'Realtime',
+        realtimeNote: 'новые сообщения приходят сразу',
+        rls: 'RLS',
+        rlsNote: 'доступ только участникам чата',
+      }
+    : {
+        title: 'Cipher Talk',
+        status: 'online',
+        incoming1: 'Hey! Have you installed Cipher Talk yet?',
+        outgoing1: 'Just did. The interface is calm, nothing extra.',
+        incoming2: 'Great. Tell me how it feels on Windows.',
+        outgoing2: 'Will do. One account on phone and laptop is handy.',
+        placeholder: 'Message…',
+        realtime: 'Realtime',
+        realtimeNote: 'new messages arrive instantly',
+        rls: 'RLS',
+        rlsNote: 'only chat participants can read',
+      };
+---
+
+<div class="relative mx-auto w-full max-w-sm">
+  <div class="absolute -inset-6 rounded-[2.5rem] bg-brand-400/10 blur-3xl"></div>
+
+  <div class="relative rounded-[2.2rem] border border-white/15 bg-ink-900 p-2.5 shadow-card">
+    <div class="overflow-hidden rounded-[1.7rem] border border-white/10 bg-ink-950">
+      <div class="flex items-center gap-3 border-b border-white/10 bg-ink-900/80 px-4 py-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-400/15 text-sm font-bold text-brand-300">
+          A
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold text-white">{copy.title}</p>
+          <p class="flex items-center gap-1.5 text-[11px] text-brand-400">
+            <span class="h-1.5 w-1.5 rounded-full bg-brand-400"></span>
+            {copy.status}
+          </p>
+        </div>
+        <div class="flex gap-1" aria-hidden="true">
+          <span class="h-1 w-1 rounded-full bg-slate-500"></span>
+          <span class="h-1 w-1 rounded-full bg-slate-500"></span>
+          <span class="h-1 w-1 rounded-full bg-slate-500"></span>
+        </div>
+      </div>
+
+      <div class="space-y-3 px-4 py-5">
+        <div class="max-w-[85%] rounded-2xl rounded-tl-md border border-white/10 bg-ink-800 px-3.5 py-2.5">
+          <p class="text-[13px] leading-relaxed text-slate-200">{copy.incoming1}</p>
+          <p class="mt-1 text-right text-[10px] text-slate-400">10:24</p>
+        </div>
+        <div class="ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-400 px-3.5 py-2.5">
+          <p class="text-[13px] leading-relaxed text-ink-950">{copy.outgoing1}</p>
+          <p class="mt-1 text-right text-[10px] text-ink-950/70">10:25</p>
+        </div>
+        <div class="max-w-[85%] rounded-2xl rounded-tl-md border border-white/10 bg-ink-800 px-3.5 py-2.5">
+          <p class="text-[13px] leading-relaxed text-slate-200">{copy.incoming2}</p>
+          <p class="mt-1 text-right text-[10px] text-slate-400">10:26</p>
+        </div>
+        <div class="ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-400 px-3.5 py-2.5">
+          <p class="text-[13px] leading-relaxed text-ink-950">{copy.outgoing2}</p>
+          <p class="mt-1 text-right text-[10px] text-ink-950/70">10:27</p>
+        </div>
+      </div>
+
+      <div class="border-t border-white/10 bg-ink-900/60 px-4 py-3">
+        <div class="flex items-center gap-2 rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5">
+          <span class="flex-1 text-[12px] text-slate-450">{copy.placeholder}</span>
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-400 text-ink-950">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12h16" /><path d="m14 6 6 6-6 6" />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="absolute -left-4 top-24 hidden animate-float rounded-xl border border-white/10 bg-ink-900/95 px-3 py-2 shadow-card backdrop-blur sm:block">
+    <p class="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+      <span class="h-1.5 w-1.5 rounded-full bg-brand-400"></span>
+      {copy.realtime}
+    </p>
+    <p class="mt-0.5 max-w-[9rem] text-[10px] leading-snug text-slate-400">{copy.realtimeNote}</p>
+  </div>
+
+  <div class="absolute -right-4 bottom-24 hidden animate-float rounded-xl border border-white/10 bg-ink-900/95 px-3 py-2 shadow-card backdrop-blur [animation-delay:-3s] sm:block">
+    <p class="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+      <span class="h-1.5 w-1.5 rounded-full bg-brand-400"></span>
+      {copy.rls}
+    </p>
+    <p class="mt-0.5 max-w-[9rem] text-[10px] leading-snug text-slate-400">{copy.rlsNote}</p>
+  </div>
+</div>

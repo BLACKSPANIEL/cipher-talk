@@ -1,0 +1,76 @@
+---
+import Layout from '@layouts/Layout.astro';
+import FeaturesPage from '@components/pages/FeaturesPage.astro';
+import SecurityPage from '@components/pages/SecurityPage.astro';
+import DownloadPage from '@components/pages/DownloadPage.astro';
+import FaqPage from '@components/pages/FaqPage.astro';
+import ChangelogPage from '@components/pages/ChangelogPage.astro';
+import RoadmapPage from '@components/pages/RoadmapPage.astro';
+import AboutPage from '@components/pages/AboutPage.astro';
+import ContactsPage from '@components/pages/ContactsPage.astro';
+
+const pages = {
+  features: FeaturesPage,
+  security: SecurityPage,
+  download: DownloadPage,
+  faq: FaqPage,
+  changelog: ChangelogPage,
+  roadmap: RoadmapPage,
+  about: AboutPage,
+  contacts: ContactsPage,
+} as const;
+
+type PageKey = keyof typeof pages;
+
+const meta: Record<PageKey, { title: string; description: string }> = {
+  features: {
+    title: 'Features — Cipher Talk',
+    description: 'Direct chats, Realtime, history, profile and one account on Android and Windows. A detailed look at the MVP.',
+  },
+  security: {
+    title: 'Security — Cipher Talk',
+    description: 'HTTPS, Row Level Security, token protection and an honest list of limitations in the current MVP.',
+  },
+  download: {
+    title: 'Download — Cipher Talk',
+    description: 'Android APK and Windows EXE. Checksums, installation instructions and system requirements.',
+  },
+  faq: {
+    title: 'FAQ — Cipher Talk',
+    description: 'Answers about the product, account, security, data and installing Cipher Talk.',
+  },
+  changelog: {
+    title: 'Changelog — Cipher Talk',
+    description: 'A history of shipped changes to the app and website, without promises or dates.',
+  },
+  roadmap: {
+    title: 'Roadmap — Cipher Talk',
+    description: 'The direction of the project: MVP stability, E2E encryption and product expansion.',
+  },
+  about: {
+    title: 'About — Cipher Talk',
+    description: 'Who builds Cipher Talk, which principles it follows and which stack it uses.',
+  },
+  contacts: {
+    title: 'Contacts — Cipher Talk',
+    description: 'Support, privacy questions, security and legal requests.',
+  },
+};
+
+export function getStaticPaths() {
+  const keys: PageKey[] = ['features', 'security', 'download', 'faq', 'changelog', 'roadmap', 'about', 'contacts'];
+  return keys.map((page) => ({
+    params: { page },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props as { page: PageKey };
+const Page = pages[page];
+const locale = 'en' as const;
+const pageMeta = meta[page];
+---
+
+<Layout title={pageMeta.title} description={pageMeta.description} locale={locale} path={`/${page}`}>
+  <Page locale={locale} />
+</Layout>

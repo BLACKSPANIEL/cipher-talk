@@ -1,0 +1,16 @@
+---
+import Layout from '@layouts/Layout.astro';
+import HomePage from '@components/pages/HomePage.astro';
+import { site } from '@lib/site';
+
+const locale = 'ru' as const;
+---
+
+<Layout
+  title="Cipher Talk — мессенджер для Android и Windows"
+  description={site.description.ru}
+  locale={locale}
+  path="/"
+>
+  <HomePage locale={locale} />
+</Layout>

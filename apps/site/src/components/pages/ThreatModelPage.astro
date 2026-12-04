@@ -1,0 +1,431 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import SectionHeading from '@components/ui/SectionHeading.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Модель угроз',
+          title: 'Что мы защищаем и от кого',
+          description:
+            'Практический разбор рисков Cipher Talk в текущем MVP. Документ описывает активы, противников, меры защиты и остаточные риски — включая те, которые мы пока не закрываем.',
+        },
+        scopeTitle: 'Область и допущения',
+        scope: [
+          'В область входят Android-клиент, Windows-клиент, сайт, Supabase-проект и RLS-политики.',
+          'Предполагается, что устройство пользователя не скомпрометировано, ОС обновлена, а пароль не передан третьим лицам.',
+          'Предполагается, что TLS-инфраструктура и провайдер Supabase работают корректно.',
+          'Не рассматриваются атаки на цепочку поставок ОС, прошивку устройства и физический доступ к серверу провайдера.',
+          'Модель относится к MVP без E2E. После включения сквозного шифрования документ будет обновлён.',
+        ],
+        assetsTitle: 'Активы',
+        assets: [
+          ['Текст сообщений', 'Содержимое личной переписки', 'Высокая'],
+          ['Метаданные', 'Кто, с кем и когда переписывается', 'Средняя'],
+          ['Аккаунт', 'Email, username, id, статус', 'Средняя'],
+          ['Токены сессии', 'Доступ к аккаунту без пароля', 'Высокая'],
+          ['Целостность сообщений', 'Авторство и неизменность', 'Высокая'],
+          ['Доступность сервиса', 'Возможность войти и отправить сообщение', 'Средняя'],
+        ],
+        actorsTitle: 'Противники',
+        actors: [
+          { icon: 'wifi' as const, title: 'Сетевой наблюдатель', text: 'Провайдер, публичный Wi-Fi или устройство в той же сети. Пытается перехватить трафик и токены.' },
+          { icon: 'users' as const, title: 'Другой пользователь', text: 'Зарегистрированный аккаунт, который пытается прочитать чужие чаты или выдать себя за другого.' },
+          { icon: 'code' as const, title: 'Вредоносный клиент', text: 'Модифицированное приложение или скрипт, который обращается к API в обход интерфейса.' },
+          { icon: 'server' as const, title: 'Администратор / база', text: 'Лицо с доступом к Supabase, резервным копиям или service_role.' },
+          { icon: 'alert' as const, title: 'Атакующий на устройство', text: 'Вредоносное ПО, root/jailbreak или физический доступ к разблокированному устройству.' },
+          { icon: 'file' as const, title: 'Правовой запрос', text: 'Уполномоченный орган, требующий данные в рамках закона.' },
+        ],
+        threatsTitle: 'Угрозы и меры',
+        threatsDesc: 'Таблица показывает, что уже закрыто, а что остаётся риском.',
+        tableHeaders: ['Угроза', 'Сценарий', 'Мера', 'Остаточный риск'],
+        threats: [
+          [
+            'Чтение чужого чата через API',
+            'Пользователь подставляет чужой conversation_id в запрос.',
+            'RLS проверяет членство в чате для SELECT и Realtime.',
+            'Низкий, если политики не изменены вручную.',
+          ],
+          [
+            'Подмена отправителя',
+            'Клиент отправляет сообщение с чужим sender_id.',
+            'Политика INSERT требует sender_id = auth.uid() и членства в чате.',
+            'Низкий; зависит от корректности миграций.',
+          ],
+          [
+            'Перехват токена в сети',
+            'Атакующий слушает HTTP-трафик.',
+            'HTTPS/WSS, отсутствие токенов в URL и логах.',
+            'Низкий при корректном TLS; выше при установленном вредоносном корневом сертификате.',
+          ],
+          [
+            'Кража токена с устройства',
+            'Вредоносное ПО читает файлы приложения.',
+            'EncryptedSharedPreferences и Android Keystore; права ОС на Windows.',
+            'Средний на скомпрометированном устройстве; токен можно отозвать только сменой пароля/выходом.',
+          ],
+          [
+            'Чтение сообщений администратором',
+            'Лицо с доступом к базе выполняет SELECT.',
+            'Нет технической защиты от администратора в MVP.',
+            'Высокий и известный. Закрывается только E2E.',
+          ],
+          [
+            'Утечка резервной копии',
+            'Копия базы попадает к третьей стороне.',
+            'Шифрование и контроль доступа провайдера; минимизация данных.',
+            'Средний; зависит от тарифа и настроек Supabase.',
+          ],
+          [
+            'Перебор пароля',
+            'Автоматические попытки входа в аккаунт.',
+            'Ограничения Supabase Auth, рекомендации по сложным паролям.',
+            'Средний; зависит от пароля пользователя и настроек проекта.',
+          ],
+          [
+            'Спам и массовые рассылки',
+            'Скрипт создаёт аккаунты и отправляет сообщения.',
+            'Квоты провайдера, отсутствие публичного API для рассылок, ручная реакция.',
+            'Средний; автоматических антиспам-механизмов пока нет.',
+          ],
+          [
+            'Фишинг и социальная инженерия',
+            'Пользователя убеждают ввести пароль на чужом сайте.',
+            'Документация и предупреждения; в приложении нет сбора пароля вне экрана входа.',
+            'Высокий; техническими мерами закрывается частично.',
+          ],
+          [
+            'Компрометация зависимости',
+            'Вредоносный пакет попадает в сборку.',
+            'Фиксация версий, проверка обновлений, минимальный набор зависимостей.',
+            'Средний; полного аудита цепочки поставок нет.',
+          ],
+          [
+            'Ошибка конфигурации RLS',
+            'Новая миграция ослабляет политику.',
+            'Проверка миграций, тесты доступа, минимум привилегий.',
+            'Средний; человеческий фактор остаётся.',
+          ],
+          [
+            'Потеря данных',
+            'Сбой или пауза проекта без резервной копии.',
+            'Экспорт перед изменениями, контроль активности проекта.',
+            'Средний; на Free-плане автобэкапы не гарантированы.',
+          ],
+        ],
+        assumptionsTitle: 'Что мы не защищаем',
+        assumptions: [
+          'Устройство с вредоносным ПО, root или физическим доступом.',
+          'Пользователя, который сам передал пароль или код подтверждения.',
+          'Метаданные от администратора и провайдера — они видны даже при E2E.',
+          'Атаки на инфраструктуру Supabase вне нашего конфигурационного слоя.',
+          'Юридически обязательное раскрытие данных по запросу.',
+          'Полную анонимность: аккаунт привязан к email.',
+        ],
+        e2eTitle: 'Как изменится модель после E2E',
+        e2eDesc:
+          'Планируемое сквозное шифрование снимет главный текущий риск — чтение текста сервером. Но не сделает сервис анонимным и не скроет метаданные.',
+        e2e: [
+          'X3DH для установления общего секрета между устройствами.',
+          'Double Ratchet для прямой секретности и посткомпрометационной безопасности.',
+          'AES-256-GCM для шифрования содержимого сообщений.',
+          'Проверка ключей устройств и защита от подмены при первом контакте.',
+          'Сервер хранит шифротекст и не участвует в расшифровке.',
+          'Метаданные, список участников и время остаются видимыми серверу.',
+        ],
+        reportTitle: 'Сообщить о проблеме',
+        reportText:
+          'Если вы нашли способ обойти RLS, прочитать чужой чат или получить доступ к аккаунту, сообщите через канал для сообщений об уязвимостях, когда он откроется. Не используйте реальные данные других людей и не публикуйте детали до исправления.',
+        reportAction: 'Политика безопасности',
+        policy: 'Все документы',
+      }
+    : {
+        hero: {
+          eyebrow: 'Threat model',
+          title: 'What we protect and from whom',
+          description:
+            'A practical risk review of Cipher Talk in its current MVP. The document describes assets, adversaries, mitigations and residual risks — including those we do not close yet.',
+        },
+        scopeTitle: 'Scope and assumptions',
+        scope: [
+          'The scope covers the Android client, Windows client, website, Supabase project and RLS policies.',
+          'We assume the user’s device is not compromised, the OS is updated and the password has not been shared.',
+          'We assume the TLS infrastructure and Supabase provider operate correctly.',
+          'Attacks on the OS supply chain, device firmware and physical access to provider servers are out of scope.',
+          'This model applies to the MVP without E2E. It will be updated after end-to-end encryption is enabled.',
+        ],
+        assetsTitle: 'Assets',
+        assets: [
+          ['Message text', 'Contents of a private conversation', 'High'],
+          ['Metadata', 'Who talks to whom and when', 'Medium'],
+          ['Account', 'Email, username, id, status', 'Medium'],
+          ['Session tokens', 'Account access without a password', 'High'],
+          ['Message integrity', 'Authorship and immutability', 'High'],
+          ['Service availability', 'Ability to sign in and send a message', 'Medium'],
+        ],
+        actorsTitle: 'Adversaries',
+        actors: [
+          { icon: 'wifi' as const, title: 'Network observer', text: 'An ISP, public Wi-Fi or a device on the same network trying to intercept traffic and tokens.' },
+          { icon: 'users' as const, title: 'Another user', text: 'A registered account trying to read someone else’s chats or impersonate another person.' },
+          { icon: 'code' as const, title: 'Malicious client', text: 'A modified app or script that calls the API outside the interface.' },
+          { icon: 'server' as const, title: 'Administrator / database', text: 'A person with access to Supabase, backups or service_role.' },
+          { icon: 'alert' as const, title: 'Device attacker', text: 'Malware, root/jailbreak or physical access to an unlocked device.' },
+          { icon: 'file' as const, title: 'Legal request', text: 'A competent authority demanding data under the law.' },
+        ],
+        threatsTitle: 'Threats and mitigations',
+        threatsDesc: 'The table shows what is already covered and what remains a risk.',
+        tableHeaders: ['Threat', 'Scenario', 'Mitigation', 'Residual risk'],
+        threats: [
+          [
+            'Reading another chat via API',
+            'A user supplies someone else’s conversation_id in a request.',
+            'RLS checks chat membership for SELECT and Realtime.',
+            'Low if policies are not changed manually.',
+          ],
+          [
+            'Sender spoofing',
+            'A client sends a message with someone else’s sender_id.',
+            'The INSERT policy requires sender_id = auth.uid() and chat membership.',
+            'Low; depends on migration correctness.',
+          ],
+          [
+            'Token interception on the network',
+            'An attacker listens to HTTP traffic.',
+            'HTTPS/WSS, no tokens in URLs or logs.',
+            'Low with correct TLS; higher with a malicious root certificate installed.',
+          ],
+          [
+            'Token theft from the device',
+            'Malware reads application files.',
+            'EncryptedSharedPreferences and Android Keystore; OS permissions on Windows.',
+            'Medium on a compromised device; the token can only be revoked by sign-out or password change.',
+          ],
+          [
+            'Administrator reads messages',
+            'A person with database access runs SELECT.',
+            'No technical protection from the administrator in the MVP.',
+            'High and known. Only E2E closes it.',
+          ],
+          [
+            'Backup leak',
+            'A database copy reaches a third party.',
+            'Provider encryption and access control; data minimisation.',
+            'Medium; depends on the Supabase plan and settings.',
+          ],
+          [
+            'Password brute force',
+            'Automated sign-in attempts against an account.',
+            'Supabase Auth limits and strong-password guidance.',
+            'Medium; depends on the user’s password and project settings.',
+          ],
+          [
+            'Spam and bulk messaging',
+            'A script creates accounts and sends messages.',
+            'Provider quotas, no public bulk API, manual response.',
+            'Medium; there are no automated anti-spam mechanisms yet.',
+          ],
+          [
+            'Phishing and social engineering',
+            'A user is tricked into entering a password on another site.',
+            'Documentation and warnings; the app never asks for a password outside the sign-in screen.',
+            'High; technical measures only partially address it.',
+          ],
+          [
+            'Dependency compromise',
+            'A malicious package enters the build.',
+            'Pinned versions, update review, minimal dependency set.',
+            'Medium; there is no full supply-chain audit.',
+          ],
+          [
+            'RLS misconfiguration',
+            'A new migration weakens a policy.',
+            'Migration review, access tests, least privilege.',
+            'Medium; human error remains possible.',
+          ],
+          [
+            'Data loss',
+            'A failure or project pause without a backup.',
+            'Export before changes, monitor project activity.',
+            'Medium; automatic backups are not guaranteed on the free plan.',
+          ],
+        ],
+        assumptionsTitle: 'What we do not protect against',
+        assumptions: [
+          'A device with malware, root or physical access.',
+          'A user who shares their password or verification code.',
+          'Metadata visible to the administrator and provider — it remains visible even with E2E.',
+          'Attacks on Supabase infrastructure outside our configuration layer.',
+          'Legally required disclosure of data on request.',
+          'Full anonymity: the account is tied to an email address.',
+        ],
+        e2eTitle: 'How the model changes with E2E',
+        e2eDesc:
+          'Planned end-to-end encryption removes the main current risk — server-side reading of text. It will not make the service anonymous or hide metadata.',
+        e2e: [
+          'X3DH to establish a shared secret between devices.',
+          'Double Ratchet for forward secrecy and post-compromise security.',
+          'AES-256-GCM for message content encryption.',
+          'Device key verification and protection against substitution on first contact.',
+          'The server stores ciphertext and does not participate in decryption.',
+          'Metadata, participant lists and timestamps remain visible to the server.',
+        ],
+        reportTitle: 'Report an issue',
+        reportText:
+          'If you find a way to bypass RLS, read someone else’s chat or access an account, use the vulnerability-report channel once it opens. Do not use other people’s real data and do not publish details before a fix.',
+        reportAction: 'Security Policy',
+        policy: 'All documents',
+      };
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max grid gap-10 lg:grid-cols-2">
+    <div>
+      <SectionHeading eyebrow="Scope" title={copy.scopeTitle} />
+      <ul class="mt-6 space-y-3">
+        {
+          copy.scope.map((item) => (
+            <li class="flex items-start gap-2 text-sm leading-relaxed text-slate-300">
+              <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <div>
+      <SectionHeading eyebrow="Assets" title={copy.assetsTitle} />
+      <div class="mt-6 overflow-x-auto rounded-xl border border-white/10">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead class="bg-white/[0.03]">
+            <tr>
+              <th class="border-b border-white/10 px-3 py-2 font-semibold text-white">{locale === 'ru' ? 'Актив' : 'Asset'}</th>
+              <th class="border-b border-white/10 px-3 py-2 font-semibold text-white">{locale === 'ru' ? 'Описание' : 'Description'}</th>
+              <th class="border-b border-white/10 px-3 py-2 font-semibold text-white">{locale === 'ru' ? 'Критичность' : 'Criticality'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {copy.assets.map((row) => (
+              <tr>
+                <td class="border-b border-white/10 px-3 py-2 font-medium text-slate-200">{row[0]}</td>
+                <td class="border-b border-white/10 px-3 py-2 text-slate-400">{row[1]}</td>
+                <td class="border-b border-white/10 px-3 py-2 text-slate-400">{row[2]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max">
+    <SectionHeading eyebrow="Adversaries" title={copy.actorsTitle} />
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        copy.actors.map((actor) => (
+          <div class="rounded-2xl border border-white/10 bg-ink-950/60 p-5">
+            <Icon name={actor.icon} class="h-5 w-5 text-brand-400" />
+            <h3 class="mt-3 text-sm font-semibold text-white">{actor.title}</h3>
+            <p class="mt-2 text-xs leading-relaxed text-slate-400">{actor.text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max">
+    <SectionHeading eyebrow="Risk register" title={copy.threatsTitle} description={copy.threatsDesc} />
+    <div class="mt-8 overflow-x-auto rounded-xl border border-white/10">
+      <table class="w-full min-w-[760px] border-collapse text-left text-xs">
+        <thead class="bg-white/[0.03]">
+          <tr>
+            {copy.tableHeaders.map((header) => (
+              <th class="border-b border-white/10 px-3 py-3 font-semibold text-white">{header}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {copy.threats.map((row) => (
+            <tr class="align-top">
+              <td class="border-b border-white/10 px-3 py-3 font-medium text-slate-200">{row[0]}</td>
+              <td class="border-b border-white/10 px-3 py-3 text-slate-400">{row[1]}</td>
+              <td class="border-b border-white/10 px-3 py-3 text-slate-400">{row[2]}</td>
+              <td class="border-b border-white/10 px-3 py-3 text-slate-400">{row[3]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max grid gap-10 lg:grid-cols-2">
+    <div>
+      <SectionHeading eyebrow="Out of scope" title={copy.assumptionsTitle} />
+      <ul class="mt-6 space-y-3">
+        {
+          copy.assumptions.map((item) => (
+            <li class="flex items-start gap-2 text-sm leading-relaxed text-slate-300">
+              <Icon name="close" class="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <div>
+      <SectionHeading eyebrow="Future" title={copy.e2eTitle} description={copy.e2eDesc} />
+      <ul class="mt-6 space-y-2.5">
+        {
+          copy.e2e.map((item) => (
+            <li class="flex items-start gap-2 text-sm text-slate-300">
+              <Icon name="key" class="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max">
+    <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-6 sm:p-8">
+      <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div class="max-w-2xl">
+          <h2 class="text-xl font-semibold text-white">{copy.reportTitle}</h2>
+          <p class="mt-2 text-sm leading-relaxed text-slate-400">{copy.reportText}</p>
+          <p class="mt-3 font-mono text-xs text-brand-300">{locale === 'ru' ? 'канал откроется до запуска' : 'channel opens before launch'}</p>
+        </div>
+        <div class="flex shrink-0 flex-wrap gap-3">
+          <a href={localePath(locale, '/legal/security-policy')} class="btn-secondary">
+            <Icon name="shield" class="h-4 w-4" />
+            {copy.reportAction}
+          </a>
+          <a href={localePath(locale, '/legal')} class="btn-ghost">
+            {copy.policy}
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<CTA locale={locale} />

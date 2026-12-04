@@ -1,0 +1,229 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import SectionHeading from '@components/ui/SectionHeading.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Возможности',
+          title: 'Мессенджер, в котором нет лишнего',
+          description:
+            'Cipher Talk делает несколько вещей и старается делать их предсказуемо: вход по email, личные чаты, история и доставка в реальном времени. Ниже — подробно о каждой части MVP.',
+        },
+        groups: [
+          {
+            icon: 'chat' as const,
+            title: 'Личные чаты',
+            text: 'Разговор один на один. Вы находите человека по username, открываете чат и отправляете сообщение. Список чатов показывает последнее сообщение и время, чтобы не терять контекст.',
+            points: ['Поиск по username', 'Список диалогов с последним сообщением', 'Отправка и получение текста'],
+          },
+          {
+            icon: 'bolt' as const,
+            title: 'Realtime',
+            text: 'Клиент подписывается на изменения в чате через Supabase Realtime. Новое сообщение приходит без ручного обновления страницы. Если сеть пропала, история догружается при повторном открытии.',
+            points: ['Подписка на новые сообщения', 'Обновление списка чатов', 'Слияние истории и live-событий без дублей'],
+          },
+          {
+            icon: 'clock' as const,
+            title: 'История',
+            text: 'При открытии чата загружаются последние сообщения, а новые события добавляются к ним. Порядок сохраняется по времени отправки, поэтому разговор читается сверху вниз.',
+            points: ['Последние 500 сообщений', 'Сортировка по времени', 'Защита от повторного отображения'],
+          },
+          {
+            icon: 'shield' as const,
+            title: 'Профиль',
+            text: 'Username — публичное имя для поиска. Статус online / away / offline помогает понять, стоит ли ждать быстрого ответа. Email нужен для входа и восстановления доступа.',
+            points: ['Уникальный username', 'Статус присутствия', 'Редактирование профиля'],
+          },
+          {
+            icon: 'layers' as const,
+            title: 'Две платформы',
+            text: 'Android-приложение на Kotlin и Compose, Windows-клиент на Rust, Tauri и Svelte. Один аккаунт Supabase, одни и те же чаты и сообщения.',
+            points: ['Android 8.0+', 'Windows 10/11 x64', 'Один аккаунт на обоих устройствах'],
+          },
+          {
+            icon: 'sparkles' as const,
+            title: 'Интерфейс',
+            text: 'Тёмная тема, спокойные цвета и русский язык. Мы не добавляем рекламу, баннеры и рекомендации. Задача интерфейса — не мешать разговору.',
+            points: ['Тёмная тема', 'Русский язык', 'Без рекламы и трекеров'],
+          },
+        ],
+        archTitle: 'Как это устроено',
+        archDesc: 'Коротко о стеке, чтобы было понятно, что именно вы устанавливаете.',
+        arch: [
+          { icon: 'android' as const, title: 'Android', text: 'Kotlin, Jetpack Compose, Supabase Kotlin SDK. Токены — в EncryptedSharedPreferences.' },
+          { icon: 'windows' as const, title: 'Windows', text: 'Rust, Tauri, Svelte. Лёгкий установщик и нативный веб-интерфейс.' },
+          { icon: 'database' as const, title: 'Backend', text: 'Supabase: PostgreSQL, Auth, PostgREST и Realtime. RLS ограничивает доступ к чатам.' },
+        ],
+        missingTitle: 'Чего в MVP нет',
+        missingDesc: 'Эти функции не реализованы. Мы указываем их, чтобы вы не покупали кота в мешке.',
+        missing: [
+          'Сквозное шифрование (E2E) — запланировано',
+          'Групповые чаты и каналы',
+          'Отправка файлов, фото и голосовых',
+          'Аудио- и видеозвонки',
+          'Гостевой режим без аккаунта',
+          'Встроенное удаление аккаунта',
+          'Push-уведомления при закрытом приложении',
+          'Синхронизация непрочитанных между устройствами',
+        ],
+        missingNote: 'Список актуален на дату обновления сайта. Планы описаны в разделе «Планы».',
+        roadmap: 'Посмотреть планы',
+      }
+    : {
+        hero: {
+          eyebrow: 'Features',
+          title: 'A messenger without the extra',
+          description:
+            'Cipher Talk does a few things and tries to do them predictably: email sign-in, direct chats, history and real-time delivery. Here is a detailed look at each part of the MVP.',
+        },
+        groups: [
+          {
+            icon: 'chat' as const,
+            title: 'Direct chats',
+            text: 'One-to-one conversations. You find a person by username, open a chat and send a message. The chat list shows the latest message and time so you do not lose context.',
+            points: ['Search by username', 'Chat list with the latest message', 'Sending and receiving text'],
+          },
+          {
+            icon: 'bolt' as const,
+            title: 'Realtime',
+            text: 'The client subscribes to chat changes through Supabase Realtime. A new message arrives without a manual refresh. If the network drops, history reloads when you reopen the chat.',
+            points: ['Subscription to new messages', 'Chat list updates', 'History and live events merged without duplicates'],
+          },
+          {
+            icon: 'clock' as const,
+            title: 'History',
+            text: 'Opening a chat loads recent messages, and new events are appended. Order follows send time, so the conversation reads top to bottom.',
+            points: ['Latest 500 messages', 'Sorted by time', 'Protection against duplicate display'],
+          },
+          {
+            icon: 'shield' as const,
+            title: 'Profile',
+            text: 'A username is the public name used for search. The online / away / offline status helps you judge whether a quick reply is likely. Email is used for sign-in and recovery.',
+            points: ['Unique username', 'Presence status', 'Profile editing'],
+          },
+          {
+            icon: 'layers' as const,
+            title: 'Two platforms',
+            text: 'An Android app built with Kotlin and Compose, and a Windows client built with Rust, Tauri and Svelte. One Supabase account, the same chats and messages.',
+            points: ['Android 8.0+', 'Windows 10/11 x64', 'One account on both devices'],
+          },
+          {
+            icon: 'sparkles' as const,
+            title: 'Interface',
+            text: 'Dark theme, calm colours and a Russian interface. No ads, banners or recommendations. The interface should stay out of the way of the conversation.',
+            points: ['Dark theme', 'Russian interface', 'No ads or trackers'],
+          },
+        ],
+        archTitle: 'How it is built',
+        archDesc: 'A short stack overview so you know what you are installing.',
+        arch: [
+          { icon: 'android' as const, title: 'Android', text: 'Kotlin, Jetpack Compose, Supabase Kotlin SDK. Tokens in EncryptedSharedPreferences.' },
+          { icon: 'windows' as const, title: 'Windows', text: 'Rust, Tauri, Svelte. A small installer and a native web interface.' },
+          { icon: 'database' as const, title: 'Backend', text: 'Supabase: PostgreSQL, Auth, PostgREST and Realtime. RLS restricts chat access.' },
+        ],
+        missingTitle: 'What the MVP does not have',
+        missingDesc: 'These features are not implemented. We list them so you know exactly what you are getting.',
+        missing: [
+          'End-to-end encryption (E2E) — planned',
+          'Group chats and channels',
+          'Files, photos and voice messages',
+          'Audio and video calls',
+          'Guest mode without an account',
+          'In-app account deletion',
+          'Push notifications when the app is closed',
+          'Unread state synced across devices',
+        ],
+        missingNote: 'This list is current as of the site update. Plans are described in the Roadmap.',
+        roadmap: 'View the roadmap',
+      };
+---
+
+<PageHero
+  eyebrow={copy.hero.eyebrow}
+  title={copy.hero.title}
+  description={copy.hero.description}
+  locale={locale}
+/>
+
+<section class="section">
+  <div class="container-max">
+    <div class="grid gap-4 md:grid-cols-2">
+      {
+        copy.groups.map((group, index) => (
+          <article class="card card-hover reveal" style={`transition-delay:${index * 50}ms`}>
+            <div class="flex items-center gap-3">
+              <span class="icon-box">
+                <Icon name={group.icon} class="h-5 w-5" />
+              </span>
+              <h2 class="text-lg font-semibold text-white">{group.title}</h2>
+            </div>
+            <p class="mt-4 text-sm leading-relaxed text-slate-400">{group.text}</p>
+            <ul class="mt-4 space-y-2">
+              {group.points.map((point) => (
+                <li class="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon name="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max">
+    <SectionHeading eyebrow="Stack" title={copy.archTitle} description={copy.archDesc} />
+    <div class="mt-10 grid gap-4 sm:grid-cols-3">
+      {
+        copy.arch.map((item) => (
+          <div class="rounded-2xl border border-white/10 bg-ink-950/60 p-6">
+            <Icon name={item.icon} class="h-6 w-6 text-brand-400" />
+            <h3 class="mt-4 text-base font-semibold text-white">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">{item.text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+    <div>
+      <SectionHeading eyebrow="Scope" title={copy.missingTitle} description={copy.missingDesc} />
+      <a href={localePath(locale, '/roadmap')} class="link-arrow mt-6">
+        {copy.roadmap}
+        <Icon name="arrow-right" class="h-4 w-4" />
+      </a>
+    </div>
+    <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-6">
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {
+          copy.missing.map((item) => (
+            <li class="flex items-start gap-2 text-sm text-slate-300">
+              <Icon name="close" class="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-slate-450">{copy.missingNote}</p>
+    </div>
+  </div>
+</section>
+
+<CTA locale={locale} />

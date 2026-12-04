@@ -1,0 +1,34 @@
+[package]
+name = "cipher-talk-desktop"
+version = "1.0.0"
+description = "Cipher Talk desktop client"
+authors = ["Cipher Talk"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "cipher_talk_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+thiserror = "2"
+dotenvy = "0.15"
+urlencoding = "2"
+dirs = "5"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

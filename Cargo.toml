@@ -4,6 +4,10 @@ members = [
     "crates/cipher-proto",
     "crates/cipher-core",
 ]
+# Tauri-клиент собирается отдельно: у него свой target и профиль release.
+exclude = [
+    "apps/desktop/src-tauri",
+]
 
 [workspace.package]
 version = "0.1.0"

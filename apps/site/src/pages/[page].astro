@@ -1,0 +1,76 @@
+---
+import Layout from '@layouts/Layout.astro';
+import FeaturesPage from '@components/pages/FeaturesPage.astro';
+import SecurityPage from '@components/pages/SecurityPage.astro';
+import DownloadPage from '@components/pages/DownloadPage.astro';
+import FaqPage from '@components/pages/FaqPage.astro';
+import ChangelogPage from '@components/pages/ChangelogPage.astro';
+import RoadmapPage from '@components/pages/RoadmapPage.astro';
+import AboutPage from '@components/pages/AboutPage.astro';
+import ContactsPage from '@components/pages/ContactsPage.astro';
+
+const pages = {
+  features: FeaturesPage,
+  security: SecurityPage,
+  download: DownloadPage,
+  faq: FaqPage,
+  changelog: ChangelogPage,
+  roadmap: RoadmapPage,
+  about: AboutPage,
+  contacts: ContactsPage,
+} as const;
+
+type PageKey = keyof typeof pages;
+
+const meta: Record<PageKey, { title: string; description: string }> = {
+  features: {
+    title: 'Возможности — Cipher Talk',
+    description: 'Личные чаты, Realtime, история, профиль и один аккаунт на Android и Windows. Подробно о том, что работает в MVP.',
+  },
+  security: {
+    title: 'Безопасность — Cipher Talk',
+    description: 'HTTPS, Row Level Security, защита токенов и честный список ограничений текущей MVP-версии.',
+  },
+  download: {
+    title: 'Скачать — Cipher Talk',
+    description: 'Android APK и Windows EXE. Контрольные суммы, инструкции по установке и системные требования.',
+  },
+  faq: {
+    title: 'FAQ — Cipher Talk',
+    description: 'Ответы о продукте, аккаунте, безопасности, данных и установке Cipher Talk.',
+  },
+  changelog: {
+    title: 'Что нового — Cipher Talk',
+    description: 'История выпущенных изменений приложения и сайта без обещаний и сроков.',
+  },
+  roadmap: {
+    title: 'Планы — Cipher Talk',
+    description: 'Направление развития проекта: стабильность MVP, E2E-шифрование и расширение продукта.',
+  },
+  about: {
+    title: 'О проекте — Cipher Talk',
+    description: 'Кто делает Cipher Talk, какие принципы использует и на каком стеке построен проект.',
+  },
+  contacts: {
+    title: 'Контакты — Cipher Talk',
+    description: 'Поддержка, вопросы конфиденциальности, безопасность и юридические обращения.',
+  },
+};
+
+export function getStaticPaths() {
+  const keys: PageKey[] = ['features', 'security', 'download', 'faq', 'changelog', 'roadmap', 'about', 'contacts'];
+  return keys.map((page) => ({
+    params: { page },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props as { page: PageKey };
+const Page = pages[page];
+const locale = 'ru' as const;
+const pageMeta = meta[page];
+---
+
+<Layout title={pageMeta.title} description={pageMeta.description} locale={locale} path={`/${page}`}>
+  <Page locale={locale} />
+</Layout>

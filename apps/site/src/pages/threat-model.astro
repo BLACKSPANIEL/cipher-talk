@@ -1,0 +1,15 @@
+---
+import Layout from '@layouts/Layout.astro';
+import ThreatModelPage from '@components/pages/ThreatModelPage.astro';
+
+const locale = 'ru' as const;
+---
+
+<Layout
+  title="Модель угроз — Cipher Talk"
+  description="Активы, противники, угрозы, меры защиты и остаточные риски Cipher Talk в текущей MVP-версии."
+  locale={locale}
+  path="/threat-model"
+>
+  <ThreatModelPage locale={locale} />
+</Layout>

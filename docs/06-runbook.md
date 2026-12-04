@@ -61,6 +61,28 @@ just functions-serve          # Edge Functions locally
 - Apply locally with `supabase db reset`; to a linked project with
   `supabase db push`.
 
+### Admin panel and announcements
+
+`20261204000000_admin_panel.sql` adds `public.announcements`, the `elite`
+tier, RLS policies and `public.admin_metrics()`. Apply it before using the
+web `/admin` page or the desktop admin screen:
+
+```powershell
+supabase db push
+```
+
+The first administrator must be promoted by the schema owner (SQL Editor):
+
+```sql
+update public.profiles
+set is_admin = true
+where username = 'your_username';
+```
+
+After that, the same account can promote others from the admin panel. The
+client apps never send the service role key; all writes are checked by RLS
+through `private.is_admin()`.
+
 ## 5. Edge Functions
 
 ```powershell

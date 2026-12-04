@@ -1,0 +1,94 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import { footerGroups } from '@lib/nav';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const groups = footerGroups(locale);
+
+const copy =
+  locale === 'ru'
+    ? {
+        tagline: 'Личные разговоры без лишних посредников. Android, Windows и один аккаунт.',
+        status: 'Статус: MVP',
+        statusNote: 'E2E-шифрование — следующий этап',
+        docs: 'Документы',
+        rights: 'Все права защищены.',
+        made: 'Сделано независимой командой',
+        disclaimer:
+          'Cipher Talk — проект в разработке. Функции, интерфейс и условия могут меняться. Текущая версия не использует сквозное шифрование.',
+        contactStatus: 'Каналы связи откроются до запуска',
+      }
+    : {
+        tagline: 'Direct conversations without extra middlemen. Android, Windows and one account.',
+        status: 'Status: MVP',
+        statusNote: 'E2E encryption is the next stage',
+        docs: 'Documents',
+        rights: 'All rights reserved.',
+        made: 'Built by an independent team',
+        disclaimer:
+          'Cipher Talk is a project in development. Features, interface and terms may change. The current version does not use end-to-end encryption.',
+        contactStatus: 'Contact channels open before launch',
+      };
+---
+
+<footer class="border-t border-white/10 bg-ink-900/40">
+  <div class="container-max py-14 sm:py-16">
+    <div class="grid gap-10 lg:grid-cols-[1.4fr_2.6fr]">
+      <div class="max-w-sm">
+        <a href={localePath(locale, '/')} class="flex items-center gap-2.5" aria-label="Cipher Talk">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl border border-brand-400/30 bg-brand-400/10 text-brand-400">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2.5 4.5 6v6.1c0 4.6 3.1 8.5 7.5 10.4 4.4-1.9 7.5-5.8 7.5-10.4V6L12 2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+              <path d="m8.8 12.2 2.2 2.2 4.4-4.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="text-[15px] font-bold text-white">Cipher Talk</span>
+        </a>
+        <p class="mt-4 text-sm leading-relaxed text-slate-400">{copy.tagline}</p>
+        <div class="mt-5 flex flex-wrap gap-2">
+          <span class="badge-brand">{copy.status}</span>
+          <span class="badge">{copy.statusNote}</span>
+        </div>
+      </div>
+
+      <div class="grid gap-8 sm:grid-cols-2 xl:grid-cols-4">
+        {
+          groups.map((group) => (
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-450">{group.title}</h2>
+              <ul class="mt-4 space-y-2.5">
+                {group.items.map((item) => (
+                  <li>
+                    <a href={item.href} class="footer-link">
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="mt-12 border-t border-white/10 pt-6">
+      <p class="text-xs leading-relaxed text-slate-450">{copy.disclaimer}</p>
+      <div class="mt-5 flex flex-col gap-3 text-xs text-slate-450 sm:flex-row sm:items-center sm:justify-between">
+        <p>&copy; {new Date().getFullYear()} Cipher Talk. {copy.rights}</p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <a href={localePath(locale, '/contacts')} class="inline-flex items-center gap-1.5 text-slate-400 hover:text-white">
+            <Icon name="mail" class="h-3.5 w-3.5" />
+            {copy.contactStatus}
+          </a>
+          <span class="hidden text-slate-700 sm:inline">·</span>
+          <span>{copy.made}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>

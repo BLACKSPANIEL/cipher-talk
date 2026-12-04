@@ -75,3 +75,5 @@ replay_pid*.log
 *.apk
 *.aab
 *.aar
+# APK для скачивания с сайта должен попадать в репозиторий и деплой
+!apps/site/public/downloads/*.apk

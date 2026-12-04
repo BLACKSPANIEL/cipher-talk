@@ -1,0 +1,207 @@
+---
+import PageHero from '@components/ui/PageHero.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Что нового',
+          title: 'История изменений',
+          description:
+            'Короткие записи о том, что уже изменилось в приложении и на сайте. Без обещаний и без «скоро»: только выпущенные изменения.',
+        },
+        note: 'Даты указаны по московскому времени. Debug-сборки могут отличаться от описанного, если вы установили старую версию.',
+        entries: [
+          {
+            date: '4 декабря 2026',
+            version: 'app 1.0.0-debug · schema',
+            tag: 'Обновление',
+            title: 'Сервисные объявления, админ-панель и настройки',
+            items: [
+              'Добавлены объявления о тех.работах, обновлениях и инцидентах: баннер сверху и экран «Обновления» в Android и Windows.',
+              'Появилась панель администрирования на сайте (/admin) и в Windows-клиенте: объявления, тарифы, роли и метрики.',
+              'Регистрация стала понятнее: отображаемое имя, проверка username, повторная отправка письма и точные тексты ошибок.',
+              'В профиле появились компактный список чатов, скрытие превью, ссылки на сайт и политику, очистка локальных данных.',
+              'Обновлены debug-сборки APK и EXE и метаданные загрузки на сайте.',
+            ],
+          },
+          {
+            date: '30 ноября 2026',
+            version: 'site 2.0',
+            tag: 'Сайт',
+            title: 'Многостраничный сайт и подробные документы',
+            items: [
+              'Сайт разделён на отдельные страницы: возможности, безопасность, загрузка, FAQ, планы, о проекте и контакты.',
+              'Добавлены 13 правовых документов на русском и английском с оглавлением и версиями.',
+              'Добавлена модель угроз с описанием текущих и остаточных рисков.',
+              'Улучшены мобильная навигация, доступность и метаданные страниц.',
+            ],
+          },
+          {
+            date: '27 ноября 2026',
+            version: 'app 1.0.0-debug',
+            tag: 'Приложение',
+            title: 'Надёжность входа и чатов',
+            items: [
+              'Сохранённая сессия восстанавливается при холодном запуске, добавлен экран загрузки.',
+              'Список чатов обновляется через Realtime-события, а не только при ручном обновлении.',
+              'История и live-сообщения объединяются без дублей; добавлена кнопка повтора при ошибке.',
+              'Username проверяется до регистрации; занятые имена обрабатываются понятным сообщением.',
+              'Профиль восстанавливает пустой username из метаданных аккаунта.',
+              'Добавлены статусы online / away / offline и понятные тексты ошибок.',
+            ],
+          },
+          {
+            date: '26 ноября 2026',
+            version: 'app 1.0.0-debug',
+            tag: 'MVP',
+            title: 'Первый рабочий MVP',
+            items: [
+              'Регистрация и вход по email, профиль с уникальным username.',
+              'Личные чаты 1:1, отправка и получение текстовых сообщений.',
+              'История сообщений и Realtime-доставка через Supabase.',
+              'Android-клиент на Kotlin/Compose и Windows-клиент на Rust/Tauri/Svelte.',
+              'Схема базы, RLS-политики и Realtime-публикации в Supabase.',
+            ],
+          },
+        ],
+        legendTitle: 'Как читать версии',
+        legend: [
+          ['app', 'Сборка Android или Windows. Номер версии указан в приложении.'],
+          ['site', 'Изменения сайта и документации. Не требует обновления приложения.'],
+          ['schema', 'Изменения базы данных и RLS. Могут требовать миграции Supabase.'],
+        ],
+        roadmap: 'Посмотреть планы',
+      }
+    : {
+        hero: {
+          eyebrow: 'Changelog',
+          title: 'Release history',
+          description:
+            'Short notes about what has already changed in the app and on the site. No promises and no “coming soon”: only shipped changes.',
+        },
+        note: 'Dates are in Moscow time. Debug builds may differ from the description if you installed an older version.',
+        entries: [
+          {
+            date: 'December 4, 2026',
+            version: 'app 1.0.0-debug · schema',
+            tag: 'Update',
+            title: 'Service notices, admin panel and settings',
+            items: [
+              'Added maintenance, update and incident notices: a top banner and an Updates screen in Android and Windows.',
+              'Added an admin panel on the website (/admin) and in the Windows client: notices, tiers, roles and metrics.',
+              'Registration is clearer: display name, username checks, resend confirmation and precise error messages.',
+              'The profile now has compact chats, hidden previews, website and privacy links, and local data reset.',
+              'Refreshed the debug APK and EXE builds and the download metadata on the site.',
+            ],
+          },
+          {
+            date: 'November 30, 2026',
+            version: 'site 2.0',
+            tag: 'Website',
+            title: 'Multi-page website and detailed documents',
+            items: [
+              'The site is split into dedicated pages: features, security, download, FAQ, roadmap, about and contacts.',
+              'Added 13 legal documents in Russian and English with a table of contents and versions.',
+              'Added a threat model describing current and residual risks.',
+              'Improved mobile navigation, accessibility and page metadata.',
+            ],
+          },
+          {
+            date: 'November 27, 2026',
+            version: 'app 1.0.0-debug',
+            tag: 'App',
+            title: 'More reliable sign-in and chats',
+            items: [
+              'A saved session is restored on cold start, with a loading screen.',
+              'The chat list updates through Realtime events, not only manual refresh.',
+              'History and live messages merge without duplicates; a retry button was added for errors.',
+              'Username is checked before registration; taken names get a clear message.',
+              'The profile repairs an empty username from account metadata.',
+              'Added online / away / offline statuses and friendlier error messages.',
+            ],
+          },
+          {
+            date: 'November 26, 2026',
+            version: 'app 1.0.0-debug',
+            tag: 'MVP',
+            title: 'The first working MVP',
+            items: [
+              'Email sign-up and sign-in, a profile with a unique username.',
+              'Direct 1:1 chats, sending and receiving text messages.',
+              'Message history and Realtime delivery through Supabase.',
+              'An Android client built with Kotlin/Compose and a Windows client built with Rust/Tauri/Svelte.',
+              'Database schema, RLS policies and Realtime publications in Supabase.',
+            ],
+          },
+        ],
+        legendTitle: 'How to read versions',
+        legend: [
+          ['app', 'An Android or Windows build. The version is shown in the app.'],
+          ['site', 'Website and documentation changes. No app update required.'],
+          ['schema', 'Database and RLS changes. May require a Supabase migration.'],
+        ],
+        roadmap: 'View the roadmap',
+      };
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div class="space-y-6">
+      <p class="text-xs text-slate-450">{copy.note}</p>
+      {
+        copy.entries.map((entry, index) => (
+          <article class="relative rounded-2xl border border-white/10 bg-ink-900/60 p-6 sm:p-8">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="badge-brand">{entry.version}</span>
+              <span class="badge">{entry.tag}</span>
+              <span class="text-xs text-slate-450">{entry.date}</span>
+            </div>
+            <h2 class="mt-4 text-xl font-semibold text-white">{entry.title}</h2>
+            <ul class="mt-4 space-y-2">
+              {entry.items.map((item) => (
+                <li class="flex items-start gap-2 text-sm leading-relaxed text-slate-300">
+                  <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand-400"></span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+            {index === 0 && <span class="absolute right-5 top-5 hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-400 sm:block">{locale === 'ru' ? 'последнее' : 'latest'}</span>}
+          </article>
+        ))
+      }
+    </div>
+
+    <aside class="space-y-6">
+      <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-5">
+        <h2 class="text-sm font-semibold text-white">{copy.legendTitle}</h2>
+        <dl class="mt-4 space-y-3">
+          {
+            copy.legend.map((row) => (
+              <div>
+                <dt class="font-mono text-[11px] font-semibold text-brand-300">{row[0]}</dt>
+                <dd class="mt-1 text-xs leading-relaxed text-slate-400">{row[1]}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+      <a href={localePath(locale, '/roadmap')} class="link-arrow">
+        {copy.roadmap}
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m14 6 6 6-6 6"/></svg>
+      </a>
+    </aside>
+  </div>
+</section>
+
+<CTA locale={locale} />

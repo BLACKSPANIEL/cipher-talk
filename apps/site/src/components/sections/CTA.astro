@@ -1,0 +1,57 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+  title?: string;
+  description?: string;
+}
+
+const { locale, title, description } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        eyebrow: 'Начать сейчас',
+        title: title ?? 'Попробуйте Cipher Talk на своём устройстве',
+        description:
+          description ??
+          'Android-приложение и Windows-клиент с одним аккаунтом. Это MVP: без E2E, звонков и групп — зато с честными правилами и открытым описанием ограничений.',
+        download: 'Скачать приложение',
+        docs: 'Прочитать документы',
+      }
+    : {
+        eyebrow: 'Get started',
+        title: title ?? 'Try Cipher Talk on your device',
+        description:
+          description ??
+          'An Android app and a Windows client with one account. This is an MVP: no E2E, calls or groups — but with honest rules and a clear description of the limitations.',
+        download: 'Download the app',
+        docs: 'Read the documents',
+      };
+---
+
+<section class="section">
+  <div class="container-max">
+    <div class="relative overflow-hidden rounded-3xl border border-brand-400/20 bg-ink-900 p-8 sm:p-12 lg:p-14">
+      <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-brand-400/20 blur-3xl"></div>
+      <div class="pointer-events-none absolute inset-0 bg-grid bg-[length:52px_52px] opacity-40"></div>
+      <div class="relative max-w-2xl">
+        <p class="eyebrow">{copy.eyebrow}</p>
+        <h2 class="mt-3 text-balance text-3xl sm:text-4xl">{copy.title}</h2>
+        <p class="mt-4 text-base leading-relaxed text-slate-400">{copy.description}</p>
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a href={localePath(locale, '/download')} class="btn-primary">
+            <Icon name="download" class="h-4 w-4" />
+            {copy.download}
+          </a>
+          <a href={localePath(locale, '/legal')} class="btn-secondary">
+            <Icon name="file" class="h-4 w-4" />
+            {copy.docs}
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,1219 @@
+---
+// Служебная панель: объявления, пользователи и метрики.
+//
+// Страница статическая: вся работа с Supabase идёт в браузере, а права
+// проверяет PostgreSQL через RLS (profiles.is_admin). noindex — панель не
+// должна попадать в поисковую выдачу.
+import Layout from '@layouts/Layout.astro';
+import Icon from '@components/ui/Icon.astro';
+---
+
+<Layout
+  title="Администрирование — Cipher Talk"
+  description="Служебная панель Cipher Talk: сервисные объявления, роли пользователей и метрики."
+  locale="ru"
+  path="/admin"
+  noindex
+>
+  <section class="section-tight border-b border-white/5">
+    <div class="container-max">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Служебный доступ</p>
+          <h1 class="mt-2 text-3xl sm:text-4xl">Администрирование</h1>
+          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
+            Объявления о технических работах и обновлениях, роли пользователей и
+            сводка по проекту. Доступ проверяется на сервере: запись разрешена
+            только профилям с флагом <code class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-brand-300">is_admin</code>.
+          </p>
+        </div>
+        <span class="badge">
+          <Icon name="shield" class="h-4 w-4 text-brand-400" />
+          RLS · profiles.is_admin
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container-max max-w-5xl">
+      <!-- Проверка сессии -->
+      <div id="admin-loading" class="card flex items-center gap-3">
+        <span class="admin-spinner" aria-hidden="true"></span>
+        <div>
+          <p class="text-sm font-semibold text-white">Проверяем доступ</p>
+          <p class="text-xs text-slate-400">Загружаем сессию и профиль…</p>
+        </div>
+      </div>
+
+      <!-- Вход -->
+      <div id="admin-auth" class="mx-auto hidden max-w-md">
+        <div class="card">
+          <div class="flex items-center gap-3">
+            <span class="icon-box">
+              <Icon name="shield" class="h-5 w-5" />
+            </span>
+            <div>
+              <h2 class="text-lg">Вход в панель</h2>
+              <p class="text-xs text-slate-400">Только для администраторов проекта</p>
+            </div>
+          </div>
+
+          <form id="login-form" class="mt-6 space-y-4" novalidate>
+            <label class="admin-field">
+              <span>Email</span>
+              <input
+                id="login-email"
+                class="admin-input"
+                type="email"
+                autocomplete="username"
+                placeholder="admin@example.com"
+                required
+              />
+            </label>
+
+            <label class="admin-field">
+              <span>Пароль</span>
+              <input
+                id="login-password"
+                class="admin-input"
+                type="password"
+                autocomplete="current-password"
+                placeholder="••••••••"
+                required
+              />
+            </label>
+
+            <p id="login-error" class="admin-alert admin-alert-error hidden" role="alert"></p>
+
+            <button id="login-submit" class="btn-primary w-full" type="submit">
+              Войти
+            </button>
+          </form>
+
+          <p class="mt-5 text-xs leading-relaxed text-slate-500">
+            Это та же учётная запись, что и в приложениях. Права администратора
+            выдаются в профиле; без них панель не откроется, даже если знать адрес.
+          </p>
+        </div>
+      </div>
+
+      <!-- Панель -->
+      <div id="admin-panel" class="hidden">
+        <div class="card mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span id="admin-avatar" class="icon-box font-bold text-brand-300">A</span>
+            <div class="min-w-0">
+              <p id="admin-name" class="truncate text-sm font-semibold text-white">@admin</p>
+              <p id="admin-email" class="truncate text-xs text-slate-400"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="admin-refresh" class="btn-secondary btn-sm" type="button">
+              <Icon name="wifi" class="h-4 w-4" />
+              Обновить
+            </button>
+            <button id="admin-signout" class="btn-ghost btn-sm" type="button">Выйти</button>
+          </div>
+        </div>
+
+        <p id="admin-alert" class="admin-alert hidden" role="status"></p>
+
+        <div class="admin-tabs" role="tablist" aria-label="Разделы панели">
+          <button class="admin-tab is-active" data-tab="overview" type="button" role="tab" aria-selected="true">
+            Обзор
+          </button>
+          <button class="admin-tab" data-tab="announcements" type="button" role="tab" aria-selected="false">
+            Объявления
+          </button>
+          <button class="admin-tab" data-tab="users" type="button" role="tab" aria-selected="false">
+            Пользователи
+          </button>
+        </div>
+
+        <!-- Обзор -->
+        <div id="tab-overview" role="tabpanel">
+          <div id="metrics-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
+          <div class="card mt-4 flex items-start gap-3 text-sm leading-relaxed text-slate-400">
+            <Icon name="lock" class="mt-0.5 h-5 w-5 flex-none text-brand-400" />
+            <p>
+              Клиенты показывают активные объявления полосой сверху и на экране
+              «Обновления». Черновики и истёкшие записи видны только здесь.
+              Изменение тарифов и ролей сразу применяется на сервере.
+            </p>
+          </div>
+        </div>
+
+        <!-- Объявления -->
+        <div id="tab-announcements" class="hidden" role="tabpanel">
+          <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <section class="card">
+              <h2 id="notice-form-title" class="text-lg">Новое объявление</h2>
+              <p class="mt-1 text-xs text-slate-400">
+                Заголовок и текст увидят пользователи в клиентах.
+              </p>
+
+              <form id="notice-form" class="mt-4 space-y-4" novalidate>
+                <label class="admin-field">
+                  <span>Заголовок</span>
+                  <input id="notice-title" class="admin-input" maxlength="160" required />
+                </label>
+
+                <label class="admin-field">
+                  <span>Текст</span>
+                  <textarea id="notice-body" class="admin-input" rows="4" maxlength="8000" required></textarea>
+                </label>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="admin-field">
+                    <span>Тип</span>
+                    <select id="notice-kind" class="admin-input">
+                      <option value="info">Новость</option>
+                      <option value="update">Обновление</option>
+                      <option value="maintenance">Тех. работы</option>
+                      <option value="incident">Инцидент</option>
+                    </select>
+                  </label>
+
+                  <label class="admin-check">
+                    <input id="notice-active" type="checkbox" checked />
+                    <span>Активно</span>
+                  </label>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="admin-field">
+                    <span>Начало</span>
+                    <input id="notice-start" class="admin-input" type="datetime-local" />
+                  </label>
+                  <label class="admin-field">
+                    <span>Конец (необязательно)</span>
+                    <input id="notice-end" class="admin-input" type="datetime-local" />
+                  </label>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                  <button id="notice-cancel" class="btn-ghost btn-sm hidden" type="button">Отмена</button>
+                  <button id="notice-submit" class="btn-primary btn-sm" type="submit">Опубликовать</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="card">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="text-lg">Все объявления</h2>
+                <span id="notice-count" class="badge">0</span>
+              </div>
+              <div id="notice-list" class="mt-4 space-y-3"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Пользователи -->
+        <div id="tab-users" class="hidden" role="tabpanel">
+          <section class="card">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <h2 class="text-lg">Пользователи</h2>
+                <span id="user-count" class="badge">0</span>
+              </div>
+              <input
+                id="user-search"
+                class="admin-input max-w-xs"
+                type="search"
+                placeholder="Поиск по username"
+                autocomplete="off"
+              />
+            </div>
+            <div id="user-list" class="mt-4 space-y-2"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<style is:global>
+  .admin-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9fb0be;
+  }
+
+  .admin-field > span {
+    padding-left: 2px;
+  }
+
+  .admin-input {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 10px 12px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    outline: none;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+
+  .admin-input::placeholder {
+    color: #64748b;
+  }
+
+  .admin-input:focus {
+    border-color: rgba(74, 222, 128, 0.6);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .admin-input:disabled {
+    opacity: 0.55;
+  }
+
+  textarea.admin-input {
+    resize: vertical;
+    min-height: 96px;
+    line-height: 1.5;
+  }
+
+  .admin-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: end;
+    padding: 11px 2px;
+    color: #9fb0be;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .admin-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: #4ade80;
+  }
+
+  .admin-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 18px;
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    background: #0b1117;
+  }
+
+  .admin-tab {
+    flex: 1;
+    border-radius: 10px;
+    padding: 9px 10px;
+    color: #9fb0be;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+
+  .admin-tab:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .admin-tab.is-active {
+    background: #4ade80;
+    color: #070b0f;
+  }
+
+  .admin-alert {
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    padding: 10px 13px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+
+  .admin-alert-error {
+    border-color: rgba(248, 113, 113, 0.35);
+    background: rgba(248, 113, 113, 0.1);
+    color: #fecaca;
+  }
+
+  .admin-alert-success {
+    border-color: rgba(74, 222, 128, 0.35);
+    background: rgba(74, 222, 128, 0.1);
+    color: #bbf7d0;
+  }
+
+  .admin-spinner {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    border-top-color: #4ade80;
+    animation: admin-spin 0.7s linear infinite;
+  }
+
+  @keyframes admin-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .admin-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    padding: 16px;
+    background:
+      radial-gradient(160px 90px at 0% 0%, rgba(74, 222, 128, 0.1), transparent 70%),
+      rgba(255, 255, 255, 0.02);
+  }
+
+  .admin-metric span {
+    color: #9fb0be;
+    font-size: 11px;
+  }
+
+  .admin-metric strong {
+    color: #fff;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .admin-item {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 12px 13px;
+  }
+
+  .admin-item.is-muted {
+    opacity: 0.55;
+  }
+
+  .admin-item-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .admin-item-head strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: #fff;
+  }
+
+  .admin-item p {
+    display: -webkit-box;
+    margin-top: 6px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: pre-line;
+    color: #9fb0be;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .admin-item-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 9px;
+  }
+
+  .admin-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .admin-mini {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 4px 8px;
+    color: #9fb0be;
+    font-size: 11px;
+    font-weight: 600;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+
+  .admin-mini:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: #fff;
+  }
+
+  .admin-mini.is-danger {
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.25);
+  }
+
+  .admin-mini.is-danger:hover {
+    background: rgba(248, 113, 113, 0.14);
+  }
+
+  .admin-user {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 9px 11px;
+  }
+
+  .admin-user-body {
+    flex: 1;
+    min-width: 150px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .admin-user-body strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: #fff;
+  }
+
+  .admin-user-body span {
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  .admin-tier {
+    width: auto;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+
+  .admin-flag {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 6px 9px;
+    color: #9fb0be;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .admin-flag.is-on {
+    border-color: rgba(74, 222, 128, 0.28);
+    background: rgba(74, 222, 128, 0.1);
+    color: #bbf7d0;
+  }
+
+  .admin-empty {
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 22px 14px;
+    text-align: center;
+    color: #9fb0be;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .admin-tag {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+
+  .admin-tag-info {
+    border-color: rgba(96, 165, 250, 0.3);
+    background: rgba(96, 165, 250, 0.1);
+    color: #b9d7fb;
+  }
+
+  .admin-tag-update {
+    border-color: rgba(74, 222, 128, 0.3);
+    background: rgba(74, 222, 128, 0.1);
+    color: #a7f3c4;
+  }
+
+  .admin-tag-maintenance {
+    border-color: rgba(251, 191, 36, 0.3);
+    background: rgba(251, 191, 36, 0.1);
+    color: #fde6b0;
+  }
+
+  .admin-tag-incident {
+    border-color: rgba(248, 113, 113, 0.3);
+    background: rgba(248, 113, 113, 0.1);
+    color: #fbc4c4;
+  }
+
+  .admin-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #a7f3c4;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+
+  .admin-live::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+  }
+</style>
+
+<script>
+  import { supabase, isLive, type Announcement, type AdminUser, type AdminMetrics, type AnnouncementKind } from '@lib/adminSupabase';
+
+  const KIND_LABEL: Record<AnnouncementKind, string> = {
+    info: 'Новость',
+    update: 'Обновление',
+    maintenance: 'Тех. работы',
+    incident: 'Инцидент',
+  };
+
+  const TIER_LABEL: Record<string, string> = { free: 'Free', plus: 'Plus', elite: 'Elite' };
+  const TIERS = ['free', 'plus', 'elite'] as const;
+
+  const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
+
+  const loadingEl = $('admin-loading');
+  const authEl = $('admin-auth');
+  const panelEl = $('admin-panel');
+  const alertEl = $<HTMLParagraphElement>('admin-alert');
+  const metricsEl = $('metrics-grid');
+  const noticeListEl = $('notice-list');
+  const noticeCountEl = $('notice-count');
+  const userListEl = $('user-list');
+  const userCountEl = $('user-count');
+  const userSearchEl = $<HTMLInputElement>('user-search');
+  const noticeForm = $<HTMLFormElement>('notice-form');
+  const noticeFormTitle = $('notice-form-title');
+  const noticeSubmit = $<HTMLButtonElement>('notice-submit');
+  const noticeCancel = $<HTMLButtonElement>('notice-cancel');
+  const loginForm = $<HTMLFormElement>('login-form');
+  const loginError = $('login-error');
+  const loginSubmit = $<HTMLButtonElement>('login-submit');
+
+  let currentUserId: string | null = null;
+  let currentProfile: { username: string | null } | null = null;
+  let notices: Announcement[] = [];
+  let users: AdminUser[] = [];
+  let editingId: string | null = null;
+  let activeTab: 'overview' | 'announcements' | 'users' = 'overview';
+  let alertTimer: number | undefined;
+
+  function esc(value: unknown): string {
+    return String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+
+  function errorText(error: { message?: string } | null): string {
+    const message = error?.message ?? '';
+    if (/invalid login credentials/i.test(message)) return 'Неверный email или пароль.';
+    if (/email not confirmed/i.test(message)) return 'Email не подтверждён. Проверьте почту.';
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      return 'Нет связи с сервером. Проверьте интернет и повторите попытку.';
+    }
+    if (/permission denied|row-level security|42501/i.test(message)) {
+      return 'Недостаточно прав. Войдите под администратором.';
+    }
+    if (/announcements_window_check/i.test(message)) {
+      return 'Конец объявления должен быть позже начала.';
+    }
+    return message || 'Неизвестная ошибка. Попробуйте ещё раз.';
+  }
+
+  function setAlert(message: string, tone: 'info' | 'error' | 'success' = 'info'): void {
+    if (!alertEl) return;
+    window.clearTimeout(alertTimer);
+    alertEl.textContent = message;
+    alertEl.className = `admin-alert admin-alert-${tone}`;
+    if (tone !== 'error') {
+      alertTimer = window.setTimeout(() => alertEl.classList.add('hidden'), 5000);
+    }
+  }
+
+  function hideAlert(): void {
+    alertEl?.classList.add('hidden');
+  }
+
+  function showLoading(): void {
+    loadingEl?.classList.remove('hidden');
+    authEl?.classList.add('hidden');
+    panelEl?.classList.add('hidden');
+  }
+
+  function showAuth(message?: string): void {
+    loadingEl?.classList.add('hidden');
+    panelEl?.classList.add('hidden');
+    authEl?.classList.remove('hidden');
+    if (message) {
+      if (loginError) {
+        loginError.textContent = message;
+        loginError.classList.remove('hidden');
+      }
+    }
+  }
+
+  function showPanel(): void {
+    loadingEl?.classList.add('hidden');
+    authEl?.classList.add('hidden');
+    panelEl?.classList.remove('hidden');
+  }
+
+  function setTab(tab: typeof activeTab): void {
+    activeTab = tab;
+    document.querySelectorAll<HTMLButtonElement>('.admin-tab').forEach((button) => {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    $('tab-overview')?.classList.toggle('hidden', tab !== 'overview');
+    $('tab-announcements')?.classList.toggle('hidden', tab !== 'announcements');
+    $('tab-users')?.classList.toggle('hidden', tab !== 'users');
+  }
+
+  function fmt(value: string | null): string {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleString('ru-RU', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function toInput(iso: string | null): string {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  async function boot(): Promise<void> {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        showAuth(errorText(error));
+        return;
+      }
+      if (data.session?.user) {
+        await enter(data.session.user);
+      } else {
+        showAuth();
+      }
+    } catch (error) {
+      showAuth(errorText(error as { message?: string }));
+    }
+  }
+
+  async function enter(user: { id: string; email?: string | null }): Promise<void> {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, username, is_admin')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error) {
+      await supabase.auth.signOut();
+      showAuth(`Не удалось проверить доступ: ${errorText(error)}`);
+      return;
+    }
+
+    if (!data?.is_admin) {
+      await supabase.auth.signOut();
+      showAuth('У этого аккаунта нет прав администратора.');
+      return;
+    }
+
+    currentUserId = user.id;
+    currentProfile = { username: data.username ?? null };
+
+    const nameEl = $('admin-name');
+    const emailEl = $('admin-email');
+    const avatarEl = $('admin-avatar');
+    if (nameEl) nameEl.textContent = `@${data.username ?? 'admin'}`;
+    if (emailEl) emailEl.textContent = user.email ?? user.id;
+    if (avatarEl) avatarEl.textContent = (data.username ?? 'A').slice(0, 1).toUpperCase();
+
+    showPanel();
+    setTab('overview');
+    hideAlert();
+    await loadAll();
+  }
+
+  async function loadAll(): Promise<void> {
+    await Promise.allSettled([loadMetrics(), loadNotices(), loadUsers()]);
+  }
+
+  async function loadMetrics(): Promise<void> {
+    const { data, error } = await supabase.rpc('admin_metrics');
+    if (error) {
+      setAlert(`Метрики: ${errorText(error)}`, 'error');
+      return;
+    }
+    renderMetrics(data as AdminMetrics);
+  }
+
+  function renderMetrics(metrics: AdminMetrics | null): void {
+    if (!metricsEl) return;
+    const items: Array<[string, number]> = [
+      ['Пользователи', metrics?.users ?? 0],
+      ['Чаты', metrics?.conversations ?? 0],
+      ['Сообщения', metrics?.messages ?? 0],
+      ['Активные объявления', metrics?.active_announcements ?? 0],
+    ];
+    metricsEl.innerHTML = items
+      .map(
+        ([label, value]) => `
+        <div class="admin-metric">
+          <span>${esc(label)}</span>
+          <strong>${esc(value)}</strong>
+        </div>`
+      )
+      .join('');
+  }
+
+  async function loadNotices(): Promise<void> {
+    const { data, error } = await supabase
+      .from('announcements')
+      .select('*')
+      .order('starts_at', { ascending: false });
+
+    if (error) {
+      setAlert(`Объявления: ${errorText(error)}`, 'error');
+      return;
+    }
+
+    notices = (data ?? []) as Announcement[];
+    renderNotices();
+  }
+
+  function renderNotices(): void {
+    if (!noticeListEl) return;
+    if (noticeCountEl) noticeCountEl.textContent = String(notices.length);
+
+    if (notices.length === 0) {
+      noticeListEl.innerHTML =
+        '<div class="admin-empty">Пока нет ни одного объявления. Создайте первое — оно появится у пользователей, если активно.</div>';
+      return;
+    }
+
+    noticeListEl.innerHTML = notices
+      .map((item) => {
+        const live = isLive(item);
+        const archived = !item.is_active || (!live && item.ends_at && Date.parse(item.ends_at) < Date.now());
+        return `
+          <article class="admin-item${archived ? ' is-muted' : ''}">
+            <div class="admin-item-head">
+              <span class="admin-tag admin-tag-${esc(item.kind)}">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span>
+              ${live ? '<span class="admin-live">Активно</span>' : item.is_active ? '<span class="admin-tag">Ожидает</span>' : '<span class="admin-tag">Выключено</span>'}
+              <strong title="${esc(item.title)}">${esc(item.title)}</strong>
+            </div>
+            <p>${esc(item.body)}</p>
+            <div class="admin-item-foot">
+              <span class="text-[11px] text-slate-500">${esc(fmt(item.starts_at))}${item.ends_at ? ` — ${esc(fmt(item.ends_at))}` : ''}</span>
+              <div class="admin-item-actions">
+                <button class="admin-mini" type="button" data-action="toggle" data-id="${esc(item.id)}">
+                  ${item.is_active ? 'Выключить' : 'Включить'}
+                </button>
+                <button class="admin-mini" type="button" data-action="edit" data-id="${esc(item.id)}">Изменить</button>
+                <button class="admin-mini is-danger" type="button" data-action="delete" data-id="${esc(item.id)}">Удалить</button>
+              </div>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  function resetNoticeForm(): void {
+    editingId = null;
+    noticeForm?.reset();
+    const kind = $<HTMLSelectElement>('notice-kind');
+    const active = $<HTMLInputElement>('notice-active');
+    if (kind) kind.value = 'info';
+    if (active) active.checked = true;
+    if (noticeFormTitle) noticeFormTitle.textContent = 'Новое объявление';
+    if (noticeSubmit) noticeSubmit.textContent = 'Опубликовать';
+    noticeCancel?.classList.add('hidden');
+  }
+
+  function startEdit(item: Announcement): void {
+    editingId = item.id;
+    const title = $<HTMLInputElement>('notice-title');
+    const body = $<HTMLTextAreaElement>('notice-body');
+    const kind = $<HTMLSelectElement>('notice-kind');
+    const active = $<HTMLInputElement>('notice-active');
+    const start = $<HTMLInputElement>('notice-start');
+    const end = $<HTMLInputElement>('notice-end');
+
+    if (title) title.value = item.title;
+    if (body) body.value = item.body;
+    if (kind) kind.value = item.kind;
+    if (active) active.checked = item.is_active;
+    if (start) start.value = toInput(item.starts_at);
+    if (end) end.value = toInput(item.ends_at);
+
+    if (noticeFormTitle) noticeFormTitle.textContent = 'Редактировать объявление';
+    if (noticeSubmit) noticeSubmit.textContent = 'Сохранить';
+    noticeCancel?.classList.remove('hidden');
+    noticeForm?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function saveNotice(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    hideAlert();
+
+    const titleEl = $<HTMLInputElement>('notice-title');
+    const bodyEl = $<HTMLTextAreaElement>('notice-body');
+    const kindEl = $<HTMLSelectElement>('notice-kind');
+    const activeEl = $<HTMLInputElement>('notice-active');
+    const startEl = $<HTMLInputElement>('notice-start');
+    const endEl = $<HTMLInputElement>('notice-end');
+
+    const title = titleEl?.value.trim() ?? '';
+    const body = bodyEl?.value.trim() ?? '';
+    if (!title || !body) {
+      setAlert('Заполните заголовок и текст объявления.', 'error');
+      return;
+    }
+
+    const startsAt = startEl?.value ? new Date(startEl.value).toISOString() : null;
+    const endsAt = endEl?.value ? new Date(endEl.value).toISOString() : null;
+    if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
+      setAlert('Конец объявления должен быть позже начала.', 'error');
+      return;
+    }
+
+    const payload: Record<string, unknown> = {
+      title,
+      body,
+      kind: kindEl?.value ?? 'info',
+      is_active: activeEl?.checked ?? true,
+    };
+    if (startsAt) payload.starts_at = startsAt;
+    if (!editingId) payload.starts_at = startsAt ?? new Date().toISOString();
+    if (endsAt) payload.ends_at = endsAt;
+    if (!endsAt) payload.ends_at = null;
+
+    if (noticeSubmit) {
+      noticeSubmit.disabled = true;
+      noticeSubmit.textContent = editingId ? 'Сохраняем…' : 'Публикуем…';
+    }
+
+    try {
+      const query = editingId
+        ? supabase.from('announcements').update(payload).eq('id', editingId)
+        : supabase.from('announcements').insert(payload);
+      const { error } = await query.select('id').single();
+
+      if (error) {
+        setAlert(errorText(error), 'error');
+        return;
+      }
+
+      setAlert(editingId ? 'Объявление сохранено.' : 'Объявление опубликовано.', 'success');
+      resetNoticeForm();
+      await Promise.allSettled([loadNotices(), loadMetrics()]);
+    } catch (error) {
+      setAlert(errorText(error as { message?: string }), 'error');
+    } finally {
+      if (noticeSubmit) {
+        noticeSubmit.disabled = false;
+        noticeSubmit.textContent = editingId ? 'Сохранить' : 'Опубликовать';
+      }
+    }
+  }
+
+  async function toggleNotice(item: Announcement): Promise<void> {
+    hideAlert();
+    const { error } = await supabase
+      .from('announcements')
+      .update({ is_active: !item.is_active })
+      .eq('id', item.id)
+      .select('id')
+      .single();
+
+    if (error) {
+      setAlert(errorText(error), 'error');
+      return;
+    }
+    setAlert(item.is_active ? 'Объявление выключено.' : 'Объявление включено.', 'success');
+    await Promise.allSettled([loadNotices(), loadMetrics()]);
+  }
+
+  async function deleteNotice(item: Announcement): Promise<void> {
+    if (!window.confirm(`Удалить объявление «${item.title}»?`)) return;
+    hideAlert();
+    const { error } = await supabase.from('announcements').delete().eq('id', item.id);
+    if (error) {
+      setAlert(errorText(error), 'error');
+      return;
+    }
+    if (editingId === item.id) resetNoticeForm();
+    setAlert('Объявление удалено.', 'success');
+    await Promise.allSettled([loadNotices(), loadMetrics()]);
+  }
+
+  async function loadUsers(): Promise<void> {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, username, display_name, status, tier, is_admin, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setAlert(`Пользователи: ${errorText(error)}`, 'error');
+      return;
+    }
+
+    users = (data ?? []) as AdminUser[];
+    renderUsers();
+  }
+
+  function renderUsers(): void {
+    if (!userListEl) return;
+    const query = (userSearchEl?.value ?? '').trim().toLowerCase();
+    const filtered = query
+      ? users.filter((user) =>
+          [user.username, user.display_name].some((value) => (value ?? '').toLowerCase().includes(query))
+        )
+      : users;
+
+    if (userCountEl) userCountEl.textContent = String(filtered.length);
+
+    if (filtered.length === 0) {
+      userListEl.innerHTML = '<div class="admin-empty">Никого не нашли.</div>';
+      return;
+    }
+
+    userListEl.innerHTML = filtered
+      .map((user) => {
+        const name = user.username ?? user.display_name ?? 'без имени';
+        const tier = user.tier ?? 'free';
+        return `
+          <div class="admin-user">
+            <span class="icon-box h-9 w-9 text-sm font-bold text-brand-300">${esc(name.slice(0, 1).toUpperCase())}</span>
+            <div class="admin-user-body">
+              <strong>@${esc(name)}</strong>
+              <span>${esc(user.status ?? 'online')} · ${esc(fmt(user.created_at))}</span>
+            </div>
+            <select class="admin-input admin-tier" data-action="tier" data-id="${esc(user.id)}" aria-label="Тариф">
+              ${TIERS.map(
+                (item) => `<option value="${item}"${item === tier ? ' selected' : ''}>${TIER_LABEL[item]}</option>`
+              ).join('')}
+            </select>
+            <button
+              class="admin-flag${user.is_admin ? ' is-on' : ''}"
+              type="button"
+              data-action="admin"
+              data-id="${esc(user.id)}"
+            >
+              ${user.is_admin ? 'Администратор' : 'Сделать админом'}
+            </button>
+          </div>`;
+      })
+      .join('');
+  }
+
+  async function updateTier(user: AdminUser, tier: string): Promise<void> {
+    hideAlert();
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ tier })
+      .eq('id', user.id)
+      .select('id, username, display_name, status, tier, is_admin, created_at')
+      .single();
+
+    if (error) {
+      setAlert(errorText(error), 'error');
+      await loadUsers();
+      return;
+    }
+
+    users = users.map((item) => (item.id === user.id ? (data as AdminUser) : item));
+    renderUsers();
+    setAlert(`Тариф @${user.username ?? user.id}: ${TIER_LABEL[tier] ?? tier}.`, 'success');
+  }
+
+  async function toggleAdmin(user: AdminUser): Promise<void> {
+    const next = !user.is_admin;
+    const self = user.id === currentUserId;
+
+    if (self && !next) {
+      const ok = window.confirm('Снять права администратора с себя? Панель станет недоступна.');
+      if (!ok) return;
+    }
+
+    hideAlert();
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ is_admin: next })
+      .eq('id', user.id)
+      .select('id, username, display_name, status, tier, is_admin, created_at')
+      .single();
+
+    if (error) {
+      setAlert(errorText(error), 'error');
+      return;
+    }
+
+    if (self && !next) {
+      await supabase.auth.signOut();
+      showAuth('Права администратора сняты. Войдите под другим аккаунтом.');
+      return;
+    }
+
+    users = users.map((item) => (item.id === user.id ? (data as AdminUser) : item));
+    renderUsers();
+    setAlert(
+      next
+        ? `@${user.username ?? user.id} теперь администратор.`
+        : `@${user.username ?? user.id} больше не администратор.`,
+      'success'
+    );
+  }
+
+  async function signOut(): Promise<void> {
+    await supabase.auth.signOut();
+    currentUserId = null;
+    currentProfile = null;
+    notices = [];
+    users = [];
+    editingId = null;
+    resetNoticeForm();
+    if (userSearchEl) userSearchEl.value = '';
+    showAuth();
+  }
+
+  async function refreshAll(): Promise<void> {
+    const button = $<HTMLButtonElement>('admin-refresh');
+    if (button) button.disabled = true;
+    hideAlert();
+    await loadAll();
+    setAlert('Данные обновлены.', 'success');
+    if (button) button.disabled = false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // События
+  // ---------------------------------------------------------------------------
+
+  loginForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    hideLoginError();
+
+    const email = $<HTMLInputElement>('login-email')?.value.trim() ?? '';
+    const password = $<HTMLInputElement>('login-password')?.value ?? '';
+    if (!email || !password) {
+      showLoginError('Введите email и пароль.');
+      return;
+    }
+
+    if (loginSubmit) {
+      loginSubmit.disabled = true;
+      loginSubmit.textContent = 'Входим…';
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (loginSubmit) {
+      loginSubmit.disabled = false;
+      loginSubmit.textContent = 'Войти';
+    }
+
+    if (error || !data.user) {
+      showLoginError(errorText(error));
+      return;
+    }
+
+    const passwordEl = $<HTMLInputElement>('login-password');
+    if (passwordEl) passwordEl.value = '';
+    await enter(data.user);
+  });
+
+  function showLoginError(message: string): void {
+    if (!loginError) return;
+    loginError.textContent = message;
+    loginError.classList.remove('hidden');
+  }
+
+  function hideLoginError(): void {
+    loginError?.classList.add('hidden');
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.admin-tab').forEach((button) => {
+    button.addEventListener('click', () => setTab((button.dataset.tab as typeof activeTab) ?? 'overview'));
+  });
+
+  $('admin-refresh')?.addEventListener('click', refreshAll);
+  $('admin-signout')?.addEventListener('click', signOut);
+
+  noticeForm?.addEventListener('submit', saveNotice);
+  noticeCancel?.addEventListener('click', () => {
+    resetNoticeForm();
+    hideAlert();
+  });
+
+  noticeListEl?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
+    if (!button) return;
+    const item = notices.find((notice) => notice.id === button.dataset.id);
+    if (!item) return;
+
+    if (button.dataset.action === 'edit') startEdit(item);
+    if (button.dataset.action === 'toggle') void toggleNotice(item);
+    if (button.dataset.action === 'delete') void deleteNotice(item);
+  });
+
+  userListEl?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-action="admin"]');
+    if (!button) return;
+    const user = users.find((item) => item.id === button.dataset.id);
+    if (user) void toggleAdmin(user);
+  });
+
+  userListEl?.addEventListener('change', (event) => {
+    const select = event.target as HTMLSelectElement;
+    if (select.dataset.action !== 'tier') return;
+    const user = users.find((item) => item.id === select.dataset.id);
+    if (user) void updateTier(user, select.value);
+  });
+
+  userSearchEl?.addEventListener('input', renderUsers);
+
+  void boot();
+</script>

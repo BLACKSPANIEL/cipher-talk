@@ -1,0 +1,113 @@
+package com.ciphertalk.app.data.remote
+
+import com.ciphertalk.app.domain.models.User
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.from
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Патч профиля: только те поля, которые пользователь вправе менять.
+ *
+ * `tier` и `is_admin` намеренно не входят в payload. Раньше клиент отправлял
+ * весь `User`, и сохранение падало, если у профиля был тариф, не входящий в
+ * CHECK-ограничение (например, `elite`). Теперь эти поля меняет только
+ * серверная сторона или администратор.
+ */
+@Serializable
+private data class ProfilePatch(
+    @SerialName("display_name") val displayName: String,
+    val username: String? = null,
+    val status: String = "online",
+    @SerialName("avatar_url") val avatarUrl: String? = null
+)
+
+/** Вставка профиля, если строки ещё нет. `id` берётся из Auth. */
+@Serializable
+private data class ProfileInsert(
+    val id: String,
+    @SerialName("display_name") val displayName: String,
+    val username: String? = null,
+    val status: String = "online",
+    @SerialName("avatar_url") val avatarUrl: String? = null
+)
+
+/**
+ * Репозиторий профилей.
+ *
+ * Работа с сетью обёрнута в Result, чтобы UI мог показать понятную ошибку,
+ * не разбирая внутренние исключения Supabase.
+ */
+class ProfileRepository(private val client: SupabaseClient) {
+
+    suspend fun getProfile(id: String): Result<User?> = runCatching {
+        client.from("profiles")
+            .select {
+                filter { eq("id", id) }
+            }
+            .decodeSingleOrNull<User>()
+    }
+
+    suspend fun getProfiles(ids: Collection<String>): Result<Map<String, User>> = runCatching {
+        if (ids.isEmpty()) return@runCatching emptyMap()
+
+        val users = client.from("profiles")
+            .select {
+                filter { isIn("id", ids.toList()) }
+            }
+            .decodeList<User>()
+
+        users.associateBy { it.id }
+    }
+
+    suspend fun findByUsername(username: String): Result<User?> = runCatching {
+        client.from("profiles")
+            .select {
+                filter { eq("username", username) }
+            }
+            .decodeSingleOrNull<User>()
+    }
+
+    /**
+     * Сохраняет редактируемые поля профиля.
+     *
+     * UPDATE — основной путь (профиль создаётся при регистрации). INSERT
+     * оставлен страховкой: если строки ещё нет, PostgREST вернёт пустой
+     * результат, и мы создадим её. `tier`/`is_admin` при вставке получат
+     * безопасные значения по умолчанию.
+     */
+    suspend fun save(user: User): Result<Unit> = runCatching {
+        val status = user.status?.takeIf { it.isNotBlank() } ?: "online"
+        val displayName = user.displayName?.takeIf { it.isNotBlank() }
+            ?: user.username?.takeIf { it.isNotBlank() }
+            ?: "Пользователь"
+        val safeDisplayName = displayName.take(64)
+
+        val updated = client.from("profiles")
+            .update(
+                ProfilePatch(
+                    displayName = safeDisplayName,
+                    username = user.username,
+                    status = status,
+                    avatarUrl = user.avatarUrl
+                )
+            ) {
+                filter { eq("id", user.id) }
+                select()
+            }
+            .decodeList<User>()
+
+        if (updated.isEmpty()) {
+            client.from("profiles").insert(
+                ProfileInsert(
+                    id = user.id,
+                    displayName = safeDisplayName,
+                    username = user.username,
+                    status = status,
+                    avatarUrl = user.avatarUrl
+                )
+            )
+        }
+        Unit
+    }
+}

@@ -1,0 +1,246 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import SectionHeading from '@components/ui/SectionHeading.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Безопасность',
+          title: 'Защита на уровне архитектуры, а не лозунгов',
+          description:
+            'Cipher Talk использует HTTPS, Row Level Security и минимальные привилегии клиентов. При этом мы прямо говорим: сквозного шифрования в MVP пока нет. Эта страница объясняет, что именно защищено и как.',
+        },
+        layersTitle: 'Слои защиты',
+        layersDesc: 'Каждый слой закрывает свою часть риска. Ни один из них не заменяет E2E.',
+        layers: [
+          {
+            icon: 'wifi' as const,
+            title: 'Канал',
+            text: 'Все запросы к Supabase и сайту идут по HTTPS, Realtime — по WSS. Это защищает данные от пассивного прослушивания в сети, но не от сервера.',
+            points: ['TLS для API и сайта', 'WSS для Realtime', 'Никаких HTTP-запросов с токенами'],
+          },
+          {
+            icon: 'database' as const,
+            title: 'База данных',
+            text: 'Row Level Security проверяет, что пользователь является участником чата. Политики запрещают читать чужие диалоги и вставлять сообщения от чужого имени.',
+            points: ['RLS на conversations', 'RLS на messages', 'Проверка sender_id и членства'],
+          },
+          {
+            icon: 'key' as const,
+            title: 'Клиент',
+            text: 'На Android токены лежат в EncryptedSharedPreferences, ключ — в Android Keystore. На Windows токены находятся в каталоге конфигурации с правами учётной записи ОС.',
+            points: ['Шифрованное хранилище токенов', 'Сессия не попадает в логи', 'Выход очищает локальные токены'],
+          },
+          {
+            icon: 'server' as const,
+            title: 'Операции',
+            text: 'Клиенты используют только публичный anon key. service_role хранится на сервере и не попадает в сборки. Административный доступ ограничен.',
+            points: ['Никаких секретов в APK/EXE', 'RLS вместо доверия клиенту', 'Обновление зависимостей'],
+          },
+        ],
+        checksTitle: 'Что проверяется при отправке сообщения',
+        checks: [
+          'Пользователь аутентифицирован, и его id совпадает с auth.uid().',
+          'Пользователь состоит в чате, в который пишет.',
+          'Поле sender_id нельзя подменить на другого человека.',
+          'Читать сообщения может только участник соответствующего чата.',
+          'Прямые запросы к таблицам без сессии отклоняются.',
+        ],
+        limitsTitle: 'Текущие ограничения',
+        limitsDesc: 'Это не мелкие оговорки, а важные свойства текущей версии.',
+        limits: [
+          ['Сквозное шифрование', 'Нет. Сервер видит открытый текст.', 'Следующий этап: X3DH + Double Ratchet, AES-256-GCM'],
+          ['Шифрование базы', 'Шифрование диска и резервных копий зависит от Supabase.', 'Уточняется в настройках проекта'],
+          ['Аудит', 'Формального аудита и сертификации нет.', 'Не заявляем SOC 2 / ISO 27001'],
+          ['Резервные копии', 'На Free-плане не гарантируются.', 'Зависит от тарифа Supabase'],
+          ['Устройства', 'Ограничения числа устройств на аккаунт нет.', 'Появится вместе с управлением сессиями'],
+          ['Метаданные', 'Видны серверу: кто, когда и с кем переписывается.', 'E2E не скрывает метаданные полностью'],
+        ],
+        disclosureTitle: 'Ответственное раскрытие',
+        disclosureText:
+          'Если вы нашли уязвимость, сообщите через канал для сообщений об уязвимостях, когда он откроется. Мы подтвердим получение, оценим риск и согласуем срок публикации. Пожалуйста, не затрагивайте чужие аккаунты и данные.',
+        disclosureAction: 'Политика безопасности',
+        threat: 'Модель угроз',
+        noBounty: 'Программы bug bounty сейчас нет. Мы указываем авторов в благодарностях, если они не против.',
+      }
+    : {
+        hero: {
+          eyebrow: 'Security',
+          title: 'Protection at the architecture level, not in slogans',
+          description:
+            'Cipher Talk uses HTTPS, Row Level Security and least-privilege clients. At the same time we say it plainly: the MVP does not have end-to-end encryption yet. This page explains what is protected and how.',
+        },
+        layersTitle: 'Layers of protection',
+        layersDesc: 'Each layer covers part of the risk. None of them replaces E2E.',
+        layers: [
+          {
+            icon: 'wifi' as const,
+            title: 'Channel',
+            text: 'All requests to Supabase and the website use HTTPS; Realtime uses WSS. This protects data from passive network interception, but not from the server.',
+            points: ['TLS for API and website', 'WSS for Realtime', 'No HTTP requests carrying tokens'],
+          },
+          {
+            icon: 'database' as const,
+            title: 'Database',
+            text: 'Row Level Security verifies that the user is a chat participant. Policies prevent reading other people’s conversations and inserting messages under someone else’s name.',
+            points: ['RLS on conversations', 'RLS on messages', 'sender_id and membership checks'],
+          },
+          {
+            icon: 'key' as const,
+            title: 'Client',
+            text: 'On Android tokens are stored in EncryptedSharedPreferences with a key in the Android Keystore. On Windows tokens live in the configuration directory under OS account permissions.',
+            points: ['Encrypted token storage', 'Session data kept out of logs', 'Sign-out clears local tokens'],
+          },
+          {
+            icon: 'server' as const,
+            title: 'Operations',
+            text: 'Clients use only the public anon key. service_role stays on the server and never ships in builds. Administrative access is restricted.',
+            points: ['No secrets in APK/EXE', 'RLS instead of trusting the client', 'Dependency updates'],
+          },
+        ],
+        checksTitle: 'What is checked when a message is sent',
+        checks: [
+          'The user is authenticated and their id matches auth.uid().',
+          'The user belongs to the chat they are writing to.',
+          'sender_id cannot be forged to impersonate another person.',
+          'Only a participant of the relevant chat can read its messages.',
+          'Direct table requests without a session are rejected.',
+        ],
+        limitsTitle: 'Current limitations',
+        limitsDesc: 'These are not small caveats but important properties of the current version.',
+        limits: [
+          ['End-to-end encryption', 'None. The server sees plaintext.', 'Next stage: X3DH + Double Ratchet, AES-256-GCM'],
+          ['Database encryption', 'Disk and backup encryption depends on Supabase.', 'Confirmed in project settings'],
+          ['Audit', 'No formal audit or certification.', 'We do not claim SOC 2 / ISO 27001'],
+          ['Backups', 'Not guaranteed on the free plan.', 'Depends on the Supabase plan'],
+          ['Devices', 'No limit on devices per account.', 'Will arrive with session management'],
+          ['Metadata', 'Visible to the server: who talks to whom and when.', 'E2E does not fully hide metadata'],
+        ],
+        disclosureTitle: 'Responsible disclosure',
+        disclosureText:
+          'If you find a vulnerability, use the vulnerability-report channel once it opens. We will acknowledge receipt, assess the risk and agree on a disclosure date. Please do not touch other accounts or data.',
+        disclosureAction: 'Security Policy',
+        threat: 'Threat model',
+        noBounty: 'There is no bug bounty programme at the moment. We credit reporters if they agree.',
+      };
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max">
+    <SectionHeading eyebrow="Defence in depth" title={copy.layersTitle} description={copy.layersDesc} />
+    <div class="mt-10 grid gap-4 md:grid-cols-2">
+      {
+        copy.layers.map((layer, index) => (
+          <article class="card card-hover reveal" style={`transition-delay:${index * 60}ms`}>
+            <div class="flex items-center gap-3">
+              <span class="icon-box">
+                <Icon name={layer.icon} class="h-5 w-5" />
+              </span>
+              <h2 class="text-lg font-semibold text-white">{layer.title}</h2>
+            </div>
+            <p class="mt-4 text-sm leading-relaxed text-slate-400">{layer.text}</p>
+            <ul class="mt-4 space-y-2">
+              {layer.points.map((point) => (
+                <li class="flex items-start gap-2 text-xs text-slate-300">
+                  <Icon name="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max grid gap-10 lg:grid-cols-2">
+    <div>
+      <SectionHeading eyebrow="Access control" title={copy.checksTitle} />
+      <ul class="mt-8 space-y-3">
+        {
+          copy.checks.map((item) => (
+            <li class="flex items-start gap-3 text-sm text-slate-300">
+              <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-400/10 text-brand-400">
+                <Icon name="check" class="h-3 w-3" />
+              </span>
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <div class="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-6">
+      <div class="flex items-center gap-3">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/10 text-amber-300">
+          <Icon name="alert" class="h-5 w-5" />
+        </span>
+        <h2 class="text-base font-semibold text-white">{copy.limitsTitle}</h2>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-slate-400">{copy.limitsDesc}</p>
+      <div class="mt-5 overflow-x-auto">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr>
+              <th class="border-b border-white/15 px-2 py-2 font-semibold text-white">{locale === 'ru' ? 'Свойство' : 'Property'}</th>
+              <th class="border-b border-white/15 px-2 py-2 font-semibold text-white">{locale === 'ru' ? 'Сейчас' : 'Now'}</th>
+              <th class="border-b border-white/15 px-2 py-2 font-semibold text-white">{locale === 'ru' ? 'Дальше' : 'Next'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {copy.limits.map((row) => (
+              <tr>
+                <td class="border-b border-white/10 px-2 py-2 font-medium text-slate-200">{row[0]}</td>
+                <td class="border-b border-white/10 px-2 py-2 text-slate-400">{row[1]}</td>
+                <td class="border-b border-white/10 px-2 py-2 text-slate-400">{row[2]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+    <div>
+      <SectionHeading eyebrow="Disclosure" title={copy.disclosureTitle} description={copy.disclosureText} />
+      <p class="mt-4 text-xs text-slate-450">{copy.noBounty}</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href={localePath(locale, '/legal/security-policy')} class="btn-secondary">
+          <Icon name="file" class="h-4 w-4" />
+          {copy.disclosureAction}
+        </a>
+        <a href={localePath(locale, '/threat-model')} class="btn-secondary">
+          <Icon name="shield" class="h-4 w-4" />
+          {copy.threat}
+        </a>
+      </div>
+    </div>
+    <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-6 font-mono text-xs leading-relaxed text-slate-400">
+      <p class="text-slate-450">// security contact</p>
+      <p class="mt-2 text-brand-300">{locale === 'ru' ? 'Канал для сообщений об уязвимостях откроется до запуска.' : 'The vulnerability-report channel will open before launch.'}</p>
+      <p class="mt-4 text-slate-450">// please include</p>
+      <p class="mt-2">platform · version · impact</p>
+      <p>reproduction steps · proof of concept</p>
+      <p class="mt-4 text-slate-450">// do not include</p>
+      <p class="mt-2">other users’ personal data</p>
+    </div>
+  </div>
+</section>
+
+<CTA locale={locale} />

@@ -1,0 +1,105 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import { releases } from '@lib/releases';
+import type { Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+  platform: 'android' | 'desktop';
+}
+
+const { locale, platform } = Astro.props;
+const data = platform === 'android' ? releases.android : releases.desktop;
+
+const copy =
+  locale === 'ru'
+    ? {
+        android: {
+          name: 'Android',
+          meta: 'APK · debug-сборка',
+          requirement: 'Android 8.0 и новее',
+          action: 'Скачать APK',
+          size: 'Размер',
+          version: 'Версия',
+          sha: 'SHA-256',
+          note: 'APK подписан отладочным ключом. Разрешите установку из неизвестных источников в настройках устройства. Это не сборка из Google Play.',
+        },
+        desktop: {
+          name: 'Windows',
+          meta: 'EXE · установщик',
+          requirement: 'Windows 10/11 · x64',
+          action: 'Скачать EXE',
+          size: 'Размер',
+          version: 'Версия',
+          sha: 'SHA-256',
+          note: 'Установщик не подписан сертификатом code signing, поэтому SmartScreen может показать предупреждение. Сверьте SHA-256 перед запуском.',
+        },
+      }
+    : {
+        android: {
+          name: 'Android',
+          meta: 'APK · debug build',
+          requirement: 'Android 8.0 or newer',
+          action: 'Download APK',
+          size: 'Size',
+          version: 'Version',
+          sha: 'SHA-256',
+          note: 'The APK is signed with a debug key. Allow installation from unknown sources in your device settings. This is not a Google Play build.',
+        },
+        desktop: {
+          name: 'Windows',
+          meta: 'EXE · installer',
+          requirement: 'Windows 10/11 · x64',
+          action: 'Download EXE',
+          size: 'Size',
+          version: 'Version',
+          sha: 'SHA-256',
+          note: 'The installer is not signed with a code-signing certificate, so SmartScreen may warn you. Verify the SHA-256 before running it.',
+        },
+      };
+
+const info = platform === 'android' ? copy.android : copy.desktop;
+const size = platform === 'android' ? (locale === 'ru' ? releases.android.sizeRu : releases.android.sizeEn) : locale === 'ru' ? releases.desktop.sizeRu : releases.desktop.sizeEn;
+---
+
+<article class="card card-hover flex h-full flex-col">
+  <div class="flex items-start justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="icon-box">
+        <Icon name={platform === 'android' ? 'android' : 'windows'} class="h-6 w-6" />
+      </span>
+      <div>
+        <h2 class="text-lg font-semibold text-white">{info.name}</h2>
+        <p class="text-xs text-slate-450">{info.meta}</p>
+      </div>
+    </div>
+    <span class="badge-brand">{data.version}</span>
+  </div>
+
+  <dl class="mt-6 space-y-2 text-xs">
+    <div class="flex items-center justify-between gap-4">
+      <dt class="text-slate-450">{info.version}</dt>
+      <dd class="font-mono text-slate-300">{data.version}</dd>
+    </div>
+    <div class="flex items-center justify-between gap-4">
+      <dt class="text-slate-450">{info.size}</dt>
+      <dd class="font-mono text-slate-300">{size}</dd>
+    </div>
+    <div class="flex items-center justify-between gap-4">
+      <dt class="text-slate-450">{locale === 'ru' ? 'Требования' : 'Requirements'}</dt>
+      <dd class="text-right text-slate-300">{info.requirement}</dd>
+    </div>
+  </dl>
+
+  <a href={data.file} class="btn-primary mt-6 w-full" download>
+    <Icon name="download" class="h-4 w-4" />
+    {info.action}
+  </a>
+
+  <details class="mt-4 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
+    <summary class="cursor-pointer text-xs font-medium text-slate-400">{info.sha}</summary>
+    <code class="mt-2 block break-all font-mono text-[10px] leading-relaxed text-brand-300">{data.sha256}</code>
+  </details>
+
+  <p class="mt-4 text-xs leading-relaxed text-slate-450">{info.note}</p>
+</article>

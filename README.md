@@ -1,6 +1,9 @@
 # Cipher Talk
 
-Cross-platform end-to-end encrypted messenger (Signal protocol).
+Cross-platform private messenger for Android and Windows. The current MVP
+stores message text in PostgreSQL protected by Row Level Security;
+end-to-end encryption (X3DH + Double Ratchet) is the next stage and is not
+enabled in the clients yet.
 
 - **Backend** — Supabase: Auth, Postgres + RLS, Realtime, Storage, Edge
   Functions. No self-hosted application server.
@@ -15,18 +18,21 @@ Cross-platform end-to-end encrypted messenger (Signal protocol).
 | Stage | Content | Status |
 |---|---|---|
 | — | Spec, architecture, data model, API, E2E protocol, threat model | ✅ |
-| 0 | Supabase skeleton, RLS foundation, guest JWT, CI, docs | ✅ implemented, awaiting acceptance |
-| 1 | Auth: guest, email/password, verification, reset | ⏳ next |
-| 2 | Chats, messages, RLS, Realtime, statuses, offline retry | ⏳ |
-| 3 | `cipher-core`: X3DH + Double Ratchet, test vectors | ⏳ |
+| 0 | Supabase skeleton, RLS foundation, CI, docs | ✅ |
+| 1 | Auth: email/password in the MVP; guest, verification, reset | ✅ MVP / ⏳ rest |
+| 2 | Direct chats, messages, RLS, Realtime, history; offline retry | ✅ MVP / ⏳ rest |
+| 3 | `cipher-core`: X3DH + Double Ratchet, test vectors | ⏳ not wired into clients |
 | 4 | Files: client-side encryption, chunks, resume | ⏳ |
 | 5 | Groups, roles, sender keys | ⏳ |
-| 6 | Presence, typing, read receipts, local search | ⏳ |
+| 6 | Typing, read receipts, local search; profile status is live | ⏳ |
 | 7 | 1:1 audio calls | ⏳ |
-| 8 | Android client | ⏳ (static UI preview APK available) |
-| 9 | Desktop client (Tauri 2) | ⏳ |
-| 10 | Site on Vercel | ⏳ |
+| 8 | Android client | ✅ debug MVP APK |
+| 9 | Desktop client (Tauri 2) | ✅ debug EXE |
+| 10 | Site on Vercel | ✅ built; deploy pending |
 | 11 | Hardening and release | ⏳ |
+
+Service announcements and the admin panel (web `/admin` + desktop screen)
+are implemented on top of `profiles.is_admin` and `public.announcements`.
 
 The earlier self-hosted Rust server is preserved on branch `legacy/rust-server`
 and tag `legacy-stage1`. It is not part of the product.
@@ -103,9 +109,12 @@ With the Supabase CLI and Docker: `supabase db reset`, `supabase test db`,
 
 - The service role key never ships to a client; only Edge Functions use it.
 - Every `public` table has RLS; the Stage 0 suite covers negative cases.
-- Messages and files are encrypted on the device before they reach Supabase.
-- Guest data is deleted 30 days after creation.
-- Free-plan limits are real: 50 MB per file and 1 GB total storage in v1.
+- The MVP does **not** encrypt message text end-to-end. Messages are stored in
+  PostgreSQL and access is restricted by RLS. X3DH + Double Ratchet is the next
+  stage and is not enabled in the clients yet.
+- There is no guest mode in the MVP; accounts use email and password.
+- Free-plan limits are real (50 MB per file, 1 GB total storage), but file
+  transfer is not part of the MVP yet.
 
 ## License
 

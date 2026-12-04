@@ -1,0 +1,35 @@
+import { defineConfig } from 'astro/config';
+import tailwind from '@astrojs/tailwind';
+import sitemap from '@astrojs/sitemap';
+
+// Старые адреса и страница 404 не должны попадать в карту сайта.
+const excludedPaths = new Set(['/admin/', '/privacy/', '/terms/', '/en/privacy/', '/en/terms/', '/404/']);
+
+export default defineConfig({
+  site: 'https://ciphertalk.app',
+  trailingSlash: 'always',
+  integrations: [
+    tailwind(),
+    sitemap({
+      filter: (page) => !excludedPaths.has(new URL(page).pathname),
+    }),
+  ],
+  redirects: {
+    // Старые адреса одностраничной версии сайта.
+    '/privacy': '/legal/privacy/',
+    '/terms': '/legal/terms/',
+    '/en/privacy': '/en/legal/privacy/',
+    '/en/terms': '/en/legal/terms/',
+  },
+  vite: {
+    resolve: {
+      alias: {
+        '@': '/src',
+        '@layouts': '/src/layouts',
+        '@components': '/src/components',
+        '@lib': '/src/lib',
+        '@styles': '/src/styles',
+      },
+    },
+  },
+});

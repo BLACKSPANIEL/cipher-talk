@@ -1,0 +1,10 @@
+# Скопируйте этот файл в local.properties и заполните значения.
+# local.properties не коммитится: там лежат путь к SDK и ключи проекта.
+#
+# Ключи Supabase: Dashboard -> Project Settings -> API.
+# anon key публичный, но всё равно не храните его в git.
+
+sdk.dir=E\:\\toolchains\\android-sdk
+
+SUPABASE_URL=https://xaxqaubpqotzijdmfeol.supabase.co
+SUPABASE_ANON_KEY=PASTE_YOUR_ANON_KEY_HERE

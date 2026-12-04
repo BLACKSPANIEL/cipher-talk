@@ -1,0 +1,239 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    @apply bg-ink-950 font-sans text-slate-200 antialiased;
+  }
+
+  ::selection {
+    @apply bg-brand-400/30 text-white;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-bold tracking-tight text-white;
+  }
+
+  h1 {
+    @apply text-4xl leading-[1.05] sm:text-5xl lg:text-6xl;
+  }
+
+  h2 {
+    @apply text-3xl leading-tight sm:text-4xl;
+  }
+
+  h3 {
+    @apply text-xl leading-snug sm:text-2xl;
+  }
+
+  p {
+    @apply leading-relaxed;
+  }
+
+  a {
+    @apply text-brand-400 transition-colors hover:text-brand-300;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-400/70 ring-offset-2 ring-offset-ink-950;
+  }
+}
+
+@layer components {
+  .container-max {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
+
+  .section {
+    @apply py-20 sm:py-24 lg:py-28;
+  }
+
+  .section-tight {
+    @apply py-14 sm:py-16;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand-400;
+  }
+
+  .section-title {
+    @apply mt-3 text-3xl font-bold leading-tight text-white sm:text-4xl;
+  }
+
+  .section-desc {
+    @apply mt-4 max-w-2xl text-base leading-relaxed text-slate-400;
+  }
+
+  .card {
+    @apply rounded-2xl border border-white/10 bg-ink-900/70 p-6 shadow-card backdrop-blur;
+  }
+
+  .card-hover {
+    @apply transition duration-300 hover:-translate-y-1 hover:border-brand-400/30 hover:bg-ink-850;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-300;
+  }
+
+  .badge-brand {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-brand-400/30 bg-brand-400/10 px-3 py-1 text-xs font-medium text-brand-300;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-400 px-5 py-3 text-sm font-semibold text-ink-950 shadow-glow transition duration-200 hover:bg-brand-300 active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:border-white/30 hover:bg-white/10 active:scale-[0.98];
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-300 transition duration-200 hover:bg-white/5 hover:text-white;
+  }
+
+  .btn-sm {
+    @apply px-4 py-2 text-xs;
+  }
+
+  .link-arrow {
+    @apply inline-flex items-center gap-1.5 text-sm font-semibold text-brand-400 transition hover:text-brand-300;
+  }
+
+  .divider {
+    @apply border-t border-white/10;
+  }
+
+  .icon-box {
+    @apply inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-brand-400;
+  }
+
+  .nav-link {
+    @apply rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-white;
+  }
+
+  .nav-link-active {
+    @apply bg-white/5 text-white;
+  }
+
+  .footer-link {
+    @apply text-sm text-slate-400 transition hover:text-white;
+  }
+
+  .legal-prose {
+    @apply text-[15px] leading-7 text-slate-300;
+  }
+
+  .legal-prose > * + * {
+    @apply mt-4;
+  }
+
+  .legal-prose h2 {
+    @apply mt-10 scroll-mt-28 text-2xl font-bold text-white;
+  }
+
+  .legal-prose h3 {
+    @apply mt-7 scroll-mt-28 text-lg font-semibold text-white;
+  }
+
+  .legal-prose p {
+    @apply text-slate-300;
+  }
+
+  .legal-prose ul {
+    @apply list-disc space-y-2 pl-5 marker:text-brand-400;
+  }
+
+  .legal-prose ol {
+    @apply list-decimal space-y-2 pl-5 marker:text-brand-400;
+  }
+
+  .legal-prose li {
+    @apply pl-1;
+  }
+
+  .legal-prose a {
+    @apply text-brand-400 underline decoration-brand-400/30 underline-offset-4 hover:decoration-brand-400;
+  }
+
+  .legal-prose strong {
+    @apply font-semibold text-white;
+  }
+
+  .legal-prose code {
+    @apply rounded bg-white/10 px-1.5 py-0.5 font-mono text-[13px] text-brand-300;
+  }
+
+  .legal-prose table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .legal-prose th {
+    @apply border-b border-white/15 px-3 py-2 font-semibold text-white;
+  }
+
+  .legal-prose td {
+    @apply border-b border-white/10 px-3 py-2 align-top text-slate-300;
+  }
+
+  .legal-prose blockquote {
+    @apply border-l-2 border-brand-400/50 pl-4 italic text-slate-400;
+  }
+
+  .legal-prose hr {
+    @apply my-8 border-white/10;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .mask-fade-bottom {
+    mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+  }
+}

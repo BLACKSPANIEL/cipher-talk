@@ -1,0 +1,259 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import SectionHeading from '@components/ui/SectionHeading.astro';
+import DownloadCard from '@components/ui/DownloadCard.astro';
+import { releases } from '@lib/releases';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Загрузка',
+          title: 'Установите Cipher Talk',
+          description:
+            'Две MVP-сборки: Android APK и Windows EXE. Обе распространяются бесплатно и без рекламы. Перед установкой проверьте контрольную сумму и прочитайте примечания.',
+        },
+        buildsTitle: 'Выберите платформу',
+        buildsDesc: 'Обе сборки используют один аккаунт Supabase. Можно установить на телефон и компьютер.',
+        androidTitle: 'Android: установка',
+        androidSteps: [
+          'Скачайте APK по кнопке выше.',
+          'Откройте файл. Android может попросить разрешить установку из этого источника — включите его в настройках.',
+          'Подтвердите установку и откройте Cipher Talk.',
+          'Зарегистрируйтесь по email или войдите в существующий аккаунт.',
+        ],
+        windowsTitle: 'Windows: установка',
+        windowsSteps: [
+          'Скачайте EXE и запустите его.',
+          'SmartScreen может показать предупреждение, потому что установщик не подписан. Нажмите «Подробнее» → «Выполнить в любом случае», если доверяете файлу.',
+          'Следуйте шагам установщика.',
+          'Запустите Cipher Talk из меню «Пуск».',
+        ],
+        verifyTitle: 'Как проверить SHA-256',
+        verifyDesc: 'Контрольная сумма помогает убедиться, что файл не повреждён и не подменён при скачивании.',
+        verifyWindows: 'Windows PowerShell',
+        verifyAndroid: 'Android / macOS / Linux',
+        verifyNote: 'Сравните полученное значение с указанным в карточке загрузки. Если они различаются, удалите файл и скачайте заново.',
+        reqTitle: 'Системные требования',
+        req: [
+          ['Android', 'Android 8.0 (API 26) или новее, свободное место ~30 МБ'],
+          ['Windows', 'Windows 10/11 x64, WebView2 (обычно уже установлен)'],
+          ['Сеть', 'Интернет для входа, загрузки истории и Realtime'],
+          ['Аккаунт', 'Email и username; номер телефона не требуется'],
+        ],
+        notesTitle: 'Что важно знать перед установкой',
+        notes: [
+          {
+            icon: 'code' as const,
+            title: 'Это debug-сборки',
+            text: 'Приложения собраны для тестирования MVP. Они могут содержать отладочные символы, работать медленнее release-сборки и иметь ошибки.',
+          },
+          {
+            icon: 'eye-off' as const,
+            title: 'Нет E2E',
+            text: 'Текст сообщений хранится в базе в открытом виде и технически доступен администратору проекта. Не отправляйте чувствительные данные.',
+          },
+          {
+            icon: 'alert' as const,
+            title: 'Нет автоподписи',
+            text: 'Windows-установщик не подписан сертификатом. Android APK подписан отладочным ключом, а не ключом Google Play.',
+          },
+          {
+            icon: 'clock' as const,
+            title: 'Обновления вручную',
+            text: 'Автоматического обновления нет. Новые сборки публикуются на этой странице; следите за разделом «Что нового».',
+          },
+        ],
+        sourceTitle: 'Сборка из исходников',
+        sourceText:
+          'Исходный код Android, Windows-клиента и backend-миграций находится в закрытом репозитории проекта. Доступ и инструкции по сборке предоставляются после открытия каналов связи.',
+        sourceAction: 'Статус доступа',
+        license: 'Условия использования и лицензии сторонних компонентов описаны в документах.',
+      }
+    : {
+        hero: {
+          eyebrow: 'Download',
+          title: 'Install Cipher Talk',
+          description:
+            'Two MVP builds: Android APK and Windows EXE. Both are free and ad-free. Before installing, verify the checksum and read the notes.',
+        },
+        buildsTitle: 'Choose your platform',
+        buildsDesc: 'Both builds use the same Supabase account. You can install it on your phone and computer.',
+        androidTitle: 'Android: installation',
+        androidSteps: [
+          'Download the APK using the button above.',
+          'Open the file. Android may ask you to allow installation from this source — enable it in settings.',
+          'Confirm the installation and open Cipher Talk.',
+          'Sign up with email or sign in to an existing account.',
+        ],
+        windowsTitle: 'Windows: installation',
+        windowsSteps: [
+          'Download the EXE and run it.',
+          'SmartScreen may warn you because the installer is not signed. Choose “More info” → “Run anyway” if you trust the file.',
+          'Follow the installer steps.',
+          'Launch Cipher Talk from the Start menu.',
+        ],
+        verifyTitle: 'How to verify SHA-256',
+        verifyDesc: 'The checksum helps confirm that the file was not corrupted or replaced during download.',
+        verifyWindows: 'Windows PowerShell',
+        verifyAndroid: 'Android / macOS / Linux',
+        verifyNote: 'Compare the result with the value shown in the download card. If they differ, delete the file and download it again.',
+        reqTitle: 'System requirements',
+        req: [
+          ['Android', 'Android 8.0 (API 26) or newer, about 30 MB free space'],
+          ['Windows', 'Windows 10/11 x64, WebView2 (usually already installed)'],
+          ['Network', 'Internet for sign-in, history and Realtime'],
+          ['Account', 'Email and username; no phone number required'],
+        ],
+        notesTitle: 'Before you install',
+        notes: [
+          {
+            icon: 'code' as const,
+            title: 'These are debug builds',
+            text: 'The apps are built for MVP testing. They may contain debug symbols, run slower than a release build and have bugs.',
+          },
+          {
+            icon: 'eye-off' as const,
+            title: 'No E2E',
+            text: 'Message text is stored in plaintext in the database and is technically accessible to the project administrator. Do not send sensitive data.',
+          },
+          {
+            icon: 'alert' as const,
+            title: 'No code signing',
+            text: 'The Windows installer is not code-signed. The Android APK is signed with a debug key, not a Google Play key.',
+          },
+          {
+            icon: 'clock' as const,
+            title: 'Manual updates',
+            text: 'There is no auto-update. New builds are published on this page; follow the Changelog.',
+          },
+        ],
+        sourceTitle: 'Build from source',
+        sourceText:
+          'The Android, Windows client and backend migration source code lives in the project’s private repository. Access and build instructions are provided once contact channels open.',
+        sourceAction: 'Access status',
+        license: 'Terms of use and third-party licences are described in the documents.',
+      };
+
+const apkName = releases.android.file.split('/').pop();
+const exeName = releases.desktop.file.split('/').pop();
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max">
+    <SectionHeading eyebrow="Builds" title={copy.buildsTitle} description={copy.buildsDesc} />
+    <div class="mt-10 grid gap-4 md:grid-cols-2">
+      <DownloadCard locale={locale} platform="android" />
+      <DownloadCard locale={locale} platform="desktop" />
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max grid gap-10 lg:grid-cols-2">
+    <div>
+      <h2 class="text-xl font-semibold text-white">{copy.androidTitle}</h2>
+      <ol class="mt-5 space-y-3">
+        {
+          copy.androidSteps.map((step, index) => (
+            <li class="flex gap-3 text-sm text-slate-300">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-400/30 bg-brand-400/10 font-mono text-[11px] text-brand-300">
+                {index + 1}
+              </span>
+              <span class="leading-relaxed">{step}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+    <div>
+      <h2 class="text-xl font-semibold text-white">{copy.windowsTitle}</h2>
+      <ol class="mt-5 space-y-3">
+        {
+          copy.windowsSteps.map((step, index) => (
+            <li class="flex gap-3 text-sm text-slate-300">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-400/30 bg-brand-400/10 font-mono text-[11px] text-brand-300">
+                {index + 1}
+              </span>
+              <span class="leading-relaxed">{step}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max">
+    <SectionHeading eyebrow="Integrity" title={copy.verifyTitle} description={copy.verifyDesc} />
+    <div class="mt-8 grid gap-4 lg:grid-cols-2">
+      <div class="rounded-2xl border border-white/10 bg-ink-950 p-5">
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-450">{copy.verifyWindows}</p>
+        <pre class="mt-3 overflow-x-auto font-mono text-xs leading-relaxed text-brand-300"><code>Get-FileHash .\{exeName} -Algorithm SHA256
+Get-FileHash .\{apkName} -Algorithm SHA256</code></pre>
+      </div>
+      <div class="rounded-2xl border border-white/10 bg-ink-950 p-5">
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-450">{copy.verifyAndroid}</p>
+        <pre class="mt-3 overflow-x-auto font-mono text-xs leading-relaxed text-brand-300"><code>sha256sum {apkName}
+shasum -a 256 {exeName}</code></pre>
+      </div>
+    </div>
+    <p class="mt-4 text-xs text-slate-450">{copy.verifyNote}</p>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+    <SectionHeading eyebrow="Requirements" title={copy.reqTitle} />
+    <div class="divide-y divide-white/10 border-y border-white/10">
+      {
+        copy.req.map((row) => (
+          <div class="flex flex-col gap-1 py-4 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8">
+            <p class="text-sm font-semibold text-white">{row[0]}</p>
+            <p class="text-sm text-slate-400 sm:text-right">{row[1]}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container-max">
+    <SectionHeading eyebrow="Read me" title={copy.notesTitle} />
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        copy.notes.map((note) => (
+          <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-5">
+            <Icon name={note.icon} class="h-5 w-5 text-brand-400" />
+            <h3 class="mt-3 text-sm font-semibold text-white">{note.title}</h3>
+            <p class="mt-2 text-xs leading-relaxed text-slate-400">{note.text}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="mt-10 flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.02] p-6 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h3 class="text-base font-semibold text-white">{copy.sourceTitle}</h3>
+        <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">{copy.sourceText}</p>
+        <p class="mt-2 text-xs text-slate-450">{copy.license}</p>
+      </div>
+      <a href={localePath(locale, '/contacts')} class="btn-secondary shrink-0">
+        <Icon name="mail" class="h-4 w-4" />
+        {copy.sourceAction}
+      </a>
+    </div>
+  </div>
+</section>

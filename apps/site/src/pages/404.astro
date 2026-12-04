@@ -1,0 +1,33 @@
+---
+import Layout from '@layouts/Layout.astro';
+import Icon from '@components/ui/Icon.astro';
+---
+
+<Layout
+  title="Страница не найдена — Cipher Talk"
+  description="Такой страницы нет. Вернитесь на главную или откройте документы."
+  locale="ru"
+  path="/404"
+  noindex
+>
+  <section class="container-max flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
+    <p class="font-mono text-sm text-brand-400">404</p>
+    <h1 class="mt-4 text-4xl sm:text-5xl">Страница не найдена</h1>
+    <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
+      Возможно, ссылка устарела или в адресе есть опечатка. Попробуйте начать с главной страницы.
+    </p>
+    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+      <a href="/" class="btn-primary">
+        <Icon name="arrow-right" class="h-4 w-4 rotate-180" />
+        На главную
+      </a>
+      <a href="/legal/" class="btn-secondary">
+        <Icon name="file" class="h-4 w-4" />
+        Документы
+      </a>
+      <a href="/en/" class="btn-ghost" hreflang="en">
+        English
+      </a>
+    </div>
+  </section>
+</Layout>

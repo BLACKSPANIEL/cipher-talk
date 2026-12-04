@@ -1,0 +1,127 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import SectionHeading from '@components/ui/SectionHeading.astro';
+import { localePath, site, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Контакты',
+          title: 'Каналы связи ещё не открыты',
+          description:
+            'Проект находится в стадии MVP. Мы не публикуем почтовые адреса, которые не принимают письма: публичные каналы появятся до запуска.',
+        },
+        noticeTitle: 'Почему здесь нет адресов',
+        noticeText: site.contactNote.ru,
+        noticeExtra:
+          'Вымышленные или нерабочие ящики хуже, чем их отсутствие: человек пишет, ждёт ответа и не получает его. Поэтому до открытия каналов мы честно показываем их статус, а не адрес-заглушку.',
+        topicsTitle: 'Что появится до запуска',
+        topics: [
+          { icon: 'chat' as const, title: 'Поддержка', text: 'Вход, установка, ошибки и восстановление доступа.' },
+          { icon: 'lock' as const, title: 'Вопросы о данных', text: 'Доступ, исправление, удаление аккаунта и отзыв согласия.' },
+          { icon: 'shield' as const, title: 'Безопасность', text: 'Уязвимости, инциденты и ответственное раскрытие.' },
+          { icon: 'file' as const, title: 'Юридические вопросы', text: 'Условия, авторские права, претензии и официальная корреспонденция.' },
+        ],
+        interimTitle: 'Что делать сейчас',
+        interim:
+          'Пока каналы не открыты, ответы на большинство вопросов есть в FAQ и правовых документах. Порядок действий для удаления аккаунта, запросов о данных и сообщений об уязвимостях описан в соответствующих документах — там же указано, что запрос принимается после открытия канала.',
+        faq: 'Открыть FAQ',
+        docs: 'Правовые документы',
+        download: 'Загрузить приложение',
+        update: 'Каналы появятся до запуска проекта. Следите за разделом «Что нового».',
+      }
+    : {
+        hero: {
+          eyebrow: 'Contacts',
+          title: 'Contact channels are not open yet',
+          description:
+            'The project is at the MVP stage. We do not publish mailboxes that cannot receive messages: public channels will appear before launch.',
+        },
+        noticeTitle: 'Why there are no addresses here',
+        noticeText: site.contactNote.en,
+        noticeExtra:
+          'A fake or dead mailbox is worse than none: someone writes, waits for a reply and never gets one. Until the channels open, we show their status honestly instead of a placeholder address.',
+        topicsTitle: 'What will open before launch',
+        topics: [
+          { icon: 'chat' as const, title: 'Support', text: 'Sign-in, installation, bugs and access recovery.' },
+          { icon: 'lock' as const, title: 'Data questions', text: 'Access, correction, account deletion and consent withdrawal.' },
+          { icon: 'shield' as const, title: 'Security', text: 'Vulnerabilities, incidents and responsible disclosure.' },
+          { icon: 'file' as const, title: 'Legal', text: 'Terms, copyright, claims and official correspondence.' },
+        ],
+        interimTitle: 'What to do now',
+        interim:
+          'While the channels are closed, the answers to most questions are in the FAQ and legal documents. The process for account deletion, data requests and vulnerability reports is described in the relevant documents, which also state that requests are accepted once the channel opens.',
+        faq: 'Open FAQ',
+        docs: 'Legal documents',
+        download: 'Download the app',
+        update: 'Channels will appear before the project launch. Watch the changelog.',
+      };
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+    <div class="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-6 sm:p-8">
+      <div class="flex items-center gap-3">
+        <span class="icon-box text-amber-300">
+          <Icon name="alert" class="h-5 w-5" />
+        </span>
+        <h2 class="text-lg font-semibold text-white">{copy.noticeTitle}</h2>
+      </div>
+      <p class="mt-4 text-sm leading-relaxed text-amber-100/90">{copy.noticeText}</p>
+      <p class="mt-3 text-sm leading-relaxed text-slate-400">{copy.noticeExtra}</p>
+      <p class="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-amber-300">{copy.update}</p>
+    </div>
+
+    <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-6 sm:p-8">
+      <SectionHeading eyebrow="Soon" title={copy.topicsTitle} />
+      <ul class="mt-6 space-y-4">
+        {
+          copy.topics.map((topic) => (
+            <li class="flex items-start gap-3">
+              <span class="icon-box mt-0.5 shrink-0">
+                <Icon name={topic.icon} class="h-4 w-4" />
+              </span>
+              <div>
+                <p class="text-sm font-semibold text-white">{topic.title}</p>
+                <p class="mt-1 text-xs leading-relaxed text-slate-400">{topic.text}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max">
+    <div class="max-w-3xl">
+      <h2 class="text-xl font-semibold text-white">{copy.interimTitle}</h2>
+      <p class="mt-3 text-sm leading-relaxed text-slate-400">{copy.interim}</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href={localePath(locale, '/faq')} class="btn-secondary">
+          <Icon name="chat" class="h-4 w-4" />
+          {copy.faq}
+        </a>
+        <a href={localePath(locale, '/legal')} class="btn-secondary">
+          <Icon name="file" class="h-4 w-4" />
+          {copy.docs}
+        </a>
+        <a href={localePath(locale, '/download')} class="btn-ghost">
+          {copy.download}
+          <Icon name="arrow-right" class="h-4 w-4" />
+        </a>
+      </div>
+    </div>
+  </div>
+</section>

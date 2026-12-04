@@ -1,0 +1,15 @@
+---
+import Layout from '@layouts/Layout.astro';
+import LegalVersionsPage from '@components/pages/LegalVersionsPage.astro';
+
+const locale = 'ru' as const;
+---
+
+<Layout
+  title="Версии документов — Cipher Talk"
+  description="Действующие версии правовых документов Cipher Talk, история изменений и порядок фиксации акцепта."
+  locale={locale}
+  path="/legal/versions"
+>
+  <LegalVersionsPage locale={locale} />
+</Layout>

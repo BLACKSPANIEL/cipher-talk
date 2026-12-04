@@ -1,0 +1,15 @@
+---
+import Layout from '@layouts/Layout.astro';
+import LegalIndexPage from '@components/pages/LegalIndexPage.astro';
+
+const locale = 'ru' as const;
+---
+
+<Layout
+  title="Документы — Cipher Talk"
+  description="Политика конфиденциальности, условия использования, cookies, обработка данных, безопасность, хранение и авторские права."
+  locale={locale}
+  path="/legal"
+>
+  <LegalIndexPage locale={locale} />
+</Layout>

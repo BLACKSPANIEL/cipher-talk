@@ -1,0 +1,24 @@
+---
+import Layout from '@layouts/Layout.astro';
+import LegalDocPage from '@components/pages/LegalDocPage.astro';
+import { getLegalDocs } from '@lib/legal';
+
+export function getStaticPaths() {
+  return getLegalDocs('en').map((doc) => ({
+    params: { slug: doc.slug },
+    props: { slug: doc.slug },
+  }));
+}
+
+const { slug } = Astro.props as { slug: string };
+const locale = 'en' as const;
+const doc = getLegalDocs(locale).find((item) => item.slug === slug);
+
+if (!doc) {
+  throw new Error(`Legal document not found: ${slug}`);
+}
+---
+
+<Layout title={`${doc.title} — Cipher Talk`} description={doc.description} locale={locale} path={`/legal/${doc.slug}`}>
+  <LegalDocPage doc={doc} locale={locale} />
+</Layout>

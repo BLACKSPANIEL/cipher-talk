@@ -1,0 +1,222 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import PageHero from '@components/ui/PageHero.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        hero: {
+          eyebrow: 'Планы',
+          title: 'Куда движется Cipher Talk',
+          description:
+            'Это не обязательства и не сроки, а направление развития. Порядок может измениться, если появятся критические ошибки или новые требования безопасности.',
+        },
+        warning:
+          'Планы ниже не являются публичной офертой. Функции могут быть изменены, отложены или отменены. Мы не обещаем даты, если они не указаны явно.',
+        columns: [
+          {
+            label: 'Сейчас',
+            tone: 'active',
+            title: 'Стабильность MVP',
+            text: 'Фокус на том, что уже есть: вход, чаты, история, Realtime и понятные ошибки.',
+            items: [
+              'Исправление ошибок восстановления сессии',
+              'Надёжность слияния истории и Realtime',
+              'Проверка username и профиля',
+              'Документация и прозрачные ограничения',
+            ],
+          },
+          {
+            label: 'Дальше',
+            tone: 'next',
+            title: 'Безопасность и удобство',
+            text: 'Следующий крупный блок: снизить доверие к серверу и закрыть базовые пользовательские сценарии.',
+            items: [
+              'Сквозное шифрование: X3DH, Double Ratchet, AES-256-GCM',
+              'Удаление аккаунта из приложения',
+              'Сброс пароля и управление сессиями',
+              'Release-сборки и подпись Windows-установщика',
+              'Push-уведомления при закрытом приложении',
+            ],
+          },
+          {
+            label: 'Позже',
+            tone: 'later',
+            title: 'Расширение продукта',
+            text: 'Функции, которые имеют смысл после стабилизации ядра и E2E.',
+            items: [
+              'Групповые чаты',
+              'Файлы и изображения',
+              'Голосовые сообщения',
+              'Аудио- и видеозвонки',
+              'Синхронизация непрочитанных между устройствами',
+              'Клиенты для iOS и веба',
+            ],
+          },
+        ],
+        principlesTitle: 'Чего мы не планируем',
+        principles: [
+          'Рекламу и продажу данных',
+          'Встраивание сторонних трекеров',
+          'Обязательную подписку для базовой переписки',
+          'Скрытый сбор контактов и геолокации',
+        ],
+        principlesNote: 'Если это изменится, мы обновим документы до включения функции, а не после.',
+        e2eTitle: 'Почему E2E — следующий этап, а не текущая функция',
+        e2eText:
+          'Сквозное шифрование требует управления ключами, проверки устройств, ротации и защиты от подмены. Нельзя просто «включить шифрование» в MVP без риска потерять историю или создать ложное чувство защищённости. Поэтому сначала стабилизируем базовые сценарии, затем добавим E2E и обновим модель угроз.',
+        docs: 'Модель угроз',
+        changelog: 'Что уже сделано',
+      }
+    : {
+        hero: {
+          eyebrow: 'Roadmap',
+          title: 'Where Cipher Talk is going',
+          description:
+            'This is not a commitment or a schedule, but a direction. The order may change if critical bugs or new security requirements appear.',
+        },
+        warning:
+          'The plans below are not a public offer. Features may be changed, delayed or cancelled. We do not promise dates unless explicitly stated.',
+        columns: [
+          {
+            label: 'Now',
+            tone: 'active',
+            title: 'MVP stability',
+            text: 'Focus on what already exists: sign-in, chats, history, Realtime and clear errors.',
+            items: [
+              'Fixing session restoration bugs',
+              'Reliability of history and Realtime merging',
+              'Username and profile validation',
+              'Documentation and transparent limitations',
+            ],
+          },
+          {
+            label: 'Next',
+            tone: 'next',
+            title: 'Security and usability',
+            text: 'The next major block: reduce trust in the server and close basic user scenarios.',
+            items: [
+              'End-to-end encryption: X3DH, Double Ratchet, AES-256-GCM',
+              'In-app account deletion',
+              'Password reset and session management',
+              'Release builds and Windows installer signing',
+              'Push notifications when the app is closed',
+            ],
+          },
+          {
+            label: 'Later',
+            tone: 'later',
+            title: 'Product expansion',
+            text: 'Features that make sense after the core and E2E are stable.',
+            items: [
+              'Group chats',
+              'Files and images',
+              'Voice messages',
+              'Audio and video calls',
+              'Unread state synced across devices',
+              'iOS and web clients',
+            ],
+          },
+        ],
+        principlesTitle: 'What we do not plan',
+        principles: [
+          'Advertising and selling data',
+          'Embedding third-party trackers',
+          'A mandatory subscription for basic messaging',
+          'Hidden collection of contacts or location',
+        ],
+        principlesNote: 'If this changes, we will update the documents before enabling the feature, not after.',
+        e2eTitle: 'Why E2E is the next stage, not a current feature',
+        e2eText:
+          'End-to-end encryption requires key management, device verification, rotation and protection against substitution. You cannot simply “turn on encryption” in an MVP without risking history loss or creating a false sense of security. So we stabilise the basic scenarios first, then add E2E and update the threat model.',
+        docs: 'Threat model',
+        changelog: 'What is already done',
+      };
+
+const tones: Record<string, string> = {
+  active: 'border-brand-400/30 bg-brand-400/[0.06]',
+  next: 'border-white/10 bg-ink-900/60',
+  later: 'border-white/10 bg-ink-900/40',
+};
+---
+
+<PageHero eyebrow={copy.hero.eyebrow} title={copy.hero.title} description={copy.hero.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max">
+    <div class="rounded-xl border border-amber-400/25 bg-amber-400/[0.05] p-4">
+      <p class="flex items-start gap-2 text-xs leading-relaxed text-amber-100/90">
+        <Icon name="info" class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        {copy.warning}
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-4 lg:grid-cols-3">
+      {
+        copy.columns.map((column) => (
+          <section class:list={['rounded-2xl border p-6', tones[column.tone]]}>
+            <div class="flex items-center justify-between gap-3">
+              <span class:list={['text-xs font-semibold uppercase tracking-[0.16em]', column.tone === 'active' ? 'text-brand-300' : 'text-slate-450']}>
+                {column.label}
+              </span>
+              {column.tone === 'active' && <span class="h-2 w-2 rounded-full bg-brand-400"></span>}
+            </div>
+            <h2 class="mt-3 text-xl font-semibold text-white">{column.title}</h2>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">{column.text}</p>
+            <ul class="mt-5 space-y-2.5">
+              {column.items.map((item) => (
+                <li class="flex items-start gap-2 text-sm text-slate-300">
+                  <Icon name="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-white/5 bg-ink-900/30">
+  <div class="container-max grid gap-10 lg:grid-cols-2">
+    <div>
+      <h2 class="text-2xl font-bold text-white">{copy.e2eTitle}</h2>
+      <p class="mt-4 text-sm leading-relaxed text-slate-400">{copy.e2eText}</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href={localePath(locale, '/threat-model')} class="btn-secondary">
+          <Icon name="shield" class="h-4 w-4" />
+          {copy.docs}
+        </a>
+        <a href={localePath(locale, '/changelog')} class="btn-secondary">
+          <Icon name="clock" class="h-4 w-4" />
+          {copy.changelog}
+        </a>
+      </div>
+    </div>
+    <div class="rounded-2xl border border-white/10 bg-ink-950/60 p-6">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-slate-450">{copy.principlesTitle}</h2>
+      <ul class="mt-4 space-y-3">
+        {
+          copy.principles.map((item) => (
+            <li class="flex items-start gap-2 text-sm text-slate-300">
+              <Icon name="close" class="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-slate-450">{copy.principlesNote}</p>
+    </div>
+  </div>
+</section>
+
+<CTA locale={locale} />

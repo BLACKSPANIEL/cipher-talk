@@ -1,0 +1,163 @@
+---
+import Icon from '@components/ui/Icon.astro';
+import { getLegalDocs, legalCategories } from '@lib/legal';
+import { localePath, site, type Locale } from '@lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const docs = getLegalDocs(locale);
+const categories = legalCategories[locale];
+
+const copy =
+  locale === 'ru'
+    ? {
+        eyebrow: 'Правовая информация',
+        title: 'Документы Cipher Talk',
+        description:
+          'Правила использования, обработка данных, безопасность и порядок решения спорных ситуаций. Все документы относятся к текущей MVP-версии и обновляются вместе с продуктом.',
+        updated: 'Обновлено',
+        read: 'Открыть документ',
+        introTitle: 'С чего начать',
+        intro: [
+          { title: 'Вы новый пользователь', text: 'Начните с Условий использования и Политики конфиденциальности. Они объясняют, что вы получаете и какие данные обрабатываются.' },
+          { title: 'Вас интересует безопасность', text: 'Прочитайте Политику безопасности и Модель угроз. Там прямо описано, чего в MVP пока нет.' },
+          { title: 'Вы хотите удалить данные', text: 'Политика хранения и удаления описывает сроки и порядок запроса.' },
+        ],
+        contactTitle: 'Статус каналов связи',
+        contactText:
+          'Публичные каналы связи откроются до запуска проекта. Подробнее о том, какие обращения будут приниматься, — на странице «Контакты».',
+        support: 'Поддержка',
+        privacy: 'Конфиденциальность',
+        legal: 'Юридические вопросы',
+        version: 'Версия',
+        back: 'На главную',
+        important: 'Важно',
+        importantText:
+          'Cipher Talk — MVP. Сквозного шифрования пока нет, текст сообщений хранится в базе в открытом виде и технически доступен администратору проекта. Подробности — в Политике конфиденциальности и Модели угроз.',
+      }
+    : {
+        eyebrow: 'Legal',
+        title: 'Cipher Talk documents',
+        description:
+          'Rules of use, data processing, security and dispute resolution. All documents describe the current MVP and are updated together with the product.',
+        updated: 'Updated',
+        read: 'Open document',
+        introTitle: 'Where to start',
+        intro: [
+          { title: 'You are a new user', text: 'Start with the Terms of Service and Privacy Policy. They explain what you get and which data is processed.' },
+          { title: 'You care about security', text: 'Read the Security Policy and Threat Model. They state plainly what the MVP does not have yet.' },
+          { title: 'You want to delete data', text: 'The Retention and Deletion Policy describes periods and how to request deletion.' },
+        ],
+        contactTitle: 'Contact channel status',
+        contactText:
+          'Public contact channels will open before the project launch. The Contacts page describes which requests will be accepted.',
+        support: 'Support',
+        privacy: 'Privacy',
+        legal: 'Legal',
+        version: 'Version',
+        back: 'Back home',
+        important: 'Important',
+        importantText:
+          'Cipher Talk is an MVP. There is no end-to-end encryption yet; message text is stored in plaintext in the database and is technically accessible to the project administrator. See the Privacy Policy and Threat Model for details.',
+      };
+
+const order: Array<'core' | 'data' | 'security' | 'legal'> = ['core', 'data', 'security', 'legal'];
+---
+
+<section class="relative overflow-hidden border-b border-white/5">
+  <div class="pointer-events-none absolute inset-0 bg-grid bg-[length:52px_52px] opacity-50"></div>
+  <div class="container-max relative py-16 sm:py-20">
+    <p class="eyebrow">{copy.eyebrow}</p>
+    <h1 class="mt-3 max-w-3xl text-balance text-4xl sm:text-5xl">{copy.title}</h1>
+    <p class="mt-5 max-w-2xl text-base leading-relaxed text-slate-400">{copy.description}</p>
+    <div class="mt-6 flex flex-wrap gap-2">
+      <span class="badge">{copy.updated}: {site.legalUpdated[locale]}</span>
+      <span class="badge">{copy.version}: {site.legalVersion}</span>
+      <a href={localePath(locale, '/threat-model')} class="badge transition hover:border-brand-400/30 hover:text-brand-300">
+        <Icon name="shield" class="h-3.5 w-3.5" />
+        {locale === 'ru' ? 'Модель угроз' : 'Threat model'}
+      </a>
+      <a href={localePath(locale, '/legal/versions')} class="badge transition hover:border-brand-400/30 hover:text-brand-300">
+        <Icon name="clock" class="h-3.5 w-3.5" />
+        {locale === 'ru' ? 'Версии и архив' : 'Versions and archive'}
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="container-max py-12 sm:py-16">
+  <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="space-y-10">
+      {
+        order.map((category) => {
+          const items = docs.filter((doc) => doc.category === category);
+          if (items.length === 0) return null;
+          return (
+            <section>
+              <h2 class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-450">{categories[category]}</h2>
+              <div class="mt-4 divide-y divide-white/10 border-y border-white/10">
+                {items.map((doc) => (
+                  <a
+                    href={localePath(locale, `/legal/${doc.slug}`)}
+                    class="group flex flex-col gap-2 py-5 transition sm:flex-row sm:items-start sm:justify-between sm:gap-8"
+                  >
+                    <div class="min-w-0">
+                      <h3 class="text-base font-semibold text-white group-hover:text-brand-300">{doc.title}</h3>
+                      <p class="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">{doc.description}</p>
+                      <p class="mt-2 text-[11px] text-slate-450">{copy.updated}: {doc.updated} · {copy.version}: {doc.version}</p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-brand-400">
+                      {copy.read}
+                      <Icon name="arrow-right" class="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          );
+        })
+      }
+    </div>
+
+    <aside class="space-y-6">
+      <div class="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-5">
+        <div class="flex items-center gap-2 text-amber-200">
+          <Icon name="alert" class="h-4 w-4" />
+          <p class="text-xs font-semibold uppercase tracking-[0.14em]">{copy.important}</p>
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-slate-300">{copy.importantText}</p>
+      </div>
+
+      <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-5">
+        <h2 class="text-sm font-semibold text-white">{copy.introTitle}</h2>
+        <ul class="mt-4 space-y-4">
+          {
+            copy.intro.map((item) => (
+              <li>
+                <p class="text-xs font-semibold text-brand-300">{item.title}</p>
+                <p class="mt-1 text-xs leading-relaxed text-slate-400">{item.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-5">
+        <h2 class="text-sm font-semibold text-white">{copy.contactTitle}</h2>
+        <p class="mt-2 text-xs leading-relaxed text-slate-400">{copy.contactText}</p>
+        <a href={localePath(locale, '/contacts')} class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-400">
+          {copy.contactTitle}
+          <Icon name="arrow-right" class="h-3.5 w-3.5" />
+        </a>
+      </div>
+
+      <a href={localePath(locale, '/')} class="link-arrow">
+        <Icon name="arrow-right" class="h-4 w-4 rotate-180" />
+        {copy.back}
+      </a>
+    </aside>
+  </div>
+</div>
