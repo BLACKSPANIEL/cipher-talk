@@ -622,7 +622,6 @@ import Icon from '@components/ui/Icon.astro';
   const loginSubmit = $<HTMLButtonElement>('login-submit');
 
   let currentUserId: string | null = null;
-  let currentProfile: { username: string | null } | null = null;
   let notices: Announcement[] = [];
   let users: AdminUser[] = [];
   let editingId: string | null = null;
@@ -666,12 +665,6 @@ import Icon from '@components/ui/Icon.astro';
 
   function hideAlert(): void {
     alertEl?.classList.add('hidden');
-  }
-
-  function showLoading(): void {
-    loadingEl?.classList.remove('hidden');
-    authEl?.classList.add('hidden');
-    panelEl?.classList.add('hidden');
   }
 
   function showAuth(message?: string): void {
@@ -761,7 +754,6 @@ import Icon from '@components/ui/Icon.astro';
     }
 
     currentUserId = user.id;
-    currentProfile = { username: data.username ?? null };
 
     const nameEl = $('admin-name');
     const emailEl = $('admin-email');
@@ -1110,7 +1102,6 @@ import Icon from '@components/ui/Icon.astro';
   async function signOut(): Promise<void> {
     await supabase.auth.signOut();
     currentUserId = null;
-    currentProfile = null;
     notices = [];
     users = [];
     editingId = null;
