@@ -39,14 +39,19 @@ Pages или любой nginx. Для Vercel достаточно framework pres
 
 ### 1. Vercel через Git (основной)
 
-1. Залейте репозиторий на GitHub/GitLab.
-2. В Vercel: **Add New → Project → Import**.
-3. **Root Directory** — `apps/site`.
-4. Framework Preset — **Astro**; Build Command — `npm run build`;
+Готовый отдельный репозиторий сайта:
+<https://github.com/BLACKSPANIEL/cipher-talk-site>. В нём лежит содержимое
+`apps/site` в корне, поэтому Root Directory менять не нужно.
+
+1. Откройте <https://vercel.com/new/clone?repository-url=https://github.com/BLACKSPANIEL/cipher-talk-site>.
+2. Framework Preset — **Astro**; Build Command — `npm run build`;
    Output Directory — `dist`.
-5. Environment Variables (необязательно, есть публичный fallback):
+3. Environment Variables (необязательно, есть публичный fallback):
    `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_SITE_URL`
    (например, `https://cipher-talk.vercel.app` — попадёт в canonical и sitemap).
+
+Если импортируется основной репозиторий, укажите **Root Directory** —
+`apps/site` и те же команды.
 
 `service_role` key в переменные сайта не добавляйте: он обходит RLS.
 
