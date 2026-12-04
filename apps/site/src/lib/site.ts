@@ -3,12 +3,14 @@ export type Locale = 'ru' | 'en';
 /**
  * Единая точка с метаданными проекта и контактами.
  *
- * Перед публикацией замените адреса на реальные: сейчас это шаблонные
- * адреса домена, указанного в astro.config.mjs.
+ * Адрес сайта можно переопределить через PUBLIC_SITE_URL на хостинге.
+ * По умолчанию используется основной домен из astro.config.mjs.
  */
+const envUrl = (import.meta.env.PUBLIC_SITE_URL ?? '').trim().replace(/\/+$/, '');
+
 export const site = {
   name: 'Cipher Talk',
-  url: 'https://ciphertalk.app',
+  url: envUrl || 'https://ciphertalk.app',
   tagline: {
     ru: 'Твои разговоры. Только твои.',
     en: 'Your conversations. Yours alone.',

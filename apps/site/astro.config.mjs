@@ -5,8 +5,12 @@ import sitemap from '@astrojs/sitemap';
 // Старые адреса и страница 404 не должны попадать в карту сайта.
 const excludedPaths = new Set(['/admin/', '/privacy/', '/terms/', '/en/privacy/', '/en/terms/', '/404/']);
 
+// Адрес можно переопределить на хостинге: удобно для preview-домена
+// Vercel/Cloudflare, пока основной домен ещё не подключён.
+const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://ciphertalk.app').replace(/\/+$/, '');
+
 export default defineConfig({
-  site: 'https://ciphertalk.app',
+  site: siteUrl,
   trailingSlash: 'always',
   integrations: [
     tailwind(),

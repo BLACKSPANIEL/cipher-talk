@@ -45,7 +45,8 @@ Pages или любой nginx. Для Vercel достаточно framework pres
 4. Framework Preset — **Astro**; Build Command — `npm run build`;
    Output Directory — `dist`.
 5. Environment Variables (необязательно, есть публичный fallback):
-   `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`.
+   `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_SITE_URL`
+   (например, `https://cipher-talk.vercel.app` — попадёт в canonical и sitemap).
 
 `service_role` key в переменные сайта не добавляйте: он обходит RLS.
 
@@ -60,9 +61,9 @@ Pages или любой nginx. Для Vercel достаточно framework pres
   папку `dist`. Самый быстрый способ показать сайт без репозитория.
 - **Любой nginx/хостинг:** загрузите содержимое `dist/` по FTP/SFTP.
 
-После смены домена обновите `site.url` в `src/lib/site.ts` и
-`site` в `astro.config.mjs`, чтобы sitemap и canonical ссылались на новый
-адрес.
+После смены домена задайте `PUBLIC_SITE_URL` в настройках хостинга (или
+поправьте `site.url` в `src/lib/site.ts` и `site` в `astro.config.mjs`),
+чтобы sitemap и canonical ссылались на новый адрес.
 
 ## Панель администрирования
 
