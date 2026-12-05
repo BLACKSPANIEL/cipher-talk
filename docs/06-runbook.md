@@ -119,6 +119,40 @@ Role rules:
 | `moderator` | yes | no | no |
 | `user` | no | no | no |
 
+### Auth URLs and SMTP
+
+In the hosted dashboard open **Authentication → URL Configuration**:
+
+- **Site URL** — `https://cipher-talk-site.vercel.app`;
+- **Redirect URLs** — `https://cipher-talk-site.vercel.app/**` (and the custom
+  domain later, e.g. `https://ciphertalk.app/**`).
+
+Without this, confirmation and password-reset links point at
+`http://localhost:3000`.
+
+For real email delivery open **Authentication → SMTP Settings** and use a
+transactional provider. Keep **Confirm email** enabled; do not switch to
+`mailer_autoconfirm` in production.
+
+Resend example:
+
+| Field | Value |
+|---|---|
+| Host | `smtp.resend.com` |
+| Port | `465` (SSL) or `587` (STARTTLS) |
+| Username | `resend` |
+| Password | Resend API key |
+| Sender email | verified domain address, e.g. `no-reply@ciphertalk.app` |
+| Sender name | `Cipher Talk` |
+
+Brevo example: `smtp-relay.brevo.com`, port `587`, SMTP login and SMTP key
+from the Brevo panel. The sender domain must be verified with the provider
+(SPF/DKIM), otherwise messages land in spam.
+
+The built-in Supabase mailer is rate-limited (a few messages per hour) and is
+only suitable for smoke tests. Check the limit under **Authentication → Rate
+Limits** before opening registration.
+
 ## 5. Edge Functions
 
 ```powershell
