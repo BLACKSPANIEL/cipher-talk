@@ -61,6 +61,23 @@ just functions-serve          # Edge Functions locally
 - Apply locally with `supabase db reset`; to a linked project with
   `supabase db push`.
 
+### Repairing a legacy hosted schema
+
+Two bootstrap migrations make the project self-healing when the hosted
+database predates migration tracking:
+
+- `20261120000000_legacy_public_reset.sql` — triggers only if
+  `public.profiles` exists without `display_name` and `public.accounts` is
+  missing. It saves the old profile rows to `private.legacy_profiles`, drops
+  the legacy `public` schema and recreates it empty.
+- `20261205000000_legacy_profiles_backfill.sql` — restores usernames, tiers
+  and `is_admin`, creates profiles for existing `auth.users`, promotes
+  `black_spaniel` to `ga` and removes the backup table.
+
+On a clean or already migrated database both are no-ops. The hosted project
+`xaxqaubpqotzijdmfeol` was repaired by them through the Supabase GitHub
+integration; a manual reset via SQL Editor is no longer needed.
+
 ### Admin panel and announcements
 
 Two migrations implement the panel:

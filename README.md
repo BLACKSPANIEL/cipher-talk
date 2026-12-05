@@ -11,7 +11,8 @@ enabled in the clients yet.
 - **Desktop** — Rust + Tauri 2, Svelte 5 + TypeScript.
 - **Crypto** — `cipher-core` (Rust): X3DH + Double Ratchet, sender keys, file
   encryption. Android uses UniFFI bindings to the same crate.
-- **Site** — Astro static export on Vercel.
+- **Site** — Astro static export on Vercel:
+  <https://cipher-talk-site.vercel.app>.
 
 ## Status
 
@@ -28,7 +29,7 @@ enabled in the clients yet.
 | 7 | 1:1 audio calls | ⏳ |
 | 8 | Android client | ✅ debug MVP APK |
 | 9 | Desktop client (Tauri 2) | ✅ debug EXE |
-| 10 | Site on Vercel | ✅ built; deploy pending |
+| 10 | Site on Vercel | ✅ live at cipher-talk-site.vercel.app |
 | 11 | Hardening and release | ⏳ |
 
 Service announcements and the admin panel (web `/admin` + desktop screen)

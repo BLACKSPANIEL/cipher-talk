@@ -6,6 +6,10 @@
 данных, cookies, DPA, допустимое использование, безопасность, хранение,
 авторские права, претензии, модерацию и реестр версий документов.
 
+Рабочий адрес: <https://cipher-talk-site.vercel.app>. Каждый пуш в `main`
+репозитория сайта запускает production-сборку; canonical, OG-ссылки и
+sitemap берут адрес из `PUBLIC_SITE_URL`, заданного в Vercel.
+
 ## Требования
 
 - Node.js 20+ (проверено на 26)
@@ -39,19 +43,19 @@ Pages или любой nginx. Для Vercel достаточно framework pres
 
 ### 1. Vercel через Git (основной)
 
-Готовый отдельный репозиторий сайта:
+Проект `cipher-talk-site` уже создан и подключён к репозиторию
 <https://github.com/BLACKSPANIEL/cipher-talk-site>. В нём лежит содержимое
-`apps/site` в корне, поэтому Root Directory менять не нужно.
+`apps/site` в корне, поэтому Root Directory менять не нужно. Production-ветка —
+`main`, Framework Preset — **Astro**.
 
-1. Откройте <https://vercel.com/new/clone?repository-url=https://github.com/BLACKSPANIEL/cipher-talk-site>.
-2. Framework Preset — **Astro**; Build Command — `npm run build`;
-   Output Directory — `dist`.
-3. Environment Variables (необязательно, есть публичный fallback):
-   `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_SITE_URL`
-   (например, `https://cipher-talk.vercel.app` — попадёт в canonical и sitemap).
+Переменные окружения проекта: `PUBLIC_SITE_URL`
+(`https://cipher-talk-site.vercel.app`), при необходимости
+`PUBLIC_SUPABASE_URL` и `PUBLIC_SUPABASE_ANON_KEY` (у обоих есть публичный
+fallback в `src/lib`).
 
 Если импортируется основной репозиторий, укажите **Root Directory** —
-`apps/site` и те же команды.
+`apps/site` и те же команды. Проект `cipher-talk` в Vercel уже настроен так
+и собирает копию сайта из `master`.
 
 `service_role` key в переменные сайта не добавляйте: он обходит RLS.
 
