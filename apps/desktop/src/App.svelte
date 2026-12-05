@@ -199,7 +199,8 @@
           <p class="subtitle">Приложение не нашло ключи Supabase.</p>
 
           <p class="muted">
-            Создайте файл <strong>apps/desktop/.env</strong> рядом с package.json:
+            Для сборки из исходников создайте файл
+            <strong>apps/desktop/.env</strong> рядом с package.json:
           </p>
 
           <pre class="config-hint">SUPABASE_URL=https://ваш-проект.supabase.co
@@ -207,7 +208,9 @@ SUPABASE_ANON_KEY=ваш-anon-key</pre>
 
           <p class="muted" style="margin-top:14px">
             Ключи лежат в Supabase Dashboard → Project Settings → API.
-            После сохранения перезапустите приложение.
+            Готовый EXE уже содержит публичные ключи; собственный
+            <strong>.env</strong> рядом с EXE или в
+            <strong>%APPDATA%\CipherTalk</strong> переопределяет их.
           </p>
 
           {#if $config.message}
