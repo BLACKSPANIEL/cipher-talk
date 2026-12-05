@@ -112,12 +112,16 @@ Role rules:
 
 | Role | Read panel | Write notices | Manage users |
 |---|---|---|---|
-| `ga` | yes | yes | everyone except own row |
+| `ga` | yes | yes | everyone; own role is fixed, own tier is editable |
 | `zga` | yes | yes | lower ranks only |
 | `senior_admin` | yes | yes | lower ranks only |
 | `admin` | yes | yes | lower ranks only |
 | `moderator` | yes | no | no |
 | `user` | no | no | no |
+
+The interface shows the tiers as `Бесплатный / Плюс / Элита`; the database
+values stay `free / plus / elite`. A chief administrator can change their own
+tier from the panel, but nobody can change their own role.
 
 ### Auth URLs and SMTP
 

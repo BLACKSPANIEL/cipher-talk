@@ -326,6 +326,19 @@ set role authenticated;
 set request.jwt.claims =
     '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
+-- ГА может менять себе тариф, но роль остаётся прежней.
+update public.profiles
+set role = 'user', tier = 'elite'
+where id = '00000000-0000-0000-0000-0000000000a1';
+
+select pg_temp.assert_eq(
+    (select count(*) from public.profiles
+     where id = '00000000-0000-0000-0000-0000000000a1'
+       and role = 'ga' and tier = 'elite' and is_admin),
+    1,
+    'profiles: GA can change own tier but not own role'
+);
+
 select pg_temp.assert_eq((select count(*) from public.announcements), 3,
     'announcements: GA sees drafts and expired notices');
 

@@ -19,7 +19,7 @@
   ];
   const KIND_LABEL = Object.fromEntries(KINDS.map((item) => [item.value, item.label]));
   const TIERS = ['free', 'plus', 'elite'];
-  const TIER_LABEL = { free: 'Free', plus: 'Plus', elite: 'Elite' };
+  const TIER_LABEL = { free: 'Бесплатный', plus: 'Плюс', elite: 'Элита' };
   const ROLES = ['user', 'moderator', 'admin', 'senior_admin', 'zga', 'ga'];
   const ROLE_LABEL = {
     user: 'Пользователь',
@@ -39,9 +39,16 @@
     return user.role ?? (user.is_admin ? 'admin' : 'user');
   }
 
-  function canManage(user) {
+  function canChangeRole(user) {
     if (user.id === $profile?.id) return false;
     const actor = roleRank($profile?.role ?? ($profile?.is_admin ? 'admin' : 'user'));
+    return actor >= 5 || roleRank(roleOf(user)) < actor;
+  }
+
+  // Свой тариф может менять только ГА; остальным себе тариф недоступен.
+  function canChangeTier(user) {
+    const actor = roleRank($profile?.role ?? ($profile?.is_admin ? 'admin' : 'user'));
+    if (user.id === $profile?.id) return actor >= 5;
     return actor >= 5 || roleRank(roleOf(user)) < actor;
   }
 
@@ -427,7 +434,7 @@
                 class="tier-select"
                 value={roleOf(user)}
                 on:change={(event) => updateRole(user, event.currentTarget.value)}
-                disabled={!canManage(user)}
+                disabled={!canChangeRole(user)}
                 title={user.id === $profile?.id ? 'Свою роль менять нельзя' : 'Роль'}
               >
                 {#each ROLES as role}
@@ -438,8 +445,8 @@
                 class="tier-select"
                 value={user.tier ?? 'free'}
                 on:change={(event) => updateTier(user, event.currentTarget.value)}
-                disabled={!canManage(user)}
-                title={user.id === $profile?.id ? 'Свой тариф менять нельзя' : 'Тариф'}
+                disabled={!canChangeTier(user)}
+                title={user.id === $profile?.id ? 'Свой тариф может менять только ГА' : 'Тариф'}
               >
                 {#each TIERS as tier}
                   <option value={tier}>{TIER_LABEL[tier]}</option>

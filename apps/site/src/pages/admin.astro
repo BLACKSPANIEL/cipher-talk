@@ -15,56 +15,50 @@ import Icon from '@components/ui/Icon.astro';
   path="/admin"
   noindex
 >
-  <section class="section-tight border-b border-white/5">
-    <div class="container-max">
-      <div class="flex flex-wrap items-end justify-between gap-4">
+  <div class="adm-page">
+    <section class="container-max adm-shell">
+      <header class="adm-heading">
         <div>
-          <p class="eyebrow">Служебный доступ</p>
-          <h1 class="mt-2 text-3xl sm:text-4xl">Администрирование</h1>
-          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
-            Объявления о технических работах и обновлениях, роли пользователей и
-            сводка по проекту. Доступ проверяется на сервере по иерархии ролей:
-            <code class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-brand-300">profiles.role</code>.
+          <p class="adm-eyebrow">Cipher Talk · служебный доступ</p>
+          <h1 class="adm-title">Панель управления</h1>
+          <p class="adm-subtitle">
+            Объявления, роли и метрики проекта. Доступ проверяется на сервере по
+            <code>profiles.role</code>, поэтому панель не откроется без прав
+            администратора.
           </p>
         </div>
-        <span class="badge">
-          <Icon name="shield" class="h-4 w-4 text-brand-400" />
-          RLS · ГА / ЗГА / админы
+        <span class="adm-secure">
+          <Icon name="shield" class="h-4 w-4" />
+          RLS включён
         </span>
-      </div>
-    </div>
-  </section>
+      </header>
 
-  <section class="section-tight">
-    <div class="container-max max-w-5xl">
       <!-- Проверка сессии -->
-      <div id="admin-loading" class="card flex items-center gap-3">
-        <span class="admin-spinner" aria-hidden="true"></span>
+      <div id="admin-loading" class="adm-loading">
+        <span class="adm-spinner" aria-hidden="true"></span>
         <div>
-          <p class="text-sm font-semibold text-white">Проверяем доступ</p>
+          <p class="font-semibold text-white">Проверяем доступ</p>
           <p class="text-xs text-slate-400">Загружаем сессию и профиль…</p>
         </div>
       </div>
 
       <!-- Вход -->
-      <div id="admin-auth" class="mx-auto hidden max-w-md">
-        <div class="card">
-          <div class="flex items-center gap-3">
-            <span class="icon-box">
-              <Icon name="shield" class="h-5 w-5" />
-            </span>
+      <div id="admin-auth" class="adm-auth hidden">
+        <div class="adm-auth-card">
+          <div class="adm-auth-head">
+            <span class="adm-brand-mark">C</span>
             <div>
-              <h2 class="text-lg">Вход в панель</h2>
-              <p class="text-xs text-slate-400">Только для администраторов проекта</p>
+              <h2>Вход в панель</h2>
+              <p>Только для администраторов проекта</p>
             </div>
           </div>
 
           <form id="login-form" class="mt-6 space-y-4" novalidate>
-            <label class="admin-field">
+            <label class="adm-field">
               <span>Email</span>
               <input
                 id="login-email"
-                class="admin-input"
+                class="adm-input"
                 type="email"
                 autocomplete="username"
                 placeholder="admin@example.com"
@@ -72,11 +66,11 @@ import Icon from '@components/ui/Icon.astro';
               />
             </label>
 
-            <label class="admin-field">
+            <label class="adm-field">
               <span>Пароль</span>
               <input
                 id="login-password"
-                class="admin-input"
+                class="adm-input"
                 type="password"
                 autocomplete="current-password"
                 placeholder="••••••••"
@@ -84,14 +78,14 @@ import Icon from '@components/ui/Icon.astro';
               />
             </label>
 
-            <p id="login-error" class="admin-alert admin-alert-error hidden" role="alert"></p>
+            <p id="login-error" class="adm-alert adm-alert-error hidden" role="alert"></p>
 
-            <button id="login-submit" class="btn-primary w-full" type="submit">
+            <button id="login-submit" class="adm-btn adm-btn-primary w-full" type="submit">
               Войти
             </button>
           </form>
 
-          <p class="mt-5 text-xs leading-relaxed text-slate-500">
+          <p class="adm-auth-note">
             Это та же учётная запись, что и в приложениях. Права администратора
             выдаются в профиле; без них панель не откроется, даже если знать адрес.
           </p>
@@ -99,487 +93,1219 @@ import Icon from '@components/ui/Icon.astro';
       </div>
 
       <!-- Панель -->
-      <div id="admin-panel" class="hidden">
-        <div class="card mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <span id="admin-avatar" class="icon-box font-bold text-brand-300">A</span>
-            <div class="min-w-0">
-              <p id="admin-name" class="truncate text-sm font-semibold text-white">@admin</p>
-              <p id="admin-email" class="truncate text-xs text-slate-400"></p>
+      <div id="admin-panel" class="adm-layout hidden">
+        <aside class="adm-sidebar">
+          <div class="adm-sidebar-brand">
+            <span class="adm-brand-mark">C</span>
+            <div>
+              <strong>Cipher Talk</strong>
+              <span>Администрирование</span>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button id="admin-refresh" class="btn-secondary btn-sm" type="button">
-              <Icon name="wifi" class="h-4 w-4" />
+
+          <div class="adm-account">
+            <span id="admin-avatar" class="adm-avatar">A</span>
+            <div class="min-w-0">
+              <p id="admin-name" class="adm-account-name">@admin</p>
+              <p id="admin-email" class="adm-account-mail"></p>
+              <span id="admin-role-badge" class="adm-chip role-user">Пользователь</span>
+            </div>
+          </div>
+
+          <nav class="adm-nav" role="tablist" aria-label="Разделы панели">
+            <button class="adm-nav-btn is-active" data-tab="overview" type="button" role="tab" aria-selected="true">
+              <Icon name="layers" class="h-4 w-4" />
+              Обзор
+            </button>
+            <button class="adm-nav-btn" data-tab="announcements" type="button" role="tab" aria-selected="false">
+              <Icon name="mail" class="h-4 w-4" />
+              Объявления
+            </button>
+            <button class="adm-nav-btn" data-tab="users" type="button" role="tab" aria-selected="false">
+              <Icon name="users" class="h-4 w-4" />
+              Пользователи
+            </button>
+          </nav>
+
+          <div class="adm-sidebar-foot">
+            <button id="admin-refresh" class="adm-btn adm-btn-ghost adm-btn-sm" type="button">
+              <Icon name="wifi" class="h-3.5 w-3.5" />
               Обновить
             </button>
-            <button id="admin-signout" class="btn-ghost btn-sm" type="button">Выйти</button>
+            <button id="admin-signout" class="adm-btn adm-btn-ghost adm-btn-sm" type="button">
+              <Icon name="external" class="h-3.5 w-3.5" />
+              Выйти
+            </button>
           </div>
-        </div>
+        </aside>
 
-        <p id="admin-alert" class="admin-alert hidden" role="status"></p>
-
-        <div class="admin-tabs" role="tablist" aria-label="Разделы панели">
-          <button class="admin-tab is-active" data-tab="overview" type="button" role="tab" aria-selected="true">
-            Обзор
-          </button>
-          <button class="admin-tab" data-tab="announcements" type="button" role="tab" aria-selected="false">
-            Объявления
-          </button>
-          <button class="admin-tab" data-tab="users" type="button" role="tab" aria-selected="false">
-            Пользователи
-          </button>
-        </div>
-
-        <!-- Обзор -->
-        <div id="tab-overview" role="tabpanel">
-          <div id="metrics-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
-          <div class="card mt-4 flex items-start gap-3 text-sm leading-relaxed text-slate-400">
-            <Icon name="lock" class="mt-0.5 h-5 w-5 flex-none text-brand-400" />
-            <p>
-              Клиенты показывают активные объявления полосой сверху и на экране
-              «Обновления». Черновики и истёкшие записи видны только здесь.
-              Изменение тарифов и ролей сразу применяется на сервере.
-            </p>
-          </div>
-        </div>
-
-        <!-- Объявления -->
-        <div id="tab-announcements" class="hidden" role="tabpanel">
-          <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <section class="card">
-              <h2 id="notice-form-title" class="text-lg">Новое объявление</h2>
-              <p class="mt-1 text-xs text-slate-400">
-                Заголовок и текст увидят пользователи в клиентах.
+        <div class="adm-content">
+          <div class="adm-content-head">
+            <div>
+              <p id="adm-page-kicker" class="adm-content-kicker">Сводка</p>
+              <h2 id="adm-page-title">Обзор проекта</h2>
+              <p id="adm-page-hint" class="adm-content-hint">
+                Ключевые показатели, состав команды и последние объявления.
               </p>
+            </div>
+          </div>
 
-              <form id="notice-form" class="mt-4 space-y-4" novalidate>
-                <label class="admin-field">
-                  <span>Заголовок</span>
-                  <input id="notice-title" class="admin-input" maxlength="160" required />
-                </label>
+          <p id="admin-alert" class="adm-alert hidden" role="status"></p>
 
-                <label class="admin-field">
-                  <span>Текст</span>
-                  <textarea id="notice-body" class="admin-input" rows="4" maxlength="8000" required></textarea>
-                </label>
+          <!-- Обзор -->
+          <div id="tab-overview" role="tabpanel">
+            <div class="adm-metrics">
+              <article class="adm-metric">
+                <span class="adm-metric-icon"><Icon name="users" class="h-4 w-4" /></span>
+                <span class="adm-metric-label">Пользователи</span>
+                <strong id="metric-users">—</strong>
+                <span class="adm-metric-note">всего аккаунтов</span>
+              </article>
+              <article class="adm-metric">
+                <span class="adm-metric-icon"><Icon name="shield" class="h-4 w-4" /></span>
+                <span class="adm-metric-label">Команда</span>
+                <strong id="metric-staff">—</strong>
+                <span class="adm-metric-note">роль выше пользователя</span>
+              </article>
+              <article class="adm-metric">
+                <span class="adm-metric-icon"><Icon name="chat" class="h-4 w-4" /></span>
+                <span class="adm-metric-label">Чаты</span>
+                <strong id="metric-conversations">—</strong>
+                <span class="adm-metric-note">диалоги и группы</span>
+              </article>
+              <article class="adm-metric">
+                <span class="adm-metric-icon"><Icon name="mail" class="h-4 w-4" /></span>
+                <span class="adm-metric-label">Сообщения</span>
+                <strong id="metric-messages">—</strong>
+                <span class="adm-metric-note">всего отправлено</span>
+              </article>
+              <article class="adm-metric">
+                <span class="adm-metric-icon"><Icon name="sparkles" class="h-4 w-4" /></span>
+                <span class="adm-metric-label">Объявления</span>
+                <strong id="metric-notices">—</strong>
+                <span class="adm-metric-note">активны сейчас</span>
+              </article>
+            </div>
 
-                <div class="grid grid-cols-2 gap-3">
-                  <label class="admin-field">
-                    <span>Тип</span>
-                    <select id="notice-kind" class="admin-input">
-                      <option value="info">Новость</option>
-                      <option value="update">Обновление</option>
-                      <option value="maintenance">Тех. работы</option>
-                      <option value="incident">Инцидент</option>
-                    </select>
-                  </label>
+            <div class="adm-split">
+              <section class="adm-card">
+                <div class="adm-card-head">
+                  <div>
+                    <h3>Состав команды</h3>
+                    <p>Распределение по ролям, от ГА до модераторов.</p>
+                  </div>
+                  <span id="staff-count" class="adm-badge">0</span>
+                </div>
+                <div id="staff-list" class="adm-staff-list"></div>
+              </section>
 
-                  <label class="admin-check">
-                    <input id="notice-active" type="checkbox" checked />
-                    <span>Активно</span>
-                  </label>
+              <section class="adm-card">
+                <div class="adm-card-head">
+                  <div>
+                    <h3>Последние объявления</h3>
+                    <p>Что сейчас видят пользователи в клиентах.</p>
+                  </div>
+                  <button class="adm-text-link" type="button" data-goto="announcements">
+                    Все
+                  </button>
+                </div>
+                <div id="overview-notices" class="adm-mini-list"></div>
+              </section>
+            </div>
+
+            <div class="adm-note">
+              <Icon name="lock" class="h-4 w-4" />
+              <p>
+                Клиенты показывают активные объявления полосой сверху и на экране
+                «Обновления». Черновики и истёкшие записи видны только здесь.
+                Изменение тарифов и ролей сразу применяется на сервере.
+              </p>
+            </div>
+          </div>
+
+          <!-- Объявления -->
+          <div id="tab-announcements" class="hidden" role="tabpanel">
+            <div class="adm-split-wide">
+              <section class="adm-card">
+                <div class="adm-card-head">
+                  <div>
+                    <h3 id="notice-form-title">Новое объявление</h3>
+                    <p>Заголовок и текст увидят пользователи в клиентах.</p>
+                  </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
-                  <label class="admin-field">
-                    <span>Начало</span>
-                    <input id="notice-start" class="admin-input" type="datetime-local" />
+                <form id="notice-form" class="space-y-4" novalidate>
+                  <label class="adm-field">
+                    <span>Заголовок</span>
+                    <input id="notice-title" class="adm-input" maxlength="160" required />
                   </label>
-                  <label class="admin-field">
-                    <span>Конец (необязательно)</span>
-                    <input id="notice-end" class="admin-input" type="datetime-local" />
+
+                  <label class="adm-field">
+                    <span>Текст</span>
+                    <textarea id="notice-body" class="adm-input" rows="5" maxlength="8000" required></textarea>
                   </label>
-                </div>
 
-                <div class="flex items-center justify-end gap-2">
-                  <button id="notice-cancel" class="btn-ghost btn-sm hidden" type="button">Отмена</button>
-                  <button id="notice-submit" class="btn-primary btn-sm" type="submit">Опубликовать</button>
-                </div>
-              </form>
-            </section>
+                  <div class="adm-form-row">
+                    <label class="adm-field">
+                      <span>Тип</span>
+                      <select id="notice-kind" class="adm-input">
+                        <option value="info">Новость</option>
+                        <option value="update">Обновление</option>
+                        <option value="maintenance">Тех. работы</option>
+                        <option value="incident">Инцидент</option>
+                      </select>
+                    </label>
 
-            <section class="card">
-              <div class="flex items-center justify-between gap-3">
-                <h2 class="text-lg">Все объявления</h2>
-                <span id="notice-count" class="badge">0</span>
+                    <label class="adm-check">
+                      <input id="notice-active" type="checkbox" checked />
+                      <span>Активно</span>
+                    </label>
+                  </div>
+
+                  <div class="adm-form-row">
+                    <label class="adm-field">
+                      <span>Начало</span>
+                      <input id="notice-start" class="adm-input" type="datetime-local" />
+                    </label>
+                    <label class="adm-field">
+                      <span>Конец (необязательно)</span>
+                      <input id="notice-end" class="adm-input" type="datetime-local" />
+                    </label>
+                  </div>
+
+                  <div class="adm-form-actions">
+                    <button id="notice-cancel" class="adm-btn adm-btn-ghost adm-btn-sm hidden" type="button">
+                      Отмена
+                    </button>
+                    <button id="notice-submit" class="adm-btn adm-btn-primary adm-btn-sm" type="submit">
+                      Опубликовать
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="adm-card">
+                <div class="adm-card-head">
+                  <div>
+                    <h3>Все объявления</h3>
+                    <p>Активные, запланированные и выключенные записи.</p>
+                  </div>
+                  <span id="notice-count" class="adm-badge">0</span>
+                </div>
+                <div id="notice-list" class="adm-notice-list"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Пользователи -->
+          <div id="tab-users" class="hidden" role="tabpanel">
+            <section class="adm-card">
+              <div class="adm-card-head adm-card-head-wrap">
+                <div>
+                  <h3>Пользователи</h3>
+                  <p>Роли и тарифы применяются сразу после изменения.</p>
+                </div>
+                <div class="adm-user-tools">
+                  <span id="user-count" class="adm-badge">0</span>
+                  <input
+                    id="user-search"
+                    class="adm-input adm-search"
+                    type="search"
+                    placeholder="Поиск по имени или username"
+                    autocomplete="off"
+                  />
+                </div>
               </div>
-              <div id="notice-list" class="mt-4 space-y-3"></div>
+              <div id="user-list" class="adm-user-list"></div>
             </section>
           </div>
-        </div>
-
-        <!-- Пользователи -->
-        <div id="tab-users" class="hidden" role="tabpanel">
-          <section class="card">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <h2 class="text-lg">Пользователи</h2>
-                <span id="user-count" class="badge">0</span>
-              </div>
-              <input
-                id="user-search"
-                class="admin-input max-w-xs"
-                type="search"
-                placeholder="Поиск по username"
-                autocomplete="off"
-              />
-            </div>
-            <div id="user-list" class="mt-4 space-y-2"></div>
-          </section>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </Layout>
 
 <style is:global>
-  .admin-field {
+  .adm-page {
+    position: relative;
+    padding: 28px 0 72px;
+  }
+
+  /* Панель задаёт свои display-правила, поэтому hidden должен побеждать. */
+  .adm-page .hidden {
+    display: none !important;
+  }
+
+  .adm-page::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(600px 260px at 8% -6%, rgba(74, 222, 128, 0.11), transparent 70%),
+      radial-gradient(520px 240px at 96% 4%, rgba(56, 189, 248, 0.07), transparent 70%);
+    pointer-events: none;
+  }
+
+  .adm-shell {
+    max-width: 1220px;
+  }
+
+  .adm-heading {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+
+  .adm-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: #4ade80;
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    font-weight: 700;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #9fb0be;
   }
 
-  .admin-field > span {
-    padding-left: 2px;
+  .adm-eyebrow::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.14);
   }
 
-  .admin-input {
-    width: 100%;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.04);
-    padding: 10px 12px;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 400;
-    letter-spacing: normal;
-    text-transform: none;
-    outline: none;
-    transition: border-color 0.16s ease, background 0.16s ease;
+  .adm-title {
+    margin-top: 10px;
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
   }
 
-  .admin-input::placeholder {
-    color: #64748b;
+  .adm-subtitle {
+    margin-top: 10px;
+    max-width: 680px;
+    color: #8fa2b2;
+    font-size: 13.5px;
+    line-height: 1.65;
   }
 
-  .admin-input:focus {
-    border-color: rgba(74, 222, 128, 0.6);
-    background: rgba(255, 255, 255, 0.06);
+  .adm-subtitle code {
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 2px 6px;
+    color: #a7f3c4;
+    font-size: 12px;
   }
 
-  .admin-input:disabled {
-    opacity: 0.55;
+  .adm-secure {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid rgba(74, 222, 128, 0.28);
+    border-radius: 999px;
+    background: rgba(74, 222, 128, 0.08);
+    padding: 8px 14px;
+    color: #a7f3c4;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 
-  textarea.admin-input {
-    resize: vertical;
-    min-height: 96px;
-    line-height: 1.5;
-  }
-
-  .admin-check {
+  .adm-loading {
     display: flex;
     align-items: center;
-    gap: 8px;
-    align-self: end;
-    padding: 11px 2px;
-    color: #9fb0be;
-    font-size: 13px;
-    font-weight: 500;
+    gap: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    background: rgba(17, 24, 32, 0.75);
+    padding: 22px;
   }
 
-  .admin-check input {
-    width: 16px;
-    height: 16px;
-    accent-color: #4ade80;
-  }
+  /* ------------------------------------------------------------------ */
+  /* Вход                                                               */
+  /* ------------------------------------------------------------------ */
 
-  .admin-tabs {
+  .adm-auth {
     display: flex;
-    gap: 4px;
-    margin-bottom: 18px;
-    padding: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: #0b1117;
+    justify-content: center;
+    padding: 26px 0 10px;
   }
 
-  .admin-tab {
-    flex: 1;
-    border-radius: 10px;
-    padding: 9px 10px;
-    color: #9fb0be;
-    font-size: 13px;
-    font-weight: 600;
-    transition: background 0.16s ease, color 0.16s ease;
+  .adm-auth-card {
+    width: 100%;
+    max-width: 430px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 24px;
+    background:
+      radial-gradient(320px 180px at 100% 0%, rgba(74, 222, 128, 0.12), transparent 70%),
+      linear-gradient(180deg, rgba(20, 28, 37, 0.92), rgba(10, 15, 21, 0.94));
+    padding: 26px;
+    box-shadow: 0 30px 80px -42px rgba(0, 0, 0, 0.95);
   }
 
-  .admin-tab:hover {
+  .adm-auth-head {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+
+  .adm-auth-head h2 {
+    font-size: 19px;
+  }
+
+  .adm-auth-head p {
+    margin-top: 2px;
+    color: #7f93a3;
+    font-size: 12px;
+  }
+
+  .adm-auth-note {
+    margin-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding-top: 14px;
+    color: #6f8291;
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+
+  .adm-brand-mark {
+    display: inline-flex;
+    width: 42px;
+    height: 42px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(74, 222, 128, 0.3);
+    border-radius: 13px;
+    background: rgba(74, 222, 128, 0.1);
+    color: #4ade80;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Каркас панели                                                      */
+  /* ------------------------------------------------------------------ */
+
+  .adm-layout {
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .adm-sidebar {
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(19, 27, 35, 0.92), rgba(9, 14, 19, 0.94));
+    padding: 14px;
+    box-shadow: 0 30px 70px -46px rgba(0, 0, 0, 0.95);
+  }
+
+  .adm-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 4px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .adm-sidebar-brand strong {
+    display: block;
     color: #fff;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .adm-sidebar-brand span {
+    color: #66798a;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .adm-account {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.025);
+    padding: 10px;
+  }
+
+  .adm-avatar {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    border-radius: 10px;
+    background: rgba(74, 222, 128, 0.09);
+    color: #a7f3c4;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .adm-account-name {
+    overflow: hidden;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adm-account-mail {
+    overflow: hidden;
+    margin-bottom: 6px;
+    color: #6c7f8e;
+    font-size: 10.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adm-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .adm-nav-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 11px;
+    padding: 10px 11px;
+    color: #8fa2b2;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .adm-nav-btn:hover {
     background: rgba(255, 255, 255, 0.05);
+    color: #fff;
   }
 
-  .admin-tab.is-active {
-    background: #4ade80;
-    color: #070b0f;
+  .adm-nav-btn.is-active {
+    background: linear-gradient(90deg, rgba(74, 222, 128, 0.16), rgba(74, 222, 128, 0.04));
+    box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.26);
+    color: #ecfff3;
   }
 
-  .admin-alert {
+  .adm-nav-btn.is-active svg {
+    color: #4ade80;
+  }
+
+  .adm-sidebar-foot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding-top: 12px;
+  }
+
+  .adm-content {
+    min-width: 0;
+  }
+
+  .adm-content-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
     margin-bottom: 14px;
-    border-radius: 12px;
+  }
+
+  .adm-content-kicker {
+    color: #4ade80;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .adm-content-head h2 {
+    margin-top: 4px;
+    font-size: clamp(21px, 2.4vw, 27px);
+    letter-spacing: -0.02em;
+  }
+
+  .adm-content-hint {
+    margin-top: 4px;
+    color: #7a8d9d;
+    font-size: 12.5px;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Общие элементы                                                     */
+  /* ------------------------------------------------------------------ */
+
+  .adm-card {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    background:
+      radial-gradient(360px 160px at 0% 0%, rgba(74, 222, 128, 0.05), transparent 70%),
+      linear-gradient(180deg, rgba(18, 25, 33, 0.9), rgba(10, 15, 21, 0.92));
+    padding: 18px;
+    box-shadow: 0 26px 60px -44px rgba(0, 0, 0, 0.95);
+  }
+
+  .adm-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .adm-card-head h3 {
+    font-size: 15.5px;
+    letter-spacing: -0.01em;
+  }
+
+  .adm-card-head p {
+    margin-top: 3px;
+    color: #748797;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  .adm-card-head-wrap {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .adm-badge {
+    display: inline-flex;
+    min-width: 26px;
+    align-items: center;
+    justify-content: center;
     border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 2px 9px;
+    color: #a7b8c6;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .adm-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 16px;
+    border: 1px dashed rgba(74, 222, 128, 0.22);
+    border-radius: 14px;
+    background: rgba(74, 222, 128, 0.04);
+    padding: 12px 14px;
+    color: #8fa2b2;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .adm-note svg {
+    flex: none;
+    margin-top: 1px;
+    color: #4ade80;
+  }
+
+  .adm-alert {
+    margin-bottom: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.04);
     padding: 10px 13px;
-    font-size: 13px;
-    line-height: 1.5;
     color: #cbd5e1;
+    font-size: 12.5px;
+    line-height: 1.5;
   }
 
-  .admin-alert-error {
+  .adm-alert-error {
     border-color: rgba(248, 113, 113, 0.35);
     background: rgba(248, 113, 113, 0.1);
     color: #fecaca;
   }
 
-  .admin-alert-success {
+  .adm-alert-success {
     border-color: rgba(74, 222, 128, 0.35);
     background: rgba(74, 222, 128, 0.1);
     color: #bbf7d0;
   }
 
-  .admin-spinner {
+  .adm-spinner {
     width: 18px;
     height: 18px;
     flex: none;
-    border-radius: 50%;
     border: 2px solid rgba(255, 255, 255, 0.16);
     border-top-color: #4ade80;
-    animation: admin-spin 0.7s linear infinite;
+    border-radius: 50%;
+    animation: adm-spin 0.7s linear infinite;
   }
 
-  @keyframes admin-spin {
+  @keyframes adm-spin {
     to {
       transform: rotate(360deg);
     }
   }
 
-  .admin-metric {
+  /* ------------------------------------------------------------------ */
+  /* Обзор                                                              */
+  /* ------------------------------------------------------------------ */
+
+  .adm-metrics {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .adm-metric {
+    position: relative;
     display: flex;
+    min-height: 118px;
     flex-direction: column;
-    gap: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    gap: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 16px;
-    padding: 16px;
     background:
-      radial-gradient(160px 90px at 0% 0%, rgba(74, 222, 128, 0.1), transparent 70%),
-      rgba(255, 255, 255, 0.02);
+      radial-gradient(150px 90px at 100% 0%, rgba(74, 222, 128, 0.09), transparent 70%),
+      linear-gradient(180deg, rgba(20, 27, 35, 0.86), rgba(11, 16, 22, 0.9));
+    padding: 13px;
   }
 
-  .admin-metric span {
-    color: #9fb0be;
-    font-size: 11px;
+  .adm-metric::after {
+    content: '';
+    position: absolute;
+    right: -26px;
+    bottom: -40px;
+    width: 90px;
+    height: 90px;
+    border: 1px solid rgba(74, 222, 128, 0.08);
+    border-radius: 50%;
   }
 
-  .admin-metric strong {
+  .adm-metric-icon {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(74, 222, 128, 0.22);
+    border-radius: 9px;
+    background: rgba(74, 222, 128, 0.08);
+    color: #4ade80;
+  }
+
+  .adm-metric-label {
+    margin-top: 4px;
+    color: #7f93a3;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .adm-metric strong {
     color: #fff;
     font-size: 26px;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
   }
 
-  .admin-item {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.02);
-    padding: 12px 13px;
+  .adm-metric-note {
+    color: #5f7282;
+    font-size: 10px;
   }
 
-  .admin-item.is-muted {
-    opacity: 0.55;
+  .adm-split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: 14px;
   }
 
-  .admin-item-head {
+  .adm-split-wide {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 14px;
+  }
+
+  .adm-staff-list,
+  .adm-mini-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .adm-staff-row {
+    display: grid;
+    grid-template-columns: 8px minmax(88px, 1fr) 84px 24px;
+    align-items: center;
+    gap: 9px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+    padding: 8px 0;
+  }
+
+  .adm-staff-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .adm-staff-name {
+    color: #c3d2de;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .adm-staff-row strong {
+    color: #fff;
+    font-size: 12.5px;
+    text-align: right;
+  }
+
+  .adm-bar {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .adm-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #4ade80, #22c55e);
+  }
+
+  .adm-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+
+  .adm-dot.role-ga {
+    background: #4ade80;
+  }
+
+  .adm-dot.role-zga {
+    background: #2dd4bf;
+  }
+
+  .adm-dot.role-senior_admin {
+    background: #60a5fa;
+  }
+
+  .adm-dot.role-admin {
+    background: #818cf8;
+  }
+
+  .adm-dot.role-moderator {
+    background: #fbbf24;
+  }
+
+  .adm-dot.kind-info {
+    background: #60a5fa;
+  }
+
+  .adm-dot.kind-update {
+    background: #4ade80;
+  }
+
+  .adm-dot.kind-maintenance {
+    background: #fbbf24;
+  }
+
+  .adm-dot.kind-incident {
+    background: #f87171;
+  }
+
+  .adm-mini-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+    padding: 9px 0;
+  }
+
+  .adm-mini-notice:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .adm-mini-notice .adm-dot {
+    margin-top: 5px;
+    flex: none;
+  }
+
+  .adm-mini-body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .adm-mini-body strong {
+    display: block;
+    overflow: hidden;
+    color: #e2edf5;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adm-mini-body span {
+    color: #6d8090;
+    font-size: 10.5px;
+  }
+
+  .adm-mini-status {
+    flex: none;
+    color: #7f93a3;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .adm-mini-status.is-live {
+    color: #a7f3c4;
+  }
+
+  .adm-text-link {
+    color: #4ade80;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: color 0.15s ease;
+  }
+
+  .adm-text-link:hover {
+    color: #86efac;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Поля и кнопки                                                      */
+  /* ------------------------------------------------------------------ */
+
+  .adm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #8fa2b2;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .adm-field > span {
+    padding-left: 2px;
+  }
+
+  .adm-input {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.035);
+    padding: 10px 12px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: normal;
+    outline: none;
+    text-transform: none;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .adm-input::placeholder {
+    color: #64748b;
+  }
+
+  .adm-input:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .adm-input:focus {
+    border-color: rgba(74, 222, 128, 0.55);
+    background: rgba(255, 255, 255, 0.055);
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.1);
+  }
+
+  .adm-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  textarea.adm-input {
+    min-height: 108px;
+    resize: vertical;
+    line-height: 1.55;
+  }
+
+  select.adm-input {
+    cursor: pointer;
+  }
+
+  .adm-search {
+    width: 260px;
+    max-width: 100%;
+  }
+
+  .adm-check {
     display: flex;
     align-items: center;
+    align-self: end;
     gap: 8px;
+    padding: 10px 2px;
+    color: #9fb0be;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .adm-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: #4ade80;
+  }
+
+  .adm-form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .adm-input[type='datetime-local'] {
     min-width: 0;
   }
 
-  .admin-item-head strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
+  .adm-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 3px;
+  }
+
+  .adm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+
+  .adm-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .adm-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .adm-btn-primary {
+    background: #4ade80;
+    color: #070b0f;
+    box-shadow: 0 12px 30px -16px rgba(74, 222, 128, 0.7);
+  }
+
+  .adm-btn-primary:hover:not(:disabled) {
+    background: #86efac;
+  }
+
+  .adm-btn-ghost {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    color: #9fb0be;
+  }
+
+  .adm-btn-ghost:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.07);
     color: #fff;
   }
 
-  .admin-item p {
-    display: -webkit-box;
-    margin-top: 6px;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    white-space: pre-line;
-    color: #9fb0be;
-    font-size: 12px;
-    line-height: 1.5;
+  .adm-btn-danger {
+    border-color: rgba(248, 113, 113, 0.22);
+    background: rgba(248, 113, 113, 0.08);
+    color: #fca5a5;
   }
 
-  .admin-item-foot {
+  .adm-btn-danger:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.16);
+  }
+
+  .adm-btn-sm {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Объявления                                                         */
+  /* ------------------------------------------------------------------ */
+
+  .adm-notice-list {
+    display: flex;
+    max-height: 640px;
+    flex-direction: column;
+    gap: 9px;
+    overflow: auto;
+    padding-right: 2px;
+  }
+
+  .adm-notice {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 3px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.022);
+    padding: 11px 12px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .adm-notice:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .adm-notice.is-info {
+    border-left-color: #60a5fa;
+  }
+
+  .adm-notice.is-update {
+    border-left-color: #4ade80;
+  }
+
+  .adm-notice.is-maintenance {
+    border-left-color: #fbbf24;
+  }
+
+  .adm-notice.is-incident {
+    border-left-color: #f87171;
+  }
+
+  .adm-notice.is-muted {
+    opacity: 0.55;
+  }
+
+  .adm-notice-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .adm-notice h4 {
+    margin-top: 6px;
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .adm-notice p {
+    display: -webkit-box;
+    margin-top: 4px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: #8296a6;
+    font-size: 11.5px;
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  .adm-notice-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     margin-top: 9px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.06);
+    padding-top: 8px;
   }
 
-  .admin-item-actions {
+  .adm-notice-date {
+    color: #5f7282;
+    font-size: 10.5px;
+  }
+
+  .adm-notice-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
   }
 
-  .admin-mini {
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.04);
-    padding: 4px 8px;
-    color: #9fb0be;
-    font-size: 11px;
-    font-weight: 600;
-    transition: background 0.14s ease, color 0.14s ease;
-  }
-
-  .admin-mini:hover {
-    background: rgba(255, 255, 255, 0.09);
-    color: #fff;
-  }
-
-  .admin-mini.is-danger {
-    color: #fca5a5;
-    border-color: rgba(248, 113, 113, 0.25);
-  }
-
-  .admin-mini.is-danger:hover {
-    background: rgba(248, 113, 113, 0.14);
-  }
-
-  .admin-user {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 13px;
-    background: rgba(255, 255, 255, 0.02);
-    padding: 9px 11px;
-  }
-
-  .admin-user-body {
-    flex: 1;
-    min-width: 150px;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .admin-user-body strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-    color: #fff;
-  }
-
-  .admin-user-body span {
-    color: #64748b;
-    font-size: 11px;
-  }
-
-  .admin-role,
-  .admin-tier {
-    width: auto;
-    padding: 6px 9px;
-    font-size: 12px;
-  }
-
-  .admin-flag {
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.04);
-    padding: 6px 9px;
-    color: #9fb0be;
-    font-size: 11px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .admin-flag.is-on {
-    border-color: rgba(74, 222, 128, 0.28);
-    background: rgba(74, 222, 128, 0.1);
-    color: #bbf7d0;
-  }
-
-  .admin-empty {
-    border: 1px dashed rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
-    padding: 22px 14px;
-    text-align: center;
-    color: #9fb0be;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
-  .admin-tag {
+  .adm-tag {
     display: inline-flex;
     align-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.13);
     border-radius: 999px;
     padding: 2px 8px;
-    font-size: 10.5px;
-    font-weight: 600;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
-  .admin-tag-info {
+  .adm-tag-info {
     border-color: rgba(96, 165, 250, 0.3);
     background: rgba(96, 165, 250, 0.1);
     color: #b9d7fb;
   }
 
-  .admin-tag-update {
+  .adm-tag-update {
     border-color: rgba(74, 222, 128, 0.3);
     background: rgba(74, 222, 128, 0.1);
     color: #a7f3c4;
   }
 
-  .admin-tag-maintenance {
+  .adm-tag-maintenance {
     border-color: rgba(251, 191, 36, 0.3);
     background: rgba(251, 191, 36, 0.1);
     color: #fde6b0;
   }
 
-  .admin-tag-incident {
+  .adm-tag-incident {
     border-color: rgba(248, 113, 113, 0.3);
     background: rgba(248, 113, 113, 0.1);
     color: #fbc4c4;
   }
 
-  .admin-live {
+  .adm-status {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: #a7f3c4;
-    font-size: 10.5px;
+    color: #7f93a3;
+    font-size: 10px;
     font-weight: 600;
   }
 
-  .admin-live::before {
+  .adm-status.is-live {
+    color: #a7f3c4;
+  }
+
+  .adm-status.is-live::before {
     content: '';
     width: 6px;
     height: 6px;
@@ -587,10 +1313,337 @@ import Icon from '@components/ui/Icon.astro';
     background: #4ade80;
     box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Пользователи                                                       */
+  /* ------------------------------------------------------------------ */
+
+  .adm-user-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .adm-user-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .adm-user {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.022);
+    padding: 10px 12px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .adm-user:hover {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .adm-user.is-self {
+    border-color: rgba(74, 222, 128, 0.22);
+    background: rgba(74, 222, 128, 0.045);
+  }
+
+  .adm-user-main {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .adm-user-main .adm-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .adm-user-body {
+    min-width: 0;
+  }
+
+  .adm-user-body strong {
+    display: block;
+    overflow: hidden;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adm-user-body .adm-user-sub {
+    color: #6d8090;
+    font-size: 10.5px;
+  }
+
+  .adm-user-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+  }
+
+  .adm-chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 1px 7px;
+    color: #9fb0be;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .adm-chip.role-ga {
+    border-color: rgba(74, 222, 128, 0.34);
+    background: rgba(74, 222, 128, 0.12);
+    color: #a7f3c4;
+  }
+
+  .adm-chip.role-zga {
+    border-color: rgba(45, 212, 191, 0.32);
+    background: rgba(45, 212, 191, 0.1);
+    color: #99f6e4;
+  }
+
+  .adm-chip.role-senior_admin {
+    border-color: rgba(96, 165, 250, 0.3);
+    background: rgba(96, 165, 250, 0.1);
+    color: #bfdbfe;
+  }
+
+  .adm-chip.role-admin {
+    border-color: rgba(129, 140, 248, 0.3);
+    background: rgba(129, 140, 248, 0.1);
+    color: #c7d2fe;
+  }
+
+  .adm-chip.role-moderator {
+    border-color: rgba(251, 191, 36, 0.3);
+    background: rgba(251, 191, 36, 0.1);
+    color: #fde6b0;
+  }
+
+  .adm-chip.tier-free {
+    color: #9fb0be;
+  }
+
+  .adm-chip.tier-plus {
+    border-color: rgba(56, 189, 248, 0.3);
+    background: rgba(56, 189, 248, 0.1);
+    color: #bae6fd;
+  }
+
+  .adm-chip.tier-elite {
+    border-color: rgba(251, 191, 36, 0.34);
+    background: rgba(251, 191, 36, 0.11);
+    color: #fde6b0;
+  }
+
+  .adm-chip.is-self {
+    border-color: rgba(74, 222, 128, 0.3);
+    background: rgba(74, 222, 128, 0.1);
+    color: #a7f3c4;
+  }
+
+  .adm-user-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+  }
+
+  .adm-control {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: #5f7282;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .adm-control select {
+    min-width: 128px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.035);
+    padding: 6px 8px;
+    color: #e2edf5;
+    font-size: 11.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .adm-control select:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .adm-control select:focus {
+    border-color: rgba(74, 222, 128, 0.5);
+    background: rgba(255, 255, 255, 0.055);
+  }
+
+  .adm-control select:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+  }
+
+  .adm-empty {
+    border: 1px dashed rgba(255, 255, 255, 0.13);
+    border-radius: 13px;
+    padding: 20px 14px;
+    color: #7f93a3;
+    font-size: 12px;
+    line-height: 1.55;
+    text-align: center;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Адаптивность                                                       */
+  /* ------------------------------------------------------------------ */
+
+  @media (max-width: 1180px) {
+    .adm-split-wide {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .adm-metrics {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 980px) {
+    .adm-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .adm-sidebar {
+      position: static;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .adm-sidebar-brand {
+      display: none;
+    }
+
+    .adm-account {
+      grid-column: 1;
+    }
+
+    .adm-nav {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
+    .adm-nav-btn {
+      flex: 1;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .adm-sidebar-foot {
+      grid-column: 2;
+      grid-row: 1;
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .adm-split,
+    .adm-split-wide {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .adm-page {
+      padding-top: 18px;
+    }
+
+    .adm-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .adm-form-row {
+      grid-template-columns: 1fr;
+    }
+
+    .adm-user {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .adm-user-controls {
+      width: 100%;
+    }
+
+    .adm-control {
+      flex: 1;
+    }
+
+    .adm-control select {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .adm-user-tools {
+      width: 100%;
+    }
+
+    .adm-search {
+      flex: 1;
+      width: auto;
+    }
+
+    .adm-sidebar {
+      display: flex;
+    }
+
+    .adm-sidebar-brand {
+      display: flex;
+    }
+
+    .adm-sidebar-foot {
+      display: grid;
+      width: 100%;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding-top: 12px;
+    }
+
+    .adm-nav-btn {
+      flex: 1 1 auto;
+    }
+  }
 </style>
 
 <script>
-  import { supabase, isLive, type Announcement, type AdminUser, type AdminMetrics, type AnnouncementKind, type AdminRole } from '@lib/adminSupabase';
+  import {
+    supabase,
+    isLive,
+    type Announcement,
+    type AdminUser,
+    type AdminMetrics,
+    type AnnouncementKind,
+    type AdminRole,
+  } from '@lib/adminSupabase';
+
+  type Tab = 'overview' | 'announcements' | 'users';
 
   const KIND_LABEL: Record<AnnouncementKind, string> = {
     info: 'Новость',
@@ -599,7 +1652,12 @@ import Icon from '@components/ui/Icon.astro';
     incident: 'Инцидент',
   };
 
-  const TIER_LABEL: Record<string, string> = { free: 'Free', plus: 'Plus', elite: 'Elite' };
+  // В базе остаются значения free/plus/elite — меняются только подписи.
+  const TIER_LABEL: Record<string, string> = {
+    free: 'Бесплатный',
+    plus: 'Плюс',
+    elite: 'Элита',
+  };
   const TIERS = ['free', 'plus', 'elite'] as const;
 
   // Иерархия повторяет серверную: чем выше ранг, тем больше прав.
@@ -621,15 +1679,35 @@ import Icon from '@components/ui/Icon.astro';
   };
   const ROLES = ['user', 'moderator', 'admin', 'senior_admin', 'zga', 'ga'] as const;
 
+  const TAB_META: Record<Tab, { kicker: string; title: string; hint: string }> = {
+    overview: {
+      kicker: 'Сводка',
+      title: 'Обзор проекта',
+      hint: 'Ключевые показатели, состав команды и последние объявления.',
+    },
+    announcements: {
+      kicker: 'Коммуникация',
+      title: 'Объявления',
+      hint: 'Новости, обновления и сообщения о технических работах.',
+    },
+    users: {
+      kicker: 'Доступ',
+      title: 'Пользователи',
+      hint: 'Роли, тарифы и статус учётных записей.',
+    },
+  };
+
   const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
 
   const loadingEl = $('admin-loading');
   const authEl = $('admin-auth');
   const panelEl = $('admin-panel');
   const alertEl = $<HTMLParagraphElement>('admin-alert');
-  const metricsEl = $('metrics-grid');
   const noticeListEl = $('notice-list');
   const noticeCountEl = $('notice-count');
+  const overviewNoticesEl = $('overview-notices');
+  const staffListEl = $('staff-list');
+  const staffCountEl = $('staff-count');
   const userListEl = $('user-list');
   const userCountEl = $('user-count');
   const userSearchEl = $<HTMLInputElement>('user-search');
@@ -646,7 +1724,6 @@ import Icon from '@components/ui/Icon.astro';
   let notices: Announcement[] = [];
   let users: AdminUser[] = [];
   let editingId: string | null = null;
-  let activeTab: 'overview' | 'announcements' | 'users' = 'overview';
   let alertTimer: number | undefined;
 
   function esc(value: unknown): string {
@@ -678,11 +1755,16 @@ import Icon from '@components/ui/Icon.astro';
     return role ? ROLE_RANK[role] ?? 0 : 0;
   }
 
+  function userRole(user: AdminUser): AdminRole {
+    return (user.role ?? (user.is_admin ? 'admin' : 'user')) as AdminRole;
+  }
+
   function setAlert(message: string, tone: 'info' | 'error' | 'success' = 'info'): void {
     if (!alertEl) return;
     window.clearTimeout(alertTimer);
     alertEl.textContent = message;
-    alertEl.className = `admin-alert admin-alert-${tone}`;
+    alertEl.className = `adm-alert adm-alert-${tone}`;
+    alertEl.classList.remove('hidden');
     if (tone !== 'error') {
       alertTimer = window.setTimeout(() => alertEl.classList.add('hidden'), 5000);
     }
@@ -710,9 +1792,8 @@ import Icon from '@components/ui/Icon.astro';
     panelEl?.classList.remove('hidden');
   }
 
-  function setTab(tab: typeof activeTab): void {
-    activeTab = tab;
-    document.querySelectorAll<HTMLButtonElement>('.admin-tab').forEach((button) => {
+  function setTab(tab: Tab): void {
+    document.querySelectorAll<HTMLButtonElement>('.adm-nav-btn').forEach((button) => {
       const active = button.dataset.tab === tab;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', String(active));
@@ -720,6 +1801,14 @@ import Icon from '@components/ui/Icon.astro';
     $('tab-overview')?.classList.toggle('hidden', tab !== 'overview');
     $('tab-announcements')?.classList.toggle('hidden', tab !== 'announcements');
     $('tab-users')?.classList.toggle('hidden', tab !== 'users');
+
+    const meta = TAB_META[tab];
+    const kicker = $('adm-page-kicker');
+    const title = $('adm-page-title');
+    const hint = $('adm-page-hint');
+    if (kicker) kicker.textContent = meta.kicker;
+    if (title) title.textContent = meta.title;
+    if (hint) hint.textContent = meta.hint;
   }
 
   function fmt(value: string | null): string {
@@ -791,9 +1880,14 @@ import Icon from '@components/ui/Icon.astro';
     const nameEl = $('admin-name');
     const emailEl = $('admin-email');
     const avatarEl = $('admin-avatar');
-    if (nameEl) nameEl.textContent = `@${data.username ?? 'admin'} · ${ROLE_LABEL[role]}`;
+    const roleBadge = $('admin-role-badge');
+    if (nameEl) nameEl.textContent = `@${data.username ?? 'admin'}`;
     if (emailEl) emailEl.textContent = user.email ?? user.id;
     if (avatarEl) avatarEl.textContent = (data.username ?? 'A').slice(0, 1).toUpperCase();
+    if (roleBadge) {
+      roleBadge.textContent = ROLE_LABEL[role];
+      roleBadge.className = `adm-chip role-${role}`;
+    }
 
     showPanel();
     setTab('overview');
@@ -814,23 +1908,17 @@ import Icon from '@components/ui/Icon.astro';
     renderMetrics(data as AdminMetrics);
   }
 
+  function setMetric(id: string, value: number | undefined): void {
+    const el = $(id);
+    if (el) el.textContent = String(value ?? 0);
+  }
+
   function renderMetrics(metrics: AdminMetrics | null): void {
-    if (!metricsEl) return;
-    const items: Array<[string, number]> = [
-      ['Пользователи', metrics?.users ?? 0],
-      ['Чаты', metrics?.conversations ?? 0],
-      ['Сообщения', metrics?.messages ?? 0],
-      ['Активные объявления', metrics?.active_announcements ?? 0],
-    ];
-    metricsEl.innerHTML = items
-      .map(
-        ([label, value]) => `
-        <div class="admin-metric">
-          <span>${esc(label)}</span>
-          <strong>${esc(value)}</strong>
-        </div>`
-      )
-      .join('');
+    setMetric('metric-users', metrics?.users);
+    setMetric('metric-staff', metrics?.staff ?? 0);
+    setMetric('metric-conversations', metrics?.conversations);
+    setMetric('metric-messages', metrics?.messages);
+    setMetric('metric-notices', metrics?.active_announcements);
   }
 
   async function loadNotices(): Promise<void> {
@@ -848,39 +1936,79 @@ import Icon from '@components/ui/Icon.astro';
     renderNotices();
   }
 
+  function noticeStatus(item: Announcement): { label: string; live: boolean } {
+    if (isLive(item)) return { label: 'Активно', live: true };
+    if (item.is_active && item.starts_at && Date.parse(item.starts_at) > Date.now()) {
+      return { label: 'Запланировано', live: false };
+    }
+    return { label: item.is_active ? 'Истекло' : 'Выключено', live: false };
+  }
+
   function renderNotices(): void {
-    if (!noticeListEl) return;
     if (noticeCountEl) noticeCountEl.textContent = String(notices.length);
+    renderOverviewNotices();
+
+    if (!noticeListEl) return;
 
     if (notices.length === 0) {
       noticeListEl.innerHTML =
-        '<div class="admin-empty">Пока нет ни одного объявления. Создайте первое — оно появится у пользователей, если активно.</div>';
+        '<div class="adm-empty">Пока нет ни одного объявления. Создайте первое — оно появится у пользователей, если активно.</div>';
       return;
     }
 
     noticeListEl.innerHTML = notices
       .map((item) => {
-        const live = isLive(item);
-        const archived = !item.is_active || (!live && item.ends_at && Date.parse(item.ends_at) < Date.now());
+        const status = noticeStatus(item);
+        const archived = !item.is_active || status.label === 'Истекло';
         return `
-          <article class="admin-item${archived ? ' is-muted' : ''}">
-            <div class="admin-item-head">
-              <span class="admin-tag admin-tag-${esc(item.kind)}">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span>
-              ${live ? '<span class="admin-live">Активно</span>' : item.is_active ? '<span class="admin-tag">Ожидает</span>' : '<span class="admin-tag">Выключено</span>'}
-              <strong title="${esc(item.title)}">${esc(item.title)}</strong>
+          <article class="adm-notice is-${esc(item.kind)}${archived ? ' is-muted' : ''}">
+            <div class="adm-notice-top">
+              <span class="adm-tag adm-tag-${esc(item.kind)}">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span>
+              <span class="adm-status${status.live ? ' is-live' : ''}">${esc(status.label)}</span>
             </div>
+            <h4>${esc(item.title)}</h4>
             <p>${esc(item.body)}</p>
-            <div class="admin-item-foot">
-              <span class="text-[11px] text-slate-500">${esc(fmt(item.starts_at))}${item.ends_at ? ` — ${esc(fmt(item.ends_at))}` : ''}</span>
-              <div class="admin-item-actions">
-                <button class="admin-mini" type="button" data-action="toggle" data-id="${esc(item.id)}">
+            <div class="adm-notice-foot">
+              <span class="adm-notice-date">${esc(fmt(item.starts_at))}${item.ends_at ? ` — ${esc(fmt(item.ends_at))}` : ''}</span>
+              <div class="adm-notice-actions">
+                <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-action="toggle" data-id="${esc(item.id)}">
                   ${item.is_active ? 'Выключить' : 'Включить'}
                 </button>
-                <button class="admin-mini" type="button" data-action="edit" data-id="${esc(item.id)}">Изменить</button>
-                <button class="admin-mini is-danger" type="button" data-action="delete" data-id="${esc(item.id)}">Удалить</button>
+                <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-action="edit" data-id="${esc(item.id)}">Изменить</button>
+                <button class="adm-btn adm-btn-danger adm-btn-sm" type="button" data-action="delete" data-id="${esc(item.id)}">Удалить</button>
               </div>
             </div>
           </article>`;
+      })
+      .join('');
+  }
+
+  function renderOverviewNotices(): void {
+    if (!overviewNoticesEl) return;
+
+    if (notices.length === 0) {
+      overviewNoticesEl.innerHTML =
+        '<div class="adm-empty">Объявлений пока нет. Активные записи появятся здесь и в клиентах.</div>';
+      return;
+    }
+
+    const ordered = [
+      ...notices.filter((item) => isLive(item)),
+      ...notices.filter((item) => !isLive(item)),
+    ].slice(0, 3);
+
+    overviewNoticesEl.innerHTML = ordered
+      .map((item) => {
+        const status = noticeStatus(item);
+        return `
+          <div class="adm-mini-notice">
+            <span class="adm-dot kind-${esc(item.kind)}"></span>
+            <div class="adm-mini-body">
+              <strong title="${esc(item.title)}">${esc(item.title)}</strong>
+              <span>${esc(KIND_LABEL[item.kind] ?? item.kind)} · ${esc(fmt(item.starts_at))}</span>
+            </div>
+            <span class="adm-mini-status${status.live ? ' is-live' : ''}">${esc(status.label)}</span>
+          </div>`;
       })
       .join('');
   }
@@ -1029,70 +2157,134 @@ import Icon from '@components/ui/Icon.astro';
     renderUsers();
   }
 
+  function renderStaff(): void {
+    if (!staffListEl) return;
+
+    const staff = users.filter((user) => roleRank(userRole(user)) >= 1);
+    if (staffCountEl) staffCountEl.textContent = String(staff.length);
+
+    if (staff.length === 0) {
+      staffListEl.innerHTML =
+        '<div class="adm-empty">Пока только обычные пользователи. Назначьте роль в разделе «Пользователи».</div>';
+      return;
+    }
+
+    const order: AdminRole[] = ['ga', 'zga', 'senior_admin', 'admin', 'moderator'];
+    const counts = order.map((role) => ({
+      role,
+      count: staff.filter((user) => userRole(user) === role).length,
+    }));
+    const max = Math.max(1, ...counts.map((item) => item.count));
+
+    staffListEl.innerHTML = counts
+      .map(
+        ({ role, count }) => `
+        <div class="adm-staff-row">
+          <span class="adm-dot role-${role}"></span>
+          <span class="adm-staff-name">${esc(ROLE_LABEL[role])}</span>
+          <span class="adm-bar"><i style="width:${Math.round((count / max) * 100)}%"></i></span>
+          <strong>${count}</strong>
+        </div>`
+      )
+      .join('');
+  }
+
   function renderUsers(): void {
     if (!userListEl) return;
     const query = (userSearchEl?.value ?? '').trim().toLowerCase();
     const filtered = query
       ? users.filter((user) =>
-          [user.username, user.display_name].some((value) => (value ?? '').toLowerCase().includes(query))
+          [user.username, user.display_name].some((value) =>
+            (value ?? '').toLowerCase().includes(query)
+          )
         )
       : users;
 
     if (userCountEl) userCountEl.textContent = String(filtered.length);
+    renderStaff();
 
     if (filtered.length === 0) {
-      userListEl.innerHTML = '<div class="admin-empty">Никого не нашли.</div>';
+      userListEl.innerHTML = '<div class="adm-empty">Никого не нашли. Попробуйте другой запрос.</div>';
       return;
     }
 
     userListEl.innerHTML = filtered
       .map((user) => {
         const name = user.username ?? user.display_name ?? 'без имени';
+        const display = user.display_name && user.display_name !== name ? user.display_name : '';
         const tier = user.tier ?? 'free';
-        const role = (user.role ?? (user.is_admin ? 'admin' : 'user')) as AdminRole;
+        const role = userRole(user);
         const self = user.id === currentUserId;
-        const canManage =
-          !self &&
-          (roleRank(currentUserRole) >= 5 || roleRank(role) < roleRank(currentUserRole));
-        const lockNote = self ? 'Себе роль не меняем' : canManage ? '' : 'Недостаточно прав';
+        const actorRank = roleRank(currentUserRole);
+        const canManage = !self && (actorRank >= 5 || roleRank(role) < actorRank);
+        // Свою роль не меняем никогда, свой тариф — только ГА.
+        const canChangeRole = canManage;
+        const canChangeTier = self ? actorRank >= 5 : canManage;
+        const note = self
+          ? canChangeTier
+            ? 'своя запись · тариф можно менять'
+            : 'своя запись'
+          : canManage
+            ? ''
+            : 'недостаточно прав';
+        const subtitle = [display, fmt(user.created_at), note].filter(Boolean).join(' · ');
+
         return `
-          <div class="admin-user">
-            <span class="icon-box h-9 w-9 text-sm font-bold text-brand-300">${esc(name.slice(0, 1).toUpperCase())}</span>
-            <div class="admin-user-body">
-              <strong>@${esc(name)}</strong>
-              <span>${esc(user.status ?? 'online')} · ${esc(fmt(user.created_at))}${
-                lockNote ? ` · ${lockNote}` : ''
-              }</span>
+          <div class="adm-user${self ? ' is-self' : ''}">
+            <div class="adm-user-main">
+              <span class="adm-avatar">${esc(name.slice(0, 1).toUpperCase())}</span>
+              <div class="adm-user-body">
+                <strong>@${esc(name)}</strong>
+                <span class="adm-user-sub">${esc(subtitle)}</span>
+                <div class="adm-user-tags">
+                  <span class="adm-chip role-${role}">${esc(ROLE_LABEL[role])}</span>
+                  <span class="adm-chip tier-${esc(tier)}">${esc(TIER_LABEL[tier] ?? tier)}</span>
+                  ${self ? '<span class="adm-chip is-self">вы</span>' : ''}
+                </div>
+              </div>
             </div>
-            <select
-              class="admin-input admin-role"
-              data-action="role"
-              data-id="${esc(user.id)}"
-              aria-label="Роль"
-              ${canManage ? '' : 'disabled'}
-            >
-              ${ROLES.map(
-                (item) =>
-                  `<option value="${item}"${item === role ? ' selected' : ''}>${ROLE_LABEL[item]}</option>`
-              ).join('')}
-            </select>
-            <select
-              class="admin-input admin-tier"
-              data-action="tier"
-              data-id="${esc(user.id)}"
-              aria-label="Тариф"
-              ${canManage ? '' : 'disabled'}
-            >
-              ${TIERS.map(
-                (item) => `<option value="${item}"${item === tier ? ' selected' : ''}>${TIER_LABEL[item]}</option>`
-              ).join('')}
-            </select>
+            <div class="adm-user-controls">
+              <label class="adm-control">
+                <span>Роль</span>
+                <select
+                  data-action="role"
+                  data-id="${esc(user.id)}"
+                  aria-label="Роль"
+                  ${canChangeRole ? '' : 'disabled'}
+                >
+                  ${ROLES.map(
+                    (item) =>
+                      `<option value="${item}"${item === role ? ' selected' : ''}>${ROLE_LABEL[item]}</option>`
+                  ).join('')}
+                </select>
+              </label>
+              <label class="adm-control">
+                <span>Тариф</span>
+                <select
+                  data-action="tier"
+                  data-id="${esc(user.id)}"
+                  aria-label="Тариф"
+                  ${canChangeTier ? '' : 'disabled'}
+                >
+                  ${TIERS.map(
+                    (item) =>
+                      `<option value="${item}"${item === tier ? ' selected' : ''}>${TIER_LABEL[item]}</option>`
+                  ).join('')}
+                </select>
+              </label>
+            </div>
           </div>`;
       })
       .join('');
   }
 
   async function updateTier(user: AdminUser, tier: string): Promise<void> {
+    if (user.id === currentUserId && roleRank(currentUserRole) < 5) {
+      setAlert('Свой тариф может менять только ГА.', 'error');
+      await loadUsers();
+      return;
+    }
+
     hideAlert();
     const { data, error } = await supabase
       .from('profiles')
@@ -1135,10 +2327,7 @@ import Icon from '@components/ui/Icon.astro';
 
     users = users.map((item) => (item.id === user.id ? (data as AdminUser) : item));
     renderUsers();
-    setAlert(
-      `@${user.username ?? user.id}: роль ${ROLE_LABEL[role]}.`,
-      'success'
-    );
+    setAlert(`@${user.username ?? user.id}: роль ${ROLE_LABEL[role]}.`, 'success');
   }
 
   async function signOut(): Promise<void> {
@@ -1209,8 +2398,12 @@ import Icon from '@components/ui/Icon.astro';
     loginError?.classList.add('hidden');
   }
 
-  document.querySelectorAll<HTMLButtonElement>('.admin-tab').forEach((button) => {
-    button.addEventListener('click', () => setTab((button.dataset.tab as typeof activeTab) ?? 'overview'));
+  document.querySelectorAll<HTMLButtonElement>('.adm-nav-btn').forEach((button) => {
+    button.addEventListener('click', () => setTab((button.dataset.tab as Tab) ?? 'overview'));
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-goto]').forEach((button) => {
+    button.addEventListener('click', () => setTab((button.dataset.goto as Tab) ?? 'overview'));
   });
 
   $('admin-refresh')?.addEventListener('click', refreshAll);
