@@ -202,6 +202,11 @@
       info = `Тариф @${updated.username ?? user.id}: ${TIER_LABEL[updated.tier] ?? updated.tier}`;
     } catch (e) {
       error = String(e);
+      try {
+        users = await invoke('admin_list_users');
+      } catch {
+        // Если список тоже недоступен, оставляем текущее состояние.
+      }
     }
   }
 
@@ -222,6 +227,11 @@
       info = `@${updated.username ?? user.id}: роль ${ROLE_LABEL[role] ?? role}`;
     } catch (e) {
       error = String(e);
+      try {
+        users = await invoke('admin_list_users');
+      } catch {
+        // Если список тоже недоступен, оставляем текущее состояние.
+      }
     }
   }
 
