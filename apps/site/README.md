@@ -1,4 +1,4 @@
-# Cipher Talk — сайт
+﻿# Cipher Talk — сайт
 
 Многостраничный статический сайт на Astro 5 + Tailwind CSS. Две локали:
 `/` (RU) и `/en/` (EN). Сайт описывает текущий MVP и содержит полный
@@ -150,7 +150,7 @@ src/lib/legal/
 Файлы клиентов лежат в `public/downloads/`:
 
 ```
-public/downloads/cipher-talk-1.0.0-debug.apk
+public/downloads/cipher-talk-1.0.1-debug.apk
 public/downloads/CipherTalk-Desktop.exe
 ```
 
@@ -159,12 +159,12 @@ public/downloads/CipherTalk-Desktop.exe
 
 ```powershell
 Copy-Item ..\android\app\build\outputs\apk\debug\app-debug.apk `
-  public\downloads\cipher-talk-1.0.0-debug.apk -Force
+  public\downloads\cipher-talk-1.0.1-debug.apk -Force
 
 Copy-Item ..\desktop\src-tauri\target\release\cipher-talk-desktop.exe `
   public\downloads\CipherTalk-Desktop.exe -Force
 
-(Get-FileHash public\downloads\cipher-talk-1.0.0-debug.apk -Algorithm SHA256).Hash
+(Get-FileHash public\downloads\cipher-talk-1.0.1-debug.apk -Algorithm SHA256).Hash
 (Get-FileHash public\downloads\CipherTalk-Desktop.exe -Algorithm SHA256).Hash
 ```
 

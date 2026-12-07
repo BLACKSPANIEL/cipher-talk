@@ -28,7 +28,7 @@ const copy =
           name: 'Windows',
           meta: 'EXE · установщик',
           requirement: 'Windows 10/11 · x64',
-          action: 'Скачать EXE',
+          action: 'Скачать установщик',
           size: 'Размер',
           version: 'Версия',
           sha: 'SHA-256',
@@ -50,7 +50,7 @@ const copy =
           name: 'Windows',
           meta: 'EXE · installer',
           requirement: 'Windows 10/11 · x64',
-          action: 'Download EXE',
+          action: 'Download installer',
           size: 'Size',
           version: 'Version',
           sha: 'SHA-256',
@@ -95,6 +95,16 @@ const size = platform === 'android' ? (locale === 'ru' ? releases.android.sizeRu
     <Icon name="download" class="h-4 w-4" />
     {info.action}
   </a>
+
+  {
+    platform === 'desktop' && (
+      <a href={releases.portable.file} class="btn-ghost mt-2 w-full" download>
+        {locale === 'ru'
+          ? 'Портативная версия (без установки, 4,9 МБ)'
+          : 'Portable version (no install, 4.9 MB)'}
+      </a>
+    )
+  }
 
   <details class="mt-4 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
     <summary class="cursor-pointer text-xs font-medium text-slate-400">{info.sha}</summary>
