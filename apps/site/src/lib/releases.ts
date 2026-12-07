@@ -6,20 +6,20 @@ export const releases = {
     file: '/downloads/cipher-talk-1.0.1-debug.apk',
     sizeRu: '13,7 МБ',
     sizeEn: '13.7 MB',
-    sha256: '09899DCD02A41695726B6BDC4FC562162CB7B95CA181604311FA5C690C221D9D',
+    sha256: '99E6A7C6BB94C718758913942251A4C76C9418178CE7525A08387289CC89D6EF',
   },
   desktop: {
     version: '1.0.1',
     file: '/downloads/CipherTalk-Setup-1.0.1.exe',
     sizeRu: '2,0 МБ',
     sizeEn: '2.0 MB',
-    sha256: '2DE6C15B84698AB7377B13323BEEAD4B213341257AB0EE7198512B11DE722613',
+    sha256: 'B87AEC21B3C25F98D3F4C62C72DF12596302C3FA8F8EF0FFD457A9C5ED4B5F2D',
   },
   portable: {
     version: '1.0.1',
     file: '/downloads/CipherTalk-Desktop.exe',
     sizeRu: '4,9 МБ',
     sizeEn: '4.9 MB',
-    sha256: 'A619E6ADC7E7CA31F3AB1E3DAD33C1C979BA89D24336C46861EBBBF54C66CE01',
+    sha256: 'F07D601704D088CD943B780F1E65673D9B0C96CBBE14E487DE38267FE40884E8',
   },
 } as const;

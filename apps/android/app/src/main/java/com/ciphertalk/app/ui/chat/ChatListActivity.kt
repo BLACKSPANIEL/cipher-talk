@@ -112,9 +112,15 @@ class ChatListActivity : ComponentActivity() {
                     onOpenChat = { conversation ->
                         // Открытый чат сразу считается прочитанным.
                         InboxStore.clear(this, conversation.id)
-                        val peerId = conversation.participants
-                            .firstOrNull { it.userId != app.authRepository.currentUserId }
-                            ?.userId
+                        // Жалоба имеет смысл только в личном чате: в группе
+                        // непонятно, на кого именно жалуются.
+                        val peerId = if (conversation.isGroup) {
+                            null
+                        } else {
+                            conversation.participants
+                                .firstOrNull { it.userId != app.authRepository.currentUserId }
+                                ?.userId
+                        }
                         startActivity(
                             Intent(this, ChatActivity::class.java)
                                 .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id)

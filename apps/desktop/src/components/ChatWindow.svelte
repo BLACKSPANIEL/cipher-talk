@@ -36,8 +36,10 @@
     { value: 'other', label: 'Другое' }
   ];
 
-  $: peerId =
-    conversation.participants?.find((item) => item.user_id !== myId)?.user_id ?? null;
+  // Жалоба доступна только в личном чате: в группе неясно, на кого жалуются.
+  $: peerId = conversation.is_group
+    ? null
+    : conversation.participants?.find((item) => item.user_id !== myId)?.user_id ?? null;
 
   function openReport() {
     showReport = true;
