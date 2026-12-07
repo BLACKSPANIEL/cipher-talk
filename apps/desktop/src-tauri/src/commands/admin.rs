@@ -16,6 +16,14 @@ pub async fn list_announcements(
     state.api()?.announcements().await
 }
 
+/// Публичные объявления для баннера до и после входа.
+#[tauri::command]
+pub async fn public_announcements(
+    state: State<'_, AppState>,
+) -> Result<Vec<Announcement>, AppError> {
+    state.api()?.public_announcements().await
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn save_announcement(

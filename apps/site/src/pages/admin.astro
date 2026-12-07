@@ -1,4 +1,4 @@
----
+﻿---
 // Служебная панель: объявления, пользователи и метрики.
 //
 // Страница статическая: вся работа с Supabase идёт в браузере, а права
@@ -125,6 +125,11 @@ import Icon from '@components/ui/Icon.astro';
               <Icon name="users" class="h-4 w-4" />
               Пользователи
             </button>
+            <button class="adm-nav-btn" data-tab="reports" type="button" role="tab" aria-selected="false">
+              <Icon name="alert" class="h-4 w-4" />
+              Жалобы
+              <span id="report-nav-badge" class="adm-nav-badge hidden">0</span>
+            </button>
           </nav>
 
           <div class="adm-sidebar-foot">
@@ -218,7 +223,7 @@ import Icon from '@components/ui/Icon.astro';
               <p>
                 Клиенты показывают активные объявления полосой сверху и на экране
                 «Обновления». Черновики и истёкшие записи видны только здесь.
-                Изменение тарифов и ролей сразу применяется на сервере.
+                Изменение уровней и ролей сразу применяется на сервере.
               </p>
             </div>
           </div>
@@ -303,7 +308,7 @@ import Icon from '@components/ui/Icon.astro';
               <div class="adm-card-head adm-card-head-wrap">
                 <div>
                   <h3>Пользователи</h3>
-                  <p>Роли и тарифы применяются сразу после изменения.</p>
+                  <p>Роли и уровни применяются сразу после изменения.</p>
                 </div>
                 <div class="adm-user-tools">
                   <span id="user-count" class="adm-badge">0</span>
@@ -317,6 +322,28 @@ import Icon from '@components/ui/Icon.astro';
                 </div>
               </div>
               <div id="user-list" class="adm-user-list"></div>
+            </section>
+          </div>
+
+          <!-- Жалобы -->
+          <div id="tab-reports" class="hidden" role="tabpanel">
+            <section class="adm-card">
+              <div class="adm-card-head adm-card-head-wrap">
+                <div>
+                  <h3>Жалобы на пользователей</h3>
+                  <p>Проверьте обращение, при необходимости отметьте решение или отклоните.</p>
+                </div>
+                <div class="adm-user-tools">
+                  <span id="report-count" class="adm-badge">0</span>
+                  <div id="report-filter" class="adm-report-filter" role="group" aria-label="Фильтр жалоб">
+                    <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-filter="active">Активные</button>
+                    <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-filter="resolved">Решённые</button>
+                    <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-filter="dismissed">Отклонённые</button>
+                    <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-filter="all">Все</button>
+                  </div>
+                </div>
+              </div>
+              <div id="report-list" class="adm-report-list"></div>
             </section>
           </div>
         </div>
@@ -1501,6 +1528,113 @@ import Icon from '@components/ui/Icon.astro';
     opacity: 0.48;
   }
 
+  /* Жалобы */
+  .adm-report-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .adm-report-filter .adm-btn.is-active {
+    border-color: rgba(74, 222, 128, 0.4);
+    background: rgba(74, 222, 128, 0.12);
+    color: #bbf7d0;
+  }
+
+  .adm-report-list {
+    display: grid;
+    gap: 10px;
+  }
+
+  .adm-report {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 14px 16px;
+  }
+
+  .adm-report-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .adm-report-head strong {
+    font-size: 13px;
+    color: #eaf1f7;
+  }
+
+  .adm-report-time {
+    margin-left: auto;
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  .adm-report-people {
+    margin-top: 8px;
+    color: #9fb2c2;
+    font-size: 12px;
+  }
+
+  .adm-report-details {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.025);
+    color: #9fb2c2;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  .adm-report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .adm-report-note {
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  .adm-chip.report-open {
+    color: #fecaca;
+    background: rgba(248, 113, 113, 0.12);
+  }
+
+  .adm-chip.report-reviewing {
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.12);
+  }
+
+  .adm-chip.report-resolved {
+    color: #bbf7d0;
+    background: rgba(74, 222, 128, 0.12);
+  }
+
+  .adm-chip.report-dismissed {
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.12);
+  }
+
+  .adm-nav-badge {
+    margin-left: auto;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    display: inline-grid;
+    place-items: center;
+    background: #f87171;
+    color: #1a0606;
+    font-size: 10px;
+    font-weight: 800;
+  }
+
   .adm-empty {
     border: 1px dashed rgba(255, 255, 255, 0.13);
     border-radius: 13px;
@@ -1641,9 +1775,32 @@ import Icon from '@components/ui/Icon.astro';
     type AdminMetrics,
     type AnnouncementKind,
     type AdminRole,
+    type UserReport,
+    type ReportStatus,
   } from '@lib/adminSupabase';
 
-  type Tab = 'overview' | 'announcements' | 'users';
+  type Tab = 'overview' | 'announcements' | 'users' | 'reports';
+
+  const REPORT_REASON_LABEL: Record<string, string> = {
+    spam: 'Спам и реклама',
+    abuse: 'Оскорбления и угрозы',
+    fraud: 'Мошенничество',
+    other: 'Другое',
+  };
+
+  const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
+    open: 'Открыта',
+    reviewing: 'В работе',
+    resolved: 'Решена',
+    dismissed: 'Отклонена',
+  };
+
+  const REPORT_FILTERS = [
+    { value: 'active', label: 'Активные' },
+    { value: 'resolved', label: 'Решённые' },
+    { value: 'dismissed', label: 'Отклонённые' },
+    { value: 'all', label: 'Все' },
+  ] as const;
 
   const KIND_LABEL: Record<AnnouncementKind, string> = {
     info: 'Новость',
@@ -1654,9 +1811,9 @@ import Icon from '@components/ui/Icon.astro';
 
   // В базе остаются значения free/plus/elite — меняются только подписи.
   const TIER_LABEL: Record<string, string> = {
-    free: 'Бесплатный',
-    plus: 'Плюс',
-    elite: 'Элита',
+    free: 'Базовый',
+    plus: 'Расширенный',
+    elite: 'Полный',
   };
   const TIERS = ['free', 'plus', 'elite'] as const;
 
@@ -1693,7 +1850,12 @@ import Icon from '@components/ui/Icon.astro';
     users: {
       kicker: 'Доступ',
       title: 'Пользователи',
-      hint: 'Роли, тарифы и статус учётных записей.',
+      hint: 'Роли, уровни и статус учётных записей.',
+    },
+    reports: {
+      kicker: 'Модерация',
+      title: 'Жалобы',
+      hint: 'Обращения пользователей: проверка, решение и отклонение.',
     },
   };
 
@@ -1711,6 +1873,10 @@ import Icon from '@components/ui/Icon.astro';
   const userListEl = $('user-list');
   const userCountEl = $('user-count');
   const userSearchEl = $<HTMLInputElement>('user-search');
+  const reportListEl = $('report-list');
+  const reportCountEl = $('report-count');
+  const reportFilterEl = $('report-filter');
+  const reportNavBadge = $('report-nav-badge');
   const noticeForm = $<HTMLFormElement>('notice-form');
   const noticeFormTitle = $('notice-form-title');
   const noticeSubmit = $<HTMLButtonElement>('notice-submit');
@@ -1723,6 +1889,8 @@ import Icon from '@components/ui/Icon.astro';
   let currentUserRole: AdminRole = 'user';
   let notices: Announcement[] = [];
   let users: AdminUser[] = [];
+  let reports: UserReport[] = [];
+  let reportFilter: (typeof REPORT_FILTERS)[number]['value'] = 'active';
   let editingId: string | null = null;
   let alertTimer: number | undefined;
 
@@ -1735,20 +1903,45 @@ import Icon from '@components/ui/Icon.astro';
       .replaceAll("'", '&#39;');
   }
 
-  function errorText(error: { message?: string } | null): string {
+  function errorText(error: { message?: string; details?: string; hint?: string; code?: string } | null): string {
     const message = error?.message ?? '';
+    const details = error?.details ?? '';
+    const hint = error?.hint ?? '';
+    const code = error?.code ?? '';
+    const all = `${message} ${details} ${hint}`.toLowerCase();
+
+    if (all.includes('cannot grant this role')) {
+      return 'Нельзя выдать роль не ниже своей. Выберите роль ниже вашего уровня.';
+    }
+    if (all.includes('target role is not lower')) {
+      return 'Этот пользователь не ниже вас по роли — изменить его нельзя.';
+    }
+    if (all.includes('insufficient privilege')) {
+      return 'Недостаточно прав для этого изменения.';
+    }
+    if (all.includes('row-level security') || all.includes('permission denied') || all.includes('42501') || code === '42501') {
+      return 'Недостаточно прав. Войдите под администратором с нужным уровнем доступа.';
+    }
+    if (all.includes('duplicate key') || all.includes('profiles_username_key')) {
+      return 'Этот username уже занят. Выберите другой.';
+    }
+    if (all.includes('profiles_role_check')) return 'Недопустимая роль.';
+    if (all.includes('profiles_tier_check')) return 'Недопустимый уровень доступа.';
+    if (all.includes('announcements_window_check')) {
+      return 'Конец объявления должен быть позже начала.';
+    }
+    if (all.includes('null value in column')) {
+      return 'Не хватает обязательного поля. Проверьте введённые данные.';
+    }
     if (/invalid login credentials/i.test(message)) return 'Неверный email или пароль.';
     if (/email not confirmed/i.test(message)) return 'Email не подтверждён. Проверьте почту.';
     if (/failed to fetch|networkerror|load failed/i.test(message)) {
       return 'Нет связи с сервером. Проверьте интернет и повторите попытку.';
     }
-    if (/permission denied|row-level security|42501/i.test(message)) {
-      return 'Недостаточно прав. Войдите под администратором.';
+    if (/rate limit|too many requests/i.test(message)) {
+      return 'Слишком много попыток. Подождите минуту и повторите.';
     }
-    if (/announcements_window_check/i.test(message)) {
-      return 'Конец объявления должен быть позже начала.';
-    }
-    return message || 'Неизвестная ошибка. Попробуйте ещё раз.';
+    return message.replace(/^HTTP \d{3}:\s*/i, '') || 'Неизвестная ошибка. Попробуйте ещё раз.';
   }
 
   function roleRank(role: AdminRole | null | undefined): number {
@@ -1757,6 +1950,15 @@ import Icon from '@components/ui/Icon.astro';
 
   function userRole(user: AdminUser): AdminRole {
     return (user.role ?? (user.is_admin ? 'admin' : 'user')) as AdminRole;
+  }
+
+  // Честный онлайн: статус «в сети» только если отметка свежая.
+  function presence(user: AdminUser): string {
+    if (user.status === 'away') return 'Отошёл';
+    if (user.status === 'offline') return 'Не в сети';
+    const seen = user.last_seen_at ? Date.parse(user.last_seen_at) : 0;
+    if (!seen) return user.status === 'online' ? 'В сети' : 'Не в сети';
+    return Date.now() - seen < 2 * 60 * 1000 ? 'В сети' : 'Не в сети';
   }
 
   function setAlert(message: string, tone: 'info' | 'error' | 'success' = 'info'): void {
@@ -1801,6 +2003,7 @@ import Icon from '@components/ui/Icon.astro';
     $('tab-overview')?.classList.toggle('hidden', tab !== 'overview');
     $('tab-announcements')?.classList.toggle('hidden', tab !== 'announcements');
     $('tab-users')?.classList.toggle('hidden', tab !== 'users');
+    $('tab-reports')?.classList.toggle('hidden', tab !== 'reports');
 
     const meta = TAB_META[tab];
     const kicker = $('adm-page-kicker');
@@ -1896,7 +2099,7 @@ import Icon from '@components/ui/Icon.astro';
   }
 
   async function loadAll(): Promise<void> {
-    await Promise.allSettled([loadMetrics(), loadNotices(), loadUsers()]);
+    await Promise.allSettled([loadMetrics(), loadNotices(), loadUsers(), loadReports()]);
   }
 
   async function loadMetrics(): Promise<void> {
@@ -2145,7 +2348,7 @@ import Icon from '@components/ui/Icon.astro';
   async function loadUsers(): Promise<void> {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, username, display_name, status, tier, role, is_admin, created_at')
+      .select('id, username, display_name, status, tier, role, is_admin, created_at, last_seen_at')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -2155,6 +2358,130 @@ import Icon from '@components/ui/Icon.astro';
 
     users = (data ?? []) as AdminUser[];
     renderUsers();
+  }
+
+  async function loadReports(): Promise<void> {
+    const { data, error } = await supabase
+      .from('user_reports')
+      .select(
+        '*, reporter:profiles!user_reports_reporter_id_fkey(username,display_name,avatar_url), reported:profiles!user_reports_reported_id_fkey(username,display_name,avatar_url)'
+      )
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setAlert(`Жалобы: ${errorText(error)}`, 'error');
+      return;
+    }
+
+    reports = (data ?? []) as UserReport[];
+    renderReports();
+  }
+
+  function reportMatches(report: UserReport): boolean {
+    if (reportFilter === 'all') return true;
+    if (reportFilter === 'active') return report.status === 'open' || report.status === 'reviewing';
+    return report.status === reportFilter;
+  }
+
+  function renderReports(): void {
+    if (!reportListEl) return;
+
+    const active = reports.filter(
+      (report) => report.status === 'open' || report.status === 'reviewing'
+    );
+    if (reportCountEl) reportCountEl.textContent = String(active.length);
+    if (reportNavBadge) {
+      reportNavBadge.textContent = String(active.length);
+      reportNavBadge.classList.toggle('hidden', active.length === 0);
+    }
+
+    reportFilterEl?.querySelectorAll<HTMLButtonElement>('[data-report-filter]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.reportFilter === reportFilter);
+    });
+
+    const visible = reports.filter(reportMatches);
+    if (visible.length === 0) {
+      reportListEl.innerHTML = '<div class="adm-empty">В этой категории жалоб нет.</div>';
+      return;
+    }
+
+    const canReview = roleRank(currentUserRole) >= 2;
+
+    reportListEl.innerHTML = visible
+      .map((report) => {
+        const target = report.reported?.username ?? report.reported_id.slice(0, 8);
+        const author = report.reporter?.username ?? report.reporter_id.slice(0, 8);
+        const status = REPORT_STATUS_LABEL[report.status] ?? report.status;
+        const reason = REPORT_REASON_LABEL[report.reason] ?? report.reason;
+        const activeReport = report.status === 'open' || report.status === 'reviewing';
+
+        const actions = !canReview
+          ? '<span class="adm-report-note">Только просмотр: нужен администратор.</span>'
+          : activeReport
+            ? `
+              ${
+                report.status === 'open'
+                  ? `<button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-id="${esc(report.id)}" data-report-status="reviewing">Взять в работу</button>`
+                  : ''
+              }
+              <button class="adm-btn adm-btn-primary adm-btn-sm" type="button" data-report-id="${esc(report.id)}" data-report-status="resolved">Решена</button>
+              <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-id="${esc(report.id)}" data-report-status="dismissed">Отклонить</button>
+            `
+            : `<button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-report-id="${esc(report.id)}" data-report-status="open">Вернуть в работу</button>`;
+
+        return `
+          <article class="adm-report">
+            <div class="adm-report-head">
+              <span class="adm-chip report-${esc(report.status)}">${esc(status)}</span>
+              <strong>${esc(reason)}</strong>
+              <span class="adm-report-time">${esc(fmt(report.created_at))}</span>
+            </div>
+            <p class="adm-report-people">
+              На <strong>@${esc(target)}</strong> · жалуется <strong>@${esc(author)}</strong>
+            </p>
+            ${
+              report.details
+                ? `<p class="adm-report-details">${esc(report.details)}</p>`
+                : ''
+            }
+            ${
+              report.resolution
+                ? `<p class="adm-report-details"><em>Решение:</em> ${esc(report.resolution)}</p>`
+                : ''
+            }
+            <div class="adm-report-actions">${actions}</div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  async function updateReport(id: string, status: ReportStatus): Promise<void> {
+    hideAlert();
+    let resolution: string | null = null;
+
+    if (status === 'resolved' || status === 'dismissed') {
+      const note = window.prompt(
+        status === 'resolved'
+          ? 'Что сделано по жалобе? (необязательно)'
+          : 'Причина отклонения (необязательно)',
+        ''
+      );
+      if (note === null) return;
+      resolution = note.trim() || null;
+    }
+
+    const { error } = await supabase
+      .from('user_reports')
+      .update({ status, resolution })
+      .eq('id', id);
+
+    if (error) {
+      setAlert(errorText(error), 'error');
+      return;
+    }
+
+    setAlert(`Жалоба: ${REPORT_STATUS_LABEL[status]}.`, 'success');
+    await loadReports();
   }
 
   function renderStaff(): void {
@@ -2217,17 +2544,17 @@ import Icon from '@components/ui/Icon.astro';
         const self = user.id === currentUserId;
         const actorRank = roleRank(currentUserRole);
         const canManage = !self && (actorRank >= 5 || roleRank(role) < actorRank);
-        // Свою роль не меняем никогда, свой тариф — только ГА.
+        // Свою роль не меняем никогда, свой уровень — только ГА.
         const canChangeRole = canManage;
         const canChangeTier = self ? actorRank >= 5 : canManage;
         const note = self
           ? canChangeTier
-            ? 'своя запись · тариф можно менять'
+            ? 'своя запись · уровень можно менять'
             : 'своя запись'
           : canManage
             ? ''
             : 'недостаточно прав';
-        const subtitle = [display, fmt(user.created_at), note].filter(Boolean).join(' · ');
+        const subtitle = [display, presence(user), fmt(user.created_at), note].filter(Boolean).join(' · ');
 
         return `
           <div class="adm-user${self ? ' is-self' : ''}">
@@ -2259,11 +2586,11 @@ import Icon from '@components/ui/Icon.astro';
                 </select>
               </label>
               <label class="adm-control">
-                <span>Тариф</span>
+                <span>Уровень</span>
                 <select
                   data-action="tier"
                   data-id="${esc(user.id)}"
-                  aria-label="Тариф"
+                  aria-label="Уровень"
                   ${canChangeTier ? '' : 'disabled'}
                 >
                   ${TIERS.map(
@@ -2280,7 +2607,7 @@ import Icon from '@components/ui/Icon.astro';
 
   async function updateTier(user: AdminUser, tier: string): Promise<void> {
     if (user.id === currentUserId && roleRank(currentUserRole) < 5) {
-      setAlert('Свой тариф может менять только ГА.', 'error');
+      setAlert('Свой уровень может менять только ГА.', 'error');
       await loadUsers();
       return;
     }
@@ -2290,7 +2617,7 @@ import Icon from '@components/ui/Icon.astro';
       .from('profiles')
       .update({ tier })
       .eq('id', user.id)
-      .select('id, username, display_name, status, tier, role, is_admin, created_at')
+      .select('id, username, display_name, status, tier, role, is_admin, created_at, last_seen_at')
       .single();
 
     if (error) {
@@ -2301,7 +2628,7 @@ import Icon from '@components/ui/Icon.astro';
 
     users = users.map((item) => (item.id === user.id ? (data as AdminUser) : item));
     renderUsers();
-    setAlert(`Тариф @${user.username ?? user.id}: ${TIER_LABEL[tier] ?? tier}.`, 'success');
+    setAlert(`Уровень @${user.username ?? user.id}: ${TIER_LABEL[tier] ?? tier}.`, 'success');
   }
 
   async function updateRole(user: AdminUser, role: AdminRole): Promise<void> {
@@ -2316,7 +2643,7 @@ import Icon from '@components/ui/Icon.astro';
       .from('profiles')
       .update({ role })
       .eq('id', user.id)
-      .select('id, username, display_name, status, tier, role, is_admin, created_at')
+      .select('id, username, display_name, status, tier, role, is_admin, created_at, last_seen_at')
       .single();
 
     if (error) {
@@ -2435,6 +2762,19 @@ import Icon from '@components/ui/Icon.astro';
   });
 
   userSearchEl?.addEventListener('input', renderUsers);
+
+  reportFilterEl?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-report-filter]');
+    if (!button?.dataset.reportFilter) return;
+    reportFilter = button.dataset.reportFilter as typeof reportFilter;
+    renderReports();
+  });
+
+  reportListEl?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-report-status]');
+    if (!button?.dataset.reportId) return;
+    void updateReport(button.dataset.reportId, button.dataset.reportStatus as ReportStatus);
+  });
 
   void boot();
 </script>

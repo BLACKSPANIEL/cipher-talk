@@ -119,9 +119,9 @@ Role rules:
 | `moderator` | yes | no | no |
 | `user` | no | no | no |
 
-The interface shows the tiers as `Бесплатный / Плюс / Элита`; the database
+The interface shows the levels as `Базовый / Расширенный / Полный`; the database
 values stay `free / plus / elite`. A chief administrator can change their own
-tier from the panel, but nobody can change their own role.
+level from the panel, but nobody can change their own role.
 
 ### Auth URLs and SMTP
 

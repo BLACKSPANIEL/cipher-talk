@@ -84,6 +84,14 @@ private val STATUS_OPTIONS = listOf(
     "offline" to "Не в сети"
 )
 
+// Внутренние значения free/plus/elite остаются в базе, но в интерфейсе
+// используются нейтральные названия уровней без маркетингового деления.
+private val TIER_LABELS = mapOf(
+    "free" to "Базовый",
+    "plus" to "Расширенный",
+    "elite" to "Полный"
+)
+
 /** Профиль и настройки: username, статус, подключение, выход. */
 class ProfileActivity : ComponentActivity() {
 
@@ -489,7 +497,10 @@ private fun ProfileScreen(onBack: () -> Unit) {
                         HorizontalDivider(color = CipherLine)
                         SettingsRow("Шифрование", "TLS · E2E позже")
                         HorizontalDivider(color = CipherLine)
-                        SettingsRow("Тариф", user?.tier ?: "free")
+                        SettingsRow(
+                            "Уровень",
+                            user?.tier?.let { TIER_LABELS[it] ?: it } ?: "Базовый"
+                        )
                         HorizontalDivider(color = CipherLine)
                         SettingsRow(
                             "Роль",

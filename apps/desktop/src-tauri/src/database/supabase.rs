@@ -19,7 +19,8 @@ use serde_json::{json, Value};
 use tokio::sync::RwLock;
 
 use crate::database::models::{
-    AdminMetrics, Announcement, Conversation, Message, SessionInfo, User,
+    AdminMetrics, Announcement, AppInfo, ConnectionStatus, Conversation, Message, SessionInfo,
+    User, UserReport,
 };
 use crate::error::AppError;
 
@@ -292,6 +293,10 @@ impl Supabase {
         *self.session.write().await = Some(session.clone());
         self.persist(&session).await?;
 
+        // Отмечаем пользователя в сети сразу после входа. Ошибку не
+        // пробрасываем: вход важнее отметки присутствия.
+        let _ = self.touch_presence("online").await;
+
         Ok(SessionInfo {
             user_id: session.user_id,
             email: session.email,
@@ -304,6 +309,7 @@ impl Supabase {
         email: &str,
         password: &str,
         username: &str,
+        newsletter: bool,
     ) -> Result<Option<SessionInfo>, AppError> {
         let response = self
             .http
@@ -312,7 +318,11 @@ impl Supabase {
             .json(&json!({
                 "email": email.trim(),
                 "password": password,
-                "data": { "username": username.trim() }
+                "data": {
+                    "username": username.trim(),
+                    "display_name": username.trim(),
+                    "newsletter": newsletter
+                }
             }))
             .send()
             .await
@@ -336,6 +346,7 @@ impl Supabase {
         let session = self.session_from_token(parsed)?;
         *self.session.write().await = Some(session.clone());
         self.persist(&session).await?;
+        let _ = self.touch_presence("online").await;
 
         Ok(Some(SessionInfo {
             user_id: session.user_id,
@@ -344,6 +355,9 @@ impl Supabase {
     }
 
     pub async fn sign_out(&self) -> Result<(), AppError> {
+        // Сначала честно гасим присутствие, пока сессия ещё жива.
+        let _ = self.touch_presence("offline").await;
+
         if let Ok(token) = self.access_token().await {
             let _ = self
                 .http
@@ -451,6 +465,40 @@ impl Supabase {
         self.request(Method::DELETE, path, None, Some(prefer)).await
     }
 
+    /// GET без пользовательского токена: только публичный apikey.
+    ///
+    /// Нужен для объявлений и проверки username до входа, когда access
+    /// token ещё не существует.
+    async fn public_get(&self, path: &str) -> Result<Value, AppError> {
+        let response = self
+            .http
+            .get(format!("{}{}", self.url, path))
+            .header("apikey", &self.anon_key)
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        parse_response(status, &text)
+    }
+
+    /// POST к RPC без пользовательского токена.
+    async fn public_post(&self, path: &str, body: Value) -> Result<Value, AppError> {
+        let response = self
+            .http
+            .post(format!("{}{}", self.url, path))
+            .header("apikey", &self.anon_key)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        parse_response(status, &text)
+    }
+
     // -----------------------------------------------------------------------
     // Профили
     // -----------------------------------------------------------------------
@@ -540,6 +588,153 @@ impl Supabase {
             .into_iter()
             .next()
             .ok_or_else(|| AppError::Data("не удалось обновить профиль".into()))
+    }
+
+    /// Отмечает текущего пользователя в сети. Вызывается при входе и по таймеру.
+    pub async fn touch_presence(&self, status: &str) -> Result<Value, AppError> {
+        self.post(
+            "/rest/v1/rpc/touch_presence",
+            json!({ "p_status": status }),
+            "return=representation",
+        )
+        .await
+    }
+
+    /// Проверяет, свободен ли username, не требуя входа.
+    pub async fn username_available(&self, username: &str) -> Result<bool, AppError> {
+        let value = self
+            .public_post(
+                "/rest/v1/rpc/username_available",
+                json!({ "p_username": username }),
+            )
+            .await?;
+
+        Ok(value.as_bool().unwrap_or(false))
+    }
+
+    /// Подписан ли текущий пользователь на рассылку.
+    pub async fn newsletter_subscribed(&self) -> Result<bool, AppError> {
+        let value = self.get("/rest/v1/rpc/newsletter_subscribed").await?;
+        Ok(value.as_bool().unwrap_or(false))
+    }
+
+    /// Включает или выключает подписку текущего пользователя.
+    pub async fn set_newsletter(&self, subscribed: bool) -> Result<bool, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/set_newsletter",
+                json!({ "p_subscribed": subscribed }),
+                "return=representation",
+            )
+            .await?;
+
+        Ok(value.as_bool().unwrap_or(subscribed))
+    }
+
+    /// Живая проверка соединения для экрана настроек.
+    pub async fn check_connection(&self) -> ConnectionStatus {
+        let started = std::time::Instant::now();
+        let result = self.public_get("/rest/v1/").await;
+        let latency_ms = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
+
+        match result {
+            Ok(_) => ConnectionStatus {
+                ok: true,
+                status: 200,
+                latency_ms,
+                url: self.url.clone(),
+                message: None,
+            },
+            Err(error) => ConnectionStatus {
+                ok: false,
+                status: 0,
+                latency_ms,
+                url: self.url.clone(),
+                message: Some(error.to_string()),
+            },
+        }
+    }
+
+    /// Сведения о клиенте для экрана «О приложении».
+    pub fn app_info(&self) -> AppInfo {
+        AppInfo {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            platform: std::env::consts::OS.to_string(),
+            site_url: "https://cipher-talk-site.vercel.app".into(),
+            download_url: "https://cipher-talk-site.vercel.app/download/".into(),
+            supabase_url: self.url.clone(),
+        }
+    }
+
+    /// Отправляет жалобу на пользователя от имени текущей сессии.
+    pub async fn create_report(
+        &self,
+        reported_id: &str,
+        conversation_id: Option<&str>,
+        reason: &str,
+        details: Option<&str>,
+    ) -> Result<UserReport, AppError> {
+        let reporter_id = self.require_user_id().await?;
+        if reporter_id == reported_id {
+            return Err(AppError::Config("нельзя пожаловаться на себя".into()));
+        }
+
+        let value = self
+            .post(
+                "/rest/v1/user_reports",
+                json!({
+                    "reporter_id": reporter_id,
+                    "reported_id": reported_id,
+                    "conversation_id": conversation_id,
+                    "reason": reason,
+                    "details": details,
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        let rows: Vec<UserReport> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("жалоба не разобрана: {e}")))?;
+
+        rows.into_iter()
+            .next()
+            .ok_or_else(|| AppError::Data("сервер не вернул жалобу".into()))
+    }
+
+    /// Список жалоб для панели администрирования.
+    pub async fn list_reports(&self) -> Result<Vec<UserReport>, AppError> {
+        let value = self
+            .get(
+                "/rest/v1/user_reports?select=*,reporter:profiles!user_reports_reporter_id_fkey(username,display_name,avatar_url),reported:profiles!user_reports_reported_id_fkey(username,display_name,avatar_url)&order=created_at.desc",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("жалобы не разобраны: {e}")))
+    }
+
+    /// Меняет статус жалобы и сохраняет комментарий проверяющего.
+    pub async fn update_report(
+        &self,
+        id: &str,
+        status: &str,
+        resolution: Option<&str>,
+    ) -> Result<UserReport, AppError> {
+        let path = format!("/rest/v1/user_reports?id=eq.{}", urlencoding::encode(id));
+        let value = self
+            .patch(
+                &path,
+                json!({ "status": status, "resolution": resolution }),
+                "return=representation",
+            )
+            .await?;
+
+        let rows: Vec<UserReport> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("жалоба не разобрана: {e}")))?;
+
+        rows.into_iter()
+            .next()
+            .ok_or_else(|| AppError::Data("жалоба не найдена".into()))
     }
 
     pub async fn find_by_username(&self, username: &str) -> Result<Option<User>, AppError> {
@@ -811,6 +1006,19 @@ conversation_participants!inner(user_id,joined_at)\
     pub async fn announcements(&self) -> Result<Vec<Announcement>, AppError> {
         let value = self
             .get("/rest/v1/announcements?select=*&order=starts_at.desc")
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("объявления не разобраны: {e}")))
+    }
+
+    /// Публичные объявления без входа: нужны на экране авторизации.
+    ///
+    /// RLS отдаёт только активные записи в окне показа, поэтому фильтровать
+    /// на клиенте не нужно. Администраторские черновики сюда не попадают.
+    pub async fn public_announcements(&self) -> Result<Vec<Announcement>, AppError> {
+        let value = self
+            .public_get("/rest/v1/announcements?select=*&order=starts_at.desc")
             .await?;
 
         serde_json::from_value(value)

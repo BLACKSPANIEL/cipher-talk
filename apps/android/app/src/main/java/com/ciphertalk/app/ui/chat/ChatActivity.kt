@@ -32,16 +32,19 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -88,6 +91,7 @@ class ChatActivity : ComponentActivity() {
 
         val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID)
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Чат"
+        val peerId = intent.getStringExtra(EXTRA_PEER_ID)
 
         if (conversationId.isNullOrBlank()) {
             finish()
@@ -99,6 +103,7 @@ class ChatActivity : ComponentActivity() {
                 ChatScreen(
                     conversationId = conversationId,
                     title = title,
+                    peerId = peerId,
                     onBack = { finish() }
                 )
             }
@@ -108,6 +113,7 @@ class ChatActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CONVERSATION_ID = "conversation_id"
         const val EXTRA_TITLE = "conversation_title"
+        const val EXTRA_PEER_ID = "peer_id"
     }
 }
 
@@ -116,6 +122,7 @@ class ChatActivity : ComponentActivity() {
 private fun ChatScreen(
     conversationId: String,
     title: String,
+    peerId: String?,
     onBack: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as CipherTalkApp
@@ -130,6 +137,14 @@ private fun ChatScreen(
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
+
+    // Жалоба на собеседника: причина и свободный комментарий.
+    var showReport by remember { mutableStateOf(false) }
+    var reportReason by remember { mutableStateOf("spam") }
+    var reportDetails by remember { mutableStateOf("") }
+    var reportBusy by remember { mutableStateOf(false) }
+    var reportDone by remember { mutableStateOf(false) }
+    var reportError by remember { mutableStateOf<String?>(null) }
 
     // Кнопка «вниз» появляется, когда пользователь отлистал от конца.
     val atBottom by remember {
@@ -336,7 +351,23 @@ private fun ChatScreen(
                         containerColor = Color.Transparent,
                         titleContentColor = MaterialTheme.colorScheme.onBackground,
                         navigationIconContentColor = MaterialTheme.colorScheme.onBackground
-                    )
+                    ),
+                    actions = {
+                        if (!peerId.isNullOrBlank()) {
+                            TextButton(
+                                onClick = {
+                                    showReport = true
+                                    reportDone = false
+                                    reportError = null
+                                }
+                            ) {
+                                Text(
+                                    "Жалоба",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
                 )
             },
             bottomBar = {
@@ -510,5 +541,123 @@ private fun ChatScreen(
                 }
             }
         }
+    }
+
+    if (showReport && !peerId.isNullOrBlank()) {
+        val reasons = listOf(
+            "spam" to "Спам и реклама",
+            "abuse" to "Оскорбления и угрозы",
+            "fraud" to "Мошенничество",
+            "other" to "Другое"
+        )
+
+        AlertDialog(
+            onDismissRequest = { if (!reportBusy) showReport = false },
+            title = { Text(if (reportDone) "Жалоба отправлена" else "Пожаловаться") },
+            text = {
+                if (reportDone) {
+                    Text(
+                        "Спасибо. Жалоба попала в очередь на проверку — " +
+                            "администраторы увидят её в панели.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Что не так с пользователем $title?",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+
+                        reasons.forEach { (value, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !reportBusy) {
+                                        reportReason = value
+                                    }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = reportReason == value,
+                                    onClick = { reportReason = value },
+                                    enabled = !reportBusy
+                                )
+                                Text(label, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = reportDetails,
+                            onValueChange = { reportDetails = it.take(2000) },
+                            label = { Text("Комментарий (необязательно)") },
+                            minLines = 2,
+                            maxLines = 4,
+                            enabled = !reportBusy,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                        )
+
+                        reportError?.let {
+                            Text(
+                                text = it,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (reportDone) {
+                    TextButton(onClick = { showReport = false }) { Text("Закрыть") }
+                } else {
+                    TextButton(
+                        enabled = !reportBusy,
+                        onClick = {
+                            val reporterId = myId
+                            if (reporterId == null) {
+                                reportError = "Сессия истекла, войдите заново"
+                            } else {
+                                reportBusy = true
+                                reportError = null
+                                scope.launch {
+                                    app.reportRepository.submit(
+                                        reporterId = reporterId,
+                                        reportedId = peerId,
+                                        conversationId = conversationId,
+                                        reason = reportReason,
+                                        details = reportDetails.trim().ifBlank { null }
+                                    )
+                                        .onSuccess { reportDone = true }
+                                        .onFailure {
+                                            reportError = friendlyError(
+                                                it,
+                                                "Не удалось отправить жалобу"
+                                            )
+                                        }
+                                    reportBusy = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (reportBusy) "Отправляем…" else "Отправить")
+                    }
+                }
+            },
+            dismissButton = {
+                if (!reportDone) {
+                    TextButton(
+                        enabled = !reportBusy,
+                        onClick = { showReport = false }
+                    ) {
+                        Text("Отмена")
+                    }
+                }
+            }
+        )
     }
 }

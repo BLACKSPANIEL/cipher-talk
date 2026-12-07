@@ -56,6 +56,7 @@ export interface AdminUser {
   role: AdminRole | null;
   is_admin: boolean | null;
   created_at: string | null;
+  last_seen_at?: string | null;
 }
 
 export interface AdminMetrics {
@@ -65,6 +66,31 @@ export interface AdminMetrics {
   announcements: number;
   active_announcements: number;
   staff?: number;
+}
+
+export type ReportReason = 'spam' | 'abuse' | 'fraud' | 'other';
+export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed';
+
+export interface ReportProfile {
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+export interface UserReport {
+  id: string;
+  reporter_id: string;
+  reported_id: string;
+  conversation_id: string | null;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  resolution: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string | null;
+  reporter?: ReportProfile | null;
+  reported?: ReportProfile | null;
 }
 
 /** Объявление активно сейчас: включено и попадает в окно показа. */

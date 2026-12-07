@@ -37,8 +37,8 @@ export async function signIn(email, password) {
   return current;
 }
 
-export async function signUp(email, password, username) {
-  const current = await invoke('sign_up', { email, password, username });
+export async function signUp(email, password, username, newsletter = false) {
+  const current = await invoke('sign_up', { email, password, username, newsletter });
 
   if (current) {
     session.set(current);

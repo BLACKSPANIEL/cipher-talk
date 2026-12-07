@@ -45,7 +45,9 @@ export const bannerAnnouncement = derived(
 
 export async function loadAnnouncements() {
   try {
-    const rows = await invoke('list_announcements');
+    // Публичная команда работает и до входа: RLS отдаёт только активные
+    // объявления в окне показа.
+    const rows = await invoke('public_announcements');
     announcements.set(rows ?? []);
     error.set(null);
     return rows ?? [];

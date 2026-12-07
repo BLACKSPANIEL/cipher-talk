@@ -6,6 +6,7 @@ import com.ciphertalk.app.data.remote.AnnouncementRepository
 import com.ciphertalk.app.data.remote.AuthRepository
 import com.ciphertalk.app.data.remote.ChatRepository
 import com.ciphertalk.app.data.remote.ProfileRepository
+import com.ciphertalk.app.data.remote.ReportRepository
 import com.ciphertalk.app.data.remote.SupabaseProvider
 import io.github.jan.supabase.SupabaseClient
 
@@ -36,6 +37,9 @@ class CipherTalkApp : Application() {
     lateinit var announcementRepository: AnnouncementRepository
         private set
 
+    lateinit var reportRepository: ReportRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -57,6 +61,7 @@ class CipherTalkApp : Application() {
         profileRepository = ProfileRepository(supabase)
         authRepository = AuthRepository(supabase, profileRepository)
         chatRepository = ChatRepository(supabase, profileRepository)
+        reportRepository = ReportRepository(supabase)
     }
 
     companion object {

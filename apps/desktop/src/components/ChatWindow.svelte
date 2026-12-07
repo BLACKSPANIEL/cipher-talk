@@ -5,6 +5,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { formatDaySeparator } from '../lib/format.js';
   import { markRead } from '../stores/inbox.js';
+  import { humanError } from '../lib/errors.js';
   import Icon from './Icon.svelte';
   import Message from './Message.svelte';
 
@@ -20,6 +21,52 @@
   let unlisten = null;
   let autoScroll = true;
   let showJump = false;
+
+  let showReport = false;
+  let reportReason = 'spam';
+  let reportDetails = '';
+  let reportBusy = false;
+  let reportDone = false;
+  let reportError = null;
+
+  const REPORT_REASONS = [
+    { value: 'spam', label: 'Спам и реклама' },
+    { value: 'abuse', label: 'Оскорбления и угрозы' },
+    { value: 'fraud', label: 'Мошенничество' },
+    { value: 'other', label: 'Другое' }
+  ];
+
+  $: peerId =
+    conversation.participants?.find((item) => item.user_id !== myId)?.user_id ?? null;
+
+  function openReport() {
+    showReport = true;
+    reportDone = false;
+    reportError = null;
+    reportDetails = '';
+    reportReason = 'spam';
+  }
+
+  async function submitReport() {
+    if (!peerId || reportBusy) return;
+
+    reportBusy = true;
+    reportError = null;
+
+    try {
+      await invoke('create_report', {
+        reportedId: peerId,
+        conversationId: conversation.id,
+        reason: reportReason,
+        details: reportDetails.trim() || null
+      });
+      reportDone = true;
+    } catch (e) {
+      reportError = humanError(e, 'Не удалось отправить жалобу');
+    } finally {
+      reportBusy = false;
+    }
+  }
 
   $: items = messages.map((message, index) => ({
     message,
@@ -153,8 +200,77 @@
 
   <div class="chat-header-side">
     <span class="tag tag-accent"><Icon name="lock" size={12} />TLS</span>
+    {#if peerId}
+      <button class="mini-btn" on:click={openReport} title="Пожаловаться на пользователя">
+        Жалоба
+      </button>
+    {/if}
   </div>
 </header>
+
+{#if showReport}
+  <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+  <div class="modal-backdrop" role="presentation" on:click|self={() => !reportBusy && (showReport = false)}>
+    <div class="modal report-modal">
+      <div class="settings-head">
+        <h2>{reportDone ? 'Жалоба отправлена' : 'Пожаловаться'}</h2>
+        <button class="icon-btn" on:click={() => (showReport = false)} aria-label="Закрыть">
+          <Icon name="close" size={17} />
+        </button>
+      </div>
+
+      {#if reportDone}
+        <p class="settings-hint">
+          Спасибо. Жалоба на @{conversation.display_title || 'пользователя'} попала в очередь
+          проверки. Администраторы увидят её в разделе «Жалобы».
+        </p>
+        <div class="modal-actions">
+          <button class="btn btn-primary" on:click={() => (showReport = false)}>Закрыть</button>
+        </div>
+      {:else}
+        <p class="settings-hint">Что не так с пользователем {conversation.display_title || ''}?</p>
+
+        <div class="report-reasons">
+          {#each REPORT_REASONS as item}
+            <label class="report-reason">
+              <input
+                type="radio"
+                name="report-reason"
+                value={item.value}
+                bind:group={reportReason}
+                disabled={reportBusy}
+              />
+              <span>{item.label}</span>
+            </label>
+          {/each}
+        </div>
+
+        <div class="field">
+          <label for="report-details">Комментарий (необязательно)</label>
+          <textarea
+            id="report-details"
+            bind:value={reportDetails}
+            maxlength="2000"
+            rows="3"
+            placeholder="Что произошло"
+            disabled={reportBusy}
+          ></textarea>
+        </div>
+
+        {#if reportError}<p class="form-error">{reportError}</p>{/if}
+
+        <div class="modal-actions">
+          <button class="btn btn-ghost" on:click={() => (showReport = false)} disabled={reportBusy}>
+            Отмена
+          </button>
+          <button class="btn btn-primary" on:click={submitReport} disabled={reportBusy}>
+            {reportBusy ? 'Отправляем…' : 'Отправить жалобу'}
+          </button>
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
 
 <div class="chat-body">
   <div class="messages" bind:this={scroller} on:scroll={onScroll}>

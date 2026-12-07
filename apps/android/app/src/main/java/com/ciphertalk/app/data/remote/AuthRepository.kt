@@ -55,7 +55,8 @@ class AuthRepository(
         email: String,
         password: String,
         username: String,
-        displayName: String
+        displayName: String,
+        newsletter: Boolean = false
     ): Result<Boolean> = runCatching {
         val name = username.trim().lowercase()
         val display = displayName.trim().take(64).ifBlank { name }
@@ -66,6 +67,8 @@ class AuthRepository(
             data = buildJsonObject {
                 put("username", name)
                 put("display_name", display)
+                // Триггер в базе подпишет email на новости, если флаг включён.
+                put("newsletter", newsletter)
             }
         }
 

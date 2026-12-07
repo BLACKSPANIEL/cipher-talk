@@ -112,10 +112,14 @@ class ChatListActivity : ComponentActivity() {
                     onOpenChat = { conversation ->
                         // Открытый чат сразу считается прочитанным.
                         InboxStore.clear(this, conversation.id)
+                        val peerId = conversation.participants
+                            .firstOrNull { it.userId != app.authRepository.currentUserId }
+                            ?.userId
                         startActivity(
                             Intent(this, ChatActivity::class.java)
                                 .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id)
                                 .putExtra(ChatActivity.EXTRA_TITLE, conversation.displayTitle)
+                                .putExtra(ChatActivity.EXTRA_PEER_ID, peerId)
                         )
                     },
                     onOpenProfile = {
@@ -182,6 +186,7 @@ private fun ChatListScreen(
 
     LaunchedEffect(ChatListActivity.reloadTick) { reload() }
 
+
     // Объявления обновляются при каждом возврате на экран: администратор
     // мог включить тех. работы, пока чат был открыт.
     LaunchedEffect(ChatListActivity.reloadTick) {
@@ -197,6 +202,19 @@ private fun ChatListScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentReload by rememberUpdatedState(reload)
+
+    // Отметка присутствия: пока экран на переднем плане, раз в минуту
+    // обновляем last_seen_at. После закрытия приложения отметка стареет,
+    // и другие клиенты перестают показывать «в сети».
+    LaunchedEffect(userId, lifecycleOwner) {
+        if (userId == null) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                app.profileRepository.touchPresence()
+                delay(60_000)
+            }
+        }
+    }
 
     // Новое сообщение в любом чате обновляет превью, порядок и счётчик.
     // Пока экран не на переднем плане, подписка не держится.

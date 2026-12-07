@@ -82,6 +82,7 @@ private fun RegisterScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
     var accepted by rememberSaveable { mutableStateOf(false) }
+    var newsletter by rememberSaveable { mutableStateOf(true) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var resending by remember { mutableStateOf(false) }
@@ -112,16 +113,11 @@ private fun RegisterScreen(
                 scope.launch {
                     // Supabase Auth не проверяет уникальность username,
                     // поэтому проверяем её до создания auth-пользователя.
-                    val taken = app.profileRepository.findByUsername(name)
-                    if (taken.isFailure) {
-                        error = friendlyError(
-                            taken.exceptionOrNull(),
-                            "Не удалось проверить username"
-                        )
-                        loading = false
-                        return@launch
-                    }
-                    if (taken.getOrNull() != null) {
+                    // RPC доступна без входа и не упирается в RLS. Если
+                    // сервер ещё не знает функцию, не блокируем регистрацию:
+                    // триггер и ensureProfile подберут свободное имя.
+                    val available = app.profileRepository.usernameAvailable(name)
+                    if (available.getOrNull() == false) {
                         error = "Этот username уже занят"
                         loading = false
                         return@launch
@@ -131,7 +127,8 @@ private fun RegisterScreen(
                         email = email,
                         password = password,
                         username = name,
-                        displayName = displayName.ifBlank { name }
+                        displayName = displayName.ifBlank { name },
+                        newsletter = newsletter
                     )
                         .onSuccess { active ->
                             if (active) {
@@ -255,6 +252,23 @@ private fun RegisterScreen(
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "Принимаю условия использования",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = newsletter,
+                onCheckedChange = { newsletter = it },
+                enabled = !loading
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "Присылать новости проекта и обновления на email",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

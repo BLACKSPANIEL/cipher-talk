@@ -1,4 +1,4 @@
--- Local RLS assertions, used when Docker/Supabase CLI is unavailable.
+﻿-- Local RLS assertions, used when Docker/Supabase CLI is unavailable.
 -- Run via: pwsh tools/test-rls.ps1
 --
 -- These mirror supabase/tests/0001_rls.test.sql but use plain SQL so they can
@@ -260,8 +260,8 @@ $$;
 -- Bob (не админ): объявления и привилегированные поля
 -- ---------------------------------------------------------------------------
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 1,
-    'announcements: non-admin sees only the live notice');
+select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+    'announcements: non-admin sees only live notices');
 
 do $$
 begin
@@ -339,7 +339,7 @@ select pg_temp.assert_eq(
     'profiles: GA can change own tier but not own role'
 );
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 3,
+select pg_temp.assert_eq((select count(*) from public.announcements), 6,
     'announcements: GA sees drafts and expired notices');
 
 insert into public.announcements (id, title, body, kind)
@@ -350,7 +350,7 @@ values (
     'update'
 );
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+select pg_temp.assert_eq((select count(*) from public.announcements), 7,
     'announcements: GA can create a notice');
 
 -- ГА может назначить Боба администратором и выдать тариф.
@@ -374,7 +374,7 @@ select pg_temp.assert_eq(
 
 select pg_temp.assert_eq(
     (public.admin_metrics() ->> 'active_announcements')::bigint,
-    2,
+    5,
     'admin_metrics: only live notices are counted as active'
 );
 
@@ -391,7 +391,7 @@ select pg_temp.assert_eq(
 set request.jwt.claims =
     '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+select pg_temp.assert_eq((select count(*) from public.announcements), 7,
     'announcements: admin sees drafts');
 
 do $$
@@ -458,7 +458,7 @@ values (
     'Администратор может создавать объявления.'
 );
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 5,
+select pg_temp.assert_eq((select count(*) from public.announcements), 8,
     'announcements: admin can create a notice');
 
 delete from public.announcements
@@ -476,7 +476,7 @@ where id = '00000000-0000-0000-0000-0000000000b2';
 set request.jwt.claims =
     '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+select pg_temp.assert_eq((select count(*) from public.announcements), 7,
     'announcements: moderator sees drafts');
 
 do $$
@@ -535,7 +535,7 @@ begin
 end;
 $$;
 
-select pg_temp.assert_eq((select count(*) from public.announcements), 2,
+select pg_temp.assert_eq((select count(*) from public.announcements), 5,
     'announcements: anon sees live notices for the public banner');
 
 do $$
@@ -566,7 +566,7 @@ select pg_temp.assert_eq((select count(*) from public.conversation_participants)
     'service_role: can read all participants');
 select pg_temp.assert_eq((select count(*) from public.messages), 2,
     'service_role: can read all messages');
-select pg_temp.assert_eq((select count(*) from public.announcements), 4,
+select pg_temp.assert_eq((select count(*) from public.announcements), 7,
     'service_role: can read all announcements');
 
 reset role;

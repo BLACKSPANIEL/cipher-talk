@@ -16,6 +16,7 @@ pub struct User {
     pub role: Option<String>,
     pub is_admin: Option<bool>,
     pub created_at: Option<String>,
+    pub last_seen_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -93,4 +94,52 @@ pub struct AdminMetrics {
     pub messages: i64,
     pub announcements: i64,
     pub active_announcements: i64,
+}
+
+/// Результат живой проверки соединения из настроек.
+#[derive(Debug, Clone, Serialize)]
+pub struct ConnectionStatus {
+    pub ok: bool,
+    pub status: u16,
+    pub latency_ms: u64,
+    pub url: String,
+    pub message: Option<String>,
+}
+
+/// Сведения о клиенте для экрана «О приложении».
+#[derive(Debug, Clone, Serialize)]
+pub struct AppInfo {
+    pub version: String,
+    pub platform: String,
+    pub site_url: String,
+    pub download_url: String,
+    pub supabase_url: String,
+}
+
+/// Короткий профиль в жалобе: кто пожаловался и на кого.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReportProfile {
+    pub username: Option<String>,
+    pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
+/// Жалоба пользователя. Вложенные профили приходят из PostgREST.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserReport {
+    pub id: String,
+    pub reporter_id: String,
+    pub reported_id: String,
+    pub conversation_id: Option<String>,
+    pub reason: String,
+    pub details: Option<String>,
+    pub status: String,
+    pub resolution: Option<String>,
+    pub reviewed_by: Option<String>,
+    pub reviewed_at: Option<String>,
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub reporter: Option<ReportProfile>,
+    #[serde(default)]
+    pub reported: Option<ReportProfile>,
 }

@@ -5,6 +5,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { formatListTime } from '../lib/format.js';
   import { inbox, bumpUnread, markRead, togglePin } from '../stores/inbox.js';
+  import { uiSettings } from '../stores/settings.js';
   import Icon from './Icon.svelte';
 
   const dispatch = createEventDispatcher();
@@ -60,6 +61,7 @@
   }
 
   function preview(conversation) {
+    if ($uiSettings.hidePreviews) return 'Текст сообщения скрыт';
     return conversation.last_message?.content ?? 'Нет сообщений';
   }
 
@@ -161,7 +163,7 @@
   {/if}
 </div>
 
-<div class="conversation-list">
+<div class="conversation-list" class:compact={$uiSettings.compactChats}>
   {#if loading && conversations.length === 0}
     <div class="empty"><div class="spinner"></div></div>
   {:else if error && conversations.length === 0}

@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import {
     session,
@@ -36,6 +36,8 @@
   let busy = false;
   let formError = null;
   let formInfo = null;
+  let newsletter = true;
+  let heartbeatTimer = null;
 
   let selected = null;
   let showSettings = false;
@@ -49,6 +51,25 @@
     showSettings = false;
     showUpdates = false;
     showAdmin = false;
+    stopHeartbeat();
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+  }
+
+  // Раз в минуту отмечаемся в сети. Если приложение закрыли, отметка
+  // перестаёт обновляться, и другие клиенты видят «не в сети».
+  function startHeartbeat() {
+    stopHeartbeat();
+    const beat = () => {
+      invoke('heartbeat_presence', { status: $profile?.status ?? 'online' }).catch(() => {});
+    };
+    beat();
+    heartbeatTimer = setInterval(beat, 60_000);
   }
 
   async function startRealtime() {
@@ -63,6 +84,7 @@
     try {
       await loadProfile();
       await loadAnnouncements();
+      startHeartbeat();
       await startRealtime();
     } catch (e) {
       formError = String(e);
@@ -97,7 +119,12 @@
         await signIn(email, password);
         await afterLogin();
       } else {
-        const created = await signUp(email, password, username.trim().toLowerCase());
+        const created = await signUp(
+          email,
+          password,
+          username.trim().toLowerCase(),
+          newsletter
+        );
         if (created) {
           await afterLogin();
         } else {
@@ -119,6 +146,10 @@
     await loadConfig();
 
     if ($config.configured) {
+      // Объявления грузим до входа: старый клиент должен увидеть новость
+      // об обновлении сразу, а не только после авторизации.
+      await loadAnnouncements();
+
       try {
         const current = await restoreSession();
         if (current) await afterLogin();
@@ -129,9 +160,15 @@
 
     ready = true;
   });
+
+  onDestroy(stopHeartbeat);
 </script>
 
 <TitleBar />
+
+{#if ready && $config.configured}
+  <AnnouncementBanner on:open={() => (showUpdates = true)} />
+{/if}
 
 <div class="app-body">
   {#if !ready}
@@ -306,6 +343,11 @@ SUPABASE_ANON_KEY=ваш-anon-key</pre>
               <label for="confirm">Повторите пароль</label>
               <input id="confirm" type="password" bind:value={confirm} disabled={busy} />
             </div>
+
+            <label class="check-row">
+              <input type="checkbox" bind:checked={newsletter} disabled={busy} />
+              <span>Присылать новости проекта и обновления на email</span>
+            </label>
           {/if}
 
           {#if formError}<p class="form-error">{formError}</p>{/if}
@@ -335,8 +377,6 @@ SUPABASE_ANON_KEY=ваш-anon-key</pre>
       </section>
     </div>
   {:else}
-    <AnnouncementBanner on:open={() => (showUpdates = true)} />
-
     <div class="app-shell">
       <aside class="sidebar">
         <ChatList activeId={selected?.id ?? null} myId={$session.user_id} on:select={(event) => (selected = event.detail)} />

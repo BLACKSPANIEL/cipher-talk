@@ -3,8 +3,11 @@ package com.ciphertalk.app.data.remote
 import com.ciphertalk.app.domain.models.User
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Патч профиля: только те поля, которые пользователь вправе менять.
@@ -66,6 +69,29 @@ class ProfileRepository(private val client: SupabaseClient) {
                 filter { eq("username", username) }
             }
             .decodeSingleOrNull<User>()
+    }
+
+    /**
+     * Свободен ли username. Работает без входа: RPC вызывает security definer
+     * функция, поэтому не упирается в RLS на `profiles`.
+     *
+     * Прямой SELECT по `profiles` до авторизации возвращает 42501 — из-за
+     * этого регистрация раньше падала с «недостаточно прав».
+     */
+    suspend fun usernameAvailable(username: String): Result<Boolean> = runCatching {
+        client.postgrest.rpc(
+            function = "username_available",
+            parameters = buildJsonObject { put("p_username", username) }
+        ).decodeAs<Boolean>()
+    }
+
+    /** Отмечает пользователя в сети. Вызывается при входе и раз в минуту. */
+    suspend fun touchPresence(status: String = "online"): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "touch_presence",
+            parameters = buildJsonObject { put("p_status", status) }
+        )
+        Unit
     }
 
     /**

@@ -1,0 +1,113 @@
+---
+// Новости проекта на сайте.
+//
+// Источник тот же, что у баннера в клиентах — таблица announcements.
+// Публичная RLS отдаёт anon только активные записи в окне показа, поэтому
+// страница честно показывает то же, что видят пользователи в приложении.
+import PageHero from '@components/ui/PageHero.astro';
+import CTA from '@components/sections/CTA.astro';
+import { localePath, type Locale } from '@lib/site';
+import { getNews } from '@lib/news';
+import type { Announcement } from '@lib/adminSupabase';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const copy =
+  locale === 'ru'
+    ? {
+        eyebrow: 'Новости',
+        title: 'Что происходит в Cipher Talk',
+        description:
+          'Обновления клиентов, работы на сервере и важные изменения — те же объявления, что показываются в приложении. Без маркетинга и обещаний.',
+        empty: 'Пока новостей нет. Здесь появятся объявления команды.',
+        emptyHint: 'Следить за обновлениями можно также в разделе «Что нового».',
+        changelog: 'История версий',
+        kinds: { info: 'Новость', update: 'Обновление', maintenance: 'Тех. работы', incident: 'Инцидент' },
+      }
+    : {
+        eyebrow: 'News',
+        title: 'What is happening in Cipher Talk',
+        description:
+          'Client updates, server maintenance and important changes — the same notices shown inside the app. No marketing, no promises.',
+        empty: 'No news yet. Team notices will appear here.',
+        emptyHint: 'You can also follow changes in the changelog.',
+        changelog: 'Release history',
+        kinds: { info: 'News', update: 'Update', maintenance: 'Maintenance', incident: 'Incident' },
+      };
+
+const news = await getNews(30);
+
+function fmt(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+const kindClass: Record<string, string> = {
+  update: 'badge-brand',
+  maintenance: 'badge',
+  incident: 'badge',
+  info: 'badge',
+};
+---
+
+<PageHero eyebrow={copy.eyebrow} title={copy.title} description={copy.description} locale={locale} />
+
+<section class="section">
+  <div class="container-max grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div class="space-y-6">
+      {
+        news.length === 0 ? (
+          <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-8">
+            <p class="text-base font-medium text-white">{copy.empty}</p>
+            <p class="mt-2 text-sm text-slate-400">{copy.emptyHint}</p>
+          </div>
+        ) : (
+          news.map((item: Announcement, index: number) => (
+            <article class="relative rounded-2xl border border-white/10 bg-ink-900/60 p-6 sm:p-8">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class={kindClass[item.kind] ?? 'badge'}>{copy.kinds[item.kind] ?? item.kind}</span>
+                <span class="text-xs text-slate-450">{fmt(item.starts_at ?? item.created_at)}</span>
+              </div>
+              <h2 class="mt-4 text-xl font-semibold text-white">{item.title}</h2>
+              <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-300">{item.body}</p>
+              {index === 0 && (
+                <span class="absolute right-5 top-5 hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-400 sm:block">
+                  {locale === 'ru' ? 'последнее' : 'latest'}
+                </span>
+              )}
+            </article>
+          ))
+        )
+      }
+    </div>
+
+    <aside class="space-y-6">
+      <div class="rounded-2xl border border-white/10 bg-ink-900/60 p-5">
+        <h2 class="text-sm font-semibold text-white">{locale === 'ru' ? 'Где ещё смотреть' : 'Where else to look'}</h2>
+        <p class="mt-3 text-xs leading-relaxed text-slate-400">
+          {
+            locale === 'ru'
+              ? 'Те же объявления показываются в приложении: баннер сверху и экран «Обновления». Старые версии клиентов увидят их после входа.'
+              : 'The same notices appear in the app: a top banner and the Updates screen. Older clients will see them after sign-in.'
+          }
+        </p>
+      </div>
+      <a href={localePath(locale, '/changelog')} class="link-arrow">
+        {copy.changelog}
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m14 6 6 6-6 6"/></svg>
+      </a>
+    </aside>
+  </div>
+</section>
+
+<CTA locale={locale} />

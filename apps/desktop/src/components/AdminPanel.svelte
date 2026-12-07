@@ -7,6 +7,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { profile } from '../stores/auth.js';
   import { loadAnnouncements } from '../stores/announcements.js';
+  import { humanError } from '../lib/errors.js';
   import Icon from './Icon.svelte';
 
   const dispatch = createEventDispatcher();
@@ -19,7 +20,7 @@
   ];
   const KIND_LABEL = Object.fromEntries(KINDS.map((item) => [item.value, item.label]));
   const TIERS = ['free', 'plus', 'elite'];
-  const TIER_LABEL = { free: 'Бесплатный', plus: 'Плюс', elite: 'Элита' };
+  const TIER_LABEL = { free: 'Базовый', plus: 'Расширенный', elite: 'Полный' };
   const ROLES = ['user', 'moderator', 'admin', 'senior_admin', 'zga', 'ga'];
   const ROLE_LABEL = {
     user: 'Пользователь',
@@ -31,12 +32,39 @@
   };
   const ROLE_RANK = { user: 0, moderator: 1, admin: 2, senior_admin: 3, zga: 4, ga: 5 };
 
+  const REPORT_REASON_LABEL = {
+    spam: 'Спам и реклама',
+    abuse: 'Оскорбления и угрозы',
+    fraud: 'Мошенничество',
+    other: 'Другое'
+  };
+  const REPORT_STATUS_LABEL = {
+    open: 'Открыта',
+    reviewing: 'В работе',
+    resolved: 'Решена',
+    dismissed: 'Отклонена'
+  };
+  const REPORT_FILTERS = [
+    { value: 'active', label: 'Активные' },
+    { value: 'resolved', label: 'Решённые' },
+    { value: 'dismissed', label: 'Отклонённые' },
+    { value: 'all', label: 'Все' }
+  ];
+
   function roleRank(role) {
     return ROLE_RANK[role] ?? 0;
   }
 
   function roleOf(user) {
     return user.role ?? (user.is_admin ? 'admin' : 'user');
+  }
+
+  function presence(user) {
+    if (user.status === 'away') return 'Отошёл';
+    if (user.status === 'offline') return 'Не в сети';
+    const seen = user.last_seen_at ? Date.parse(user.last_seen_at) : 0;
+    if (!seen) return user.status === 'online' ? 'В сети' : 'Не в сети';
+    return Date.now() - seen < 2 * 60 * 1000 ? 'В сети' : 'Не в сети';
   }
 
   function canChangeRole(user) {
@@ -56,6 +84,9 @@
   let metrics = null;
   let notices = [];
   let users = [];
+  let reports = [];
+  let reportFilter = 'active';
+  let reportNotes = {};
   let loading = true;
   let busy = false;
   let error = null;
@@ -74,16 +105,18 @@
     loading = true;
     error = null;
     try {
-      const [m, n, u] = await Promise.all([
+      const [m, n, u, r] = await Promise.all([
         invoke('admin_metrics'),
         invoke('list_announcements'),
-        invoke('admin_list_users')
+        invoke('admin_list_users'),
+        invoke('list_reports')
       ]);
       metrics = m;
       notices = n ?? [];
       users = u ?? [];
+      reports = r ?? [];
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
     } finally {
       loading = false;
     }
@@ -100,8 +133,9 @@
         await loadAnnouncements();
       }
       if (next === 'users') users = await invoke('admin_list_users');
+      if (next === 'reports') reports = await invoke('list_reports');
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
     }
   }
 
@@ -151,7 +185,7 @@
       await loadAnnouncements();
       info = 'Объявление сохранено';
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
     } finally {
       busy = false;
     }
@@ -174,7 +208,7 @@
       await loadAnnouncements();
       info = item.is_active ? 'Объявление выключено' : 'Объявление включено';
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
     }
   }
 
@@ -192,7 +226,7 @@
       await loadAnnouncements();
       info = 'Объявление удалено';
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
     }
   }
 
@@ -206,9 +240,9 @@
         role: null
       });
       users = users.map((item) => (item.id === updated.id ? updated : item));
-      info = `Тариф @${updated.username ?? user.id}: ${TIER_LABEL[updated.tier] ?? updated.tier}`;
+      info = `Уровень @${updated.username ?? user.id}: ${TIER_LABEL[updated.tier] ?? updated.tier}`;
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
       try {
         users = await invoke('admin_list_users');
       } catch {
@@ -233,7 +267,7 @@
       users = users.map((item) => (item.id === updated.id ? updated : item));
       info = `@${updated.username ?? user.id}: роль ${ROLE_LABEL[role] ?? role}`;
     } catch (e) {
-      error = String(e);
+      error = humanError(e);
       try {
         users = await invoke('admin_list_users');
       } catch {
@@ -246,6 +280,50 @@
     if (!value) return null;
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+
+  $: activeReports = reports.filter((item) =>
+    ['open', 'reviewing'].includes(item.status)
+  );
+
+  $: canReviewReports =
+    roleRank($profile?.role ?? ($profile?.is_admin ? 'admin' : 'user')) >= 2;
+
+  $: visibleReports = reports.filter((item) => {
+    if (reportFilter === 'all') return true;
+    if (reportFilter === 'active') return ['open', 'reviewing'].includes(item.status);
+    return item.status === reportFilter;
+  });
+
+  async function setReportStatus(item, status) {
+    busy = true;
+    error = null;
+    info = null;
+
+    try {
+      const note = (reportNotes[item.id] ?? '').trim();
+      await invoke('update_report', {
+        id: item.id,
+        status,
+        resolution: note || null
+      });
+      reports = await invoke('list_reports');
+      info = `Жалоба на @${item.reported?.username ?? item.reported_id}: ${
+        REPORT_STATUS_LABEL[status] ?? status
+      }`;
+    } catch (e) {
+      error = humanError(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function reportTarget(report) {
+    return report.reported?.username ?? report.reported_id.slice(0, 8);
+  }
+
+  function reportAuthor(report) {
+    return report.reporter?.username ?? report.reporter_id.slice(0, 8);
   }
 
   function toLocalInput(iso) {
@@ -300,6 +378,13 @@
       <button class:active={tab === 'users'} on:click={() => switchTab('users')}>
         <Icon name="user" size={15} />
         Пользователи
+      </button>
+      <button class:active={tab === 'reports'} on:click={() => switchTab('reports')}>
+        <Icon name="alert" size={15} />
+        Жалобы
+        {#if activeReports.length > 0}
+          <span class="tab-badge">{activeReports.length}</span>
+        {/if}
       </button>
     </div>
 
@@ -419,6 +504,111 @@
           {/if}
         </section>
       </div>
+    {:else if tab === 'reports'}
+      <section class="admin-list">
+        <div class="reports-head">
+          <h3>Жалобы ({activeReports.length} активных)</h3>
+          <div class="segmented reports-filter">
+            {#each REPORT_FILTERS as filter}
+              <button
+                class="segment"
+                class:active={reportFilter === filter.value}
+                on:click={() => (reportFilter = filter.value)}
+              >
+                {filter.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        {#if visibleReports.length === 0}
+          <p class="settings-hint">В этой категории жалоб нет.</p>
+        {:else}
+          {#each visibleReports as report (report.id)}
+            <div class="admin-notice report-card">
+              <div class="admin-notice-head">
+                <span class="tag tag-{report.status === 'open' ? 'incident' : 'info'}">
+                  {REPORT_STATUS_LABEL[report.status] ?? report.status}
+                </span>
+                <strong>
+                  {REPORT_REASON_LABEL[report.reason] ?? report.reason}
+                </strong>
+              </div>
+
+              <p>
+                <strong>@{reportTarget(report)}</strong>
+                — жалуется <strong>@{reportAuthor(report)}</strong>
+              </p>
+
+              {#if report.details}
+                <p class="report-details">{report.details}</p>
+              {/if}
+
+              {#if report.resolution}
+                <p class="report-details"><em>Решение:</em> {report.resolution}</p>
+              {/if}
+
+              <div class="report-meta">
+                <span class="update-time">{formatDate(report.created_at)}</span>
+                {#if report.reviewed_at}
+                  <span class="update-time">Проверено: {formatDate(report.reviewed_at)}</span>
+                {/if}
+              </div>
+
+              {#if !canReviewReports}
+                <p class="settings-hint">Только просмотр: разбирать жалобы может администратор.</p>
+              {:else if ['open', 'reviewing'].includes(report.status)}
+                <div class="field report-note">
+                  <label for={`report-note-${report.id}`}>Комментарий проверяющего</label>
+                  <input
+                    id={`report-note-${report.id}`}
+                    bind:value={reportNotes[report.id]}
+                    maxlength="2000"
+                    placeholder="Что сделано по жалобе"
+                    disabled={busy}
+                  />
+                </div>
+
+                <div class="admin-notice-actions">
+                  {#if report.status === 'open'}
+                    <button
+                      class="mini-btn"
+                      on:click={() => setReportStatus(report, 'reviewing')}
+                      disabled={busy}
+                    >
+                      Взять в работу
+                    </button>
+                  {/if}
+                  <button
+                    class="mini-btn"
+                    on:click={() => setReportStatus(report, 'resolved')}
+                    disabled={busy}
+                  >
+                    Решена
+                  </button>
+                  <button
+                    class="mini-btn danger"
+                    on:click={() => setReportStatus(report, 'dismissed')}
+                    disabled={busy}
+                  >
+                    Отклонить
+                  </button>
+                </div>
+              {:else}
+                <div class="admin-notice-actions">
+                  <button
+                    class="mini-btn"
+                    on:click={() => setReportStatus(report, 'open')}
+                    disabled={busy}
+                  >
+                    Вернуть в работу
+                  </button>
+                </div>
+              {/if}
+            </div>
+          {/each}
+        {/if}
+      </section>
     {:else}
       <section class="admin-list">
         <h3>Пользователи ({users.length})</h3>
@@ -428,7 +618,7 @@
               <span class="avatar avatar-sm">{(user.username ?? '?').slice(0, 1).toUpperCase()}</span>
               <div class="admin-user-body">
                 <strong>@{user.username ?? 'без имени'}</strong>
-                <span>{user.status ?? '—'} · id {shortId(user.id)}</span>
+                <span>{presence(user)} · id {shortId(user.id)}</span>
               </div>
               <select
                 class="tier-select"
@@ -446,7 +636,7 @@
                 value={user.tier ?? 'free'}
                 on:change={(event) => updateTier(user, event.currentTarget.value)}
                 disabled={!canChangeTier(user)}
-                title={user.id === $profile?.id ? 'Свой тариф может менять только ГА' : 'Тариф'}
+                title={user.id === $profile?.id ? 'Свой уровень может менять только ГА' : 'Уровень'}
               >
                 {#each TIERS as tier}
                   <option value={tier}>{TIER_LABEL[tier]}</option>

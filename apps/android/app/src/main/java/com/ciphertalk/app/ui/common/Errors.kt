@@ -42,7 +42,12 @@ fun friendlyError(error: Throwable?, fallback: String): String {
         message.contains("row-level security", ignoreCase = true) ||
             message.contains("42501", ignoreCase = true) ||
             message.contains("permission denied", ignoreCase = true) ->
-            "Недостаточно прав. Проверьте, что миграции Supabase применены."
+            "Недостаточно прав для этого действия. Войдите в аккаунт и повторите."
+
+        message.contains("PGRST202", ignoreCase = true) ||
+            message.contains("username_available", ignoreCase = true) ||
+            message.contains("could not find the function", ignoreCase = true) ->
+            "Сервер не знает функцию проверки. Примените миграции Supabase."
 
         message.contains("PGRST204", ignoreCase = true) ||
             message.contains("does not exist", ignoreCase = true) ->

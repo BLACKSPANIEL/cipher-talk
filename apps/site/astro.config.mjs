@@ -24,6 +24,9 @@ export default defineConfig({
     '/terms': '/legal/terms/',
     '/en/privacy': '/en/legal/privacy/',
     '/en/terms': '/en/legal/terms/',
+    // Панель администрирования: люди набирают /admins и получают 404.
+    '/admins': '/admin/',
+    '/en/admins': '/admin/',
   },
   vite: {
     resolve: {

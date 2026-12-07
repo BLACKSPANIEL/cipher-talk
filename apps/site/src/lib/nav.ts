@@ -17,6 +17,7 @@ export function navItems(locale: Locale): NavItem[] {
           features: 'Возможности',
           security: 'Безопасность',
           download: 'Загрузка',
+          news: 'Новости',
           faq: 'FAQ',
           legal: 'Документы',
         }
@@ -24,6 +25,7 @@ export function navItems(locale: Locale): NavItem[] {
           features: 'Features',
           security: 'Security',
           download: 'Download',
+          news: 'News',
           faq: 'FAQ',
           legal: 'Legal',
         };
@@ -32,6 +34,7 @@ export function navItems(locale: Locale): NavItem[] {
     { label: t.features, href: localePath(locale, '/features') },
     { label: t.security, href: localePath(locale, '/security') },
     { label: t.download, href: localePath(locale, '/download') },
+    { label: t.news, href: localePath(locale, '/news') },
     { label: t.faq, href: localePath(locale, '/faq') },
     { label: t.legal, href: localePath(locale, '/legal') },
   ];
@@ -46,6 +49,7 @@ export function footerGroups(locale: Locale): FooterGroup[] {
           { label: 'Возможности', href: localePath(locale, '/features') },
           { label: 'Безопасность', href: localePath(locale, '/security') },
           { label: 'Скачать', href: localePath(locale, '/download') },
+          { label: 'Новости', href: localePath(locale, '/news') },
           { label: 'Что нового', href: localePath(locale, '/changelog') },
           { label: 'Планы', href: localePath(locale, '/roadmap') },
           { label: 'Модель угроз', href: localePath(locale, '/threat-model') },
@@ -94,6 +98,7 @@ export function footerGroups(locale: Locale): FooterGroup[] {
         { label: 'Features', href: localePath(locale, '/features') },
         { label: 'Security', href: localePath(locale, '/security') },
         { label: 'Download', href: localePath(locale, '/download') },
+        { label: 'News', href: localePath(locale, '/news') },
         { label: 'Changelog', href: localePath(locale, '/changelog') },
         { label: 'Roadmap', href: localePath(locale, '/roadmap') },
         { label: 'Threat model', href: localePath(locale, '/threat-model') },
