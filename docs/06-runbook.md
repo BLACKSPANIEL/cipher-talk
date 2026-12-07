@@ -78,6 +78,32 @@ On a clean or already migrated database both are no-ops. The hosted project
 `xaxqaubpqotzijdmfeol` was repaired by them through the Supabase GitHub
 integration; a manual reset via SQL Editor is no longer needed.
 
+### Applying a migration to hosted
+
+The direct database host is IPv6-only, so use the Supavisor pooler or the
+Management API. A ready-to-paste bundle lives in
+`supabase/apply/2026-12-06_hosted.sql`; it is idempotent.
+
+```powershell
+# Pooler (IPv4), needs the database password from Project Settings → Database
+$env:SUPABASE_DB_PASSWORD = '<database password>'
+pwsh tools/apply-hosted.ps1
+```
+
+The script applies the bundle and verifies that `user_reports`,
+`newsletter_subscribers`, `profiles.last_seen_at`, `username_available()` and
+`touch_presence()` exist.
+
+For a one-off statement, the Management API works too:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri 'https://api.supabase.com/v1/projects/xaxqaubpqotzijdmfeol/database/query' `
+  -Headers @{ Authorization = 'Bearer <personal access token>' } `
+  -ContentType 'application/json' `
+  -Body (@{ query = 'select 1' } | ConvertTo-Json -Compress)
+```
+
 ### Admin panel and announcements
 
 Two migrations implement the panel:
@@ -134,9 +160,16 @@ In the hosted dashboard open **Authentication → URL Configuration**:
 Without this, confirmation and password-reset links point at
 `http://localhost:3000`.
 
-For real email delivery open **Authentication → SMTP Settings** and use a
-transactional provider. Keep **Confirm email** enabled; do not switch to
-`mailer_autoconfirm` in production.
+**Current MVP state: email confirmation is off.** The built-in Supabase mailer
+allows only a few messages per hour, so with confirmation enabled registration
+fails with `email rate limit exceeded` — and no SMTP provider is configured yet.
+Until SMTP is ready, keep **Confirm email** off so `signUp` returns a session
+immediately. The newsletter consent still comes from the signup metadata and is
+written by `private.handle_new_auth_user()`.
+
+Do not enable confirmation on the built-in mailer. First configure a
+transactional provider under **Authentication → SMTP Settings**, verify the
+sender domain (SPF/DKIM), and only then turn **Confirm email** back on.
 
 Resend example:
 
