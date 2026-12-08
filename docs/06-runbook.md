@@ -162,7 +162,12 @@ Migration `20261207000000_updates_admin_security.sql` adds:
   message guard that rejects banned or muted senders, stop words, anti-spam
   bursts and clients below `min_version`.
 
-Apply it before shipping clients that call these functions:
+`20261208000000_fix_critical_version_gate.sql` fixes the version gate so an
+active critical announcement blocks only clients below `target_version`.
+Clients already on the required version get `ok` instead of a permanent
+overlay.
+
+Apply both before shipping clients that call these functions:
 
 ```powershell
 supabase db push
@@ -170,7 +175,14 @@ supabase db push
 $env:SUPABASE_DB_PASSWORD = '<database password>'
 $env:SUPABASE_MIGRATION_FILE = 'supabase/migrations/20261207000000_updates_admin_security.sql'
 pwsh tools/apply-hosted.ps1
+$env:SUPABASE_MIGRATION_FILE = 'supabase/migrations/20261208000000_fix_critical_version_gate.sql'
+pwsh tools/apply-hosted.ps1
 ```
+
+Release announcements for 1.0.2 are seeded with
+`supabase/apply/2026-12-08_release_1_0_2.sql`: two critical rows with
+`min_version = 1.0.2`, one per platform. Running it again only refreshes the
+same rows.
 
 Every client sends `x-client-version` and `x-client-platform`. The server also
 stores the version on `profiles.last_client_version`. A client below the active
