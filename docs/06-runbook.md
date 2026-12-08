@@ -149,6 +149,54 @@ The interface shows the levels as `Базовый / Расширенный / П�
 values stay `free / plus / elite`. A chief administrator can change their own
 level from the panel, but nobody can change their own role.
 
+### Updates, forced upgrades and audit
+
+Migration `20261207000000_updates_admin_security.sql` adds:
+
+- announcement severity `news / soft / critical`, `target_version`,
+  `min_version`, `download_url` and `platform`;
+- `public.system_settings`, `public.audit_logs` and `public.blocked_users`;
+- profile moderation fields (`is_banned`, `ban_reason`, `muted_until`,
+  `last_client_version`, `last_ip`) and the `messages.cleared_at` visibility rule;
+- `check_version()`, `admin_kill_switch()`, ban/mute/settings/audit RPCs and a
+  message guard that rejects banned or muted senders, stop words, anti-spam
+  bursts and clients below `min_version`.
+
+Apply it before shipping clients that call these functions:
+
+```powershell
+supabase db push
+# or, without the CLI:
+$env:SUPABASE_DB_PASSWORD = '<database password>'
+$env:SUPABASE_MIGRATION_FILE = 'supabase/migrations/20261207000000_updates_admin_security.sql'
+pwsh tools/apply-hosted.ps1
+```
+
+Every client sends `x-client-version` and `x-client-platform`. The server also
+stores the version on `profiles.last_client_version`. A client below the active
+release's `min_version` gets `PT426` (HTTP 426) from the message insert guard;
+clients must treat it as a forced update.
+
+Release checklist:
+
+1. Bump `versionCode`/`versionName` in `apps/android/app/build.gradle.kts` and
+   the version in `apps/desktop/package.json`,
+   `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml`.
+2. Build `gradlew :app:assembleDebug` and `npm run tauri build` (NSIS + portable
+   EXE).
+3. Copy artifacts to `apps/site/public/downloads/`, update version, size and
+   SHA-256 in `apps/site/src/lib/releases.ts`, then run `npm run build` and
+   `npx vercel --prod` in `apps/site`.
+4. In the admin panel create an **Обновление (Soft)** or
+   **Обновление (Critical)** announcement with the target version, minimum
+   version and the download URL from the site. Critical announcements cannot be
+   dismissed; soft ones can be hidden for 24 hours.
+5. `Kill Switch` in the admin panel disables registration and new messages for
+   every non-staff account immediately while the announcement stays visible.
+
+Audit entries are written by security-definer triggers only. Staff can read
+them in the **Аудит** tab; nobody can update or delete them through the API.
+
 ### Auth URLs and SMTP
 
 In the hosted dashboard open **Authentication → URL Configuration**:

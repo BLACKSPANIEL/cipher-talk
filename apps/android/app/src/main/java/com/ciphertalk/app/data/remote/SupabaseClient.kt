@@ -3,10 +3,13 @@ package com.ciphertalk.app.data.remote
 import android.content.Context
 import com.ciphertalk.app.BuildConfig
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.header
 
 /**
  * Единственная точка создания Supabase-клиента.
@@ -20,6 +23,10 @@ object SupabaseProvider {
     fun isConfigured(): Boolean =
         BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
 
+    // httpConfig помечен в supabase-kt как внутренний API. Это единственный
+    // способ добавить заголовки клиента ко всем запросам: иначе версию
+    // пришлось бы дублировать в каждом вызове PostgREST.
+    @OptIn(SupabaseInternal::class)
     fun create(context: Context): SupabaseClient =
         createSupabaseClient(
             supabaseUrl = BuildConfig.SUPABASE_URL,
@@ -32,5 +39,14 @@ object SupabaseProvider {
             }
             install(Postgrest)
             install(Realtime)
+
+            // Версия и платформа нужны серверу для проверки обновлений
+            // и сохранения последнего клиента в профиле.
+            httpConfig {
+                defaultRequest {
+                    header("X-Client-Version", BuildConfig.VERSION_NAME)
+                    header("X-Client-Platform", "android")
+                }
+            }
         }
 }

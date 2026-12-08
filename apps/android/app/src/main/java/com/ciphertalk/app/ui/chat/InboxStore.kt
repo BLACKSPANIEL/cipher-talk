@@ -13,6 +13,7 @@ object InboxStore {
     private const val PREFS = "cipher_inbox"
     private const val UNREAD = "u:"
     private const val PINNED = "p:"
+    private const val MUTED = "m:"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -50,6 +51,26 @@ object InboxStore {
         if (conversationId.isBlank()) return
         val store = prefs(context)
         val key = PINNED + conversationId
+        if (store.getBoolean(key, false)) {
+            store.edit().remove(key).apply()
+        } else {
+            store.edit().putBoolean(key, true).apply()
+        }
+    }
+
+    fun muted(context: Context): Set<String> = prefs(context).all
+        .mapNotNull { (key, value) ->
+            if (key.startsWith(MUTED) && value == true) key.removePrefix(MUTED) else null
+        }
+        .toSet()
+
+    fun isMuted(context: Context, conversationId: String): Boolean =
+        prefs(context).getBoolean(MUTED + conversationId, false)
+
+    fun toggleMute(context: Context, conversationId: String) {
+        if (conversationId.isBlank()) return
+        val store = prefs(context)
+        val key = MUTED + conversationId
         if (store.getBoolean(key, false)) {
             store.edit().remove(key).apply()
         } else {

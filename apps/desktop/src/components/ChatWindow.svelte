@@ -5,6 +5,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { formatDaySeparator } from '../lib/format.js';
   import { markRead } from '../stores/inbox.js';
+  import { uiSettings } from '../stores/settings.js';
   import { humanError } from '../lib/errors.js';
   import Icon from './Icon.svelte';
   import Message from './Message.svelte';
@@ -41,6 +42,53 @@
     ? null
     : conversation.participants?.find((item) => item.user_id !== myId)?.user_id ?? null;
 
+  let peer = null;
+  let nowTick = Date.now();
+
+  $: if (peerId) loadPeer(peerId);
+
+  async function loadPeer(id) {
+    try {
+      peer = await invoke('get_user', { id });
+      nowTick = Date.now();
+    } catch {
+      peer = null;
+    }
+  }
+
+  function relativeSeen(value) {
+    const seen = value ? Date.parse(value) : 0;
+    if (!seen) return '';
+    const diff = Math.max(0, Date.now() - seen);
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 1) return 'только что';
+    if (minutes < 60) return `${minutes} мин назад`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} ч назад`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} дн назад`;
+    return new Date(seen).toLocaleDateString('ru-RU');
+  }
+
+  $: peerOnline = (() => {
+    if (!peer) return false;
+    if (peer.status === 'offline') return false;
+    const seen = peer.last_seen_at ? Date.parse(peer.last_seen_at) : 0;
+    return seen > 0 && nowTick - seen < 2 * 60 * 1000;
+  })();
+
+  $: peerStatus = conversation.is_group
+    ? 'Групповой чат'
+    : peer
+      ? peerOnline
+        ? 'В сети'
+        : peer.status === 'away'
+          ? `Отошёл · ${relativeSeen(peer.last_seen_at)}`
+          : peer.last_seen_at
+            ? `Был(а) ${relativeSeen(peer.last_seen_at)}`
+            : 'Не в сети'
+      : 'Не в сети';
+
   function openReport() {
     showReport = true;
     reportDone = false;
@@ -70,10 +118,22 @@
     }
   }
 
-  $: items = messages.map((message, index) => ({
+  $: cutoff =
+    $uiSettings.autoDeleteHours > 0
+      ? Date.now() - $uiSettings.autoDeleteHours * 60 * 60 * 1000
+      : 0;
+
+  $: visibleMessages = cutoff
+    ? messages.filter((message) => {
+        const created = message.created_at ? Date.parse(message.created_at) : Date.now();
+        return Number.isNaN(created) || created >= cutoff;
+      })
+    : messages;
+
+  $: items = visibleMessages.map((message, index) => ({
     message,
     mine: message.sender_id === myId,
-    day: formatDaySeparator(message.created_at, messages[index - 1]?.created_at)
+    day: formatDaySeparator(message.created_at, visibleMessages[index - 1]?.created_at)
   }));
 
   function scrollToBottom() {
@@ -152,6 +212,15 @@
     load();
     markRead(conversation.id);
 
+    const tick = setInterval(() => {
+      nowTick = Date.now();
+    }, 60000);
+
+    const onCleared = (event) => {
+      if (event.detail === conversation.id) load();
+    };
+    window.addEventListener('cipher:chat-cleared', onCleared);
+
     listen('message:new', (event) => {
       const incoming = event.payload;
       if (incoming.conversation_id !== conversation.id) return;
@@ -181,6 +250,11 @@
     }).then((fn) => {
       unlisten = fn;
     });
+
+    return () => {
+      clearInterval(tick);
+      window.removeEventListener('cipher:chat-cleared', onCleared);
+    };
   });
 
   onDestroy(() => {
@@ -193,11 +267,16 @@
 </script>
 
 <header class="chat-header">
-  <div class="avatar chat-avatar">{(conversation.display_title || 'Ч').slice(0, 1)}</div>
+  <div class="avatar chat-avatar">
+    {(conversation.display_title || 'Ч').replace(/^@/, '').slice(0, 1).toUpperCase()}
+  </div>
 
   <div class="chat-heading">
     <h2>{conversation.display_title || 'Чат'}</h2>
-    <p><span class="status-dot"></span>Realtime подключён</p>
+    <p>
+      <span class="status-dot" class:offline={!peerOnline && !conversation.is_group}></span>
+      {peerStatus}
+    </p>
   </div>
 
   <div class="chat-header-side">
@@ -300,6 +379,13 @@
           </div>
           <h2>Здесь пока пусто</h2>
           <p>Напишите первое сообщение — оно появится у собеседника сразу.</p>
+        </div>
+      </div>
+    {:else if items.length === 0}
+      <div class="empty">
+        <div class="empty-inner">
+          <h2>Сообщения скрыты</h2>
+          <p>В настройках приватности включено автоудаление старых сообщений.</p>
         </div>
       </div>
     {:else}

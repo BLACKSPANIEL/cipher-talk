@@ -4,7 +4,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { formatListTime } from '../lib/format.js';
-  import { inbox, bumpUnread, markRead, togglePin } from '../stores/inbox.js';
+  import { inbox, bumpUnread, markRead, togglePin, toggleMute } from '../stores/inbox.js';
   import { uiSettings } from '../stores/settings.js';
   import Icon from './Icon.svelte';
 
@@ -16,12 +16,21 @@
   let conversations = [];
   let loading = true;
   let error = null;
+  let actionInfo = null;
   let query = '';
+  let search = '';
+  let searchTimer = null;
   let showNew = false;
   let newUsername = '';
   let creating = false;
   let createError = null;
   let unlisten = null;
+
+  // Контекстное меню и глобальный поиск профилей.
+  let menuFor = null;
+  let globalResults = [];
+  let globalBusy = false;
+  let globalToken = 0;
 
   export async function reload() {
     loading = true;
@@ -36,6 +45,36 @@
     }
   }
 
+  // Поиск с задержкой 300 мс: не дёргаем сервер на каждую букву.
+  $: {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      search = query.trim().toLowerCase();
+    }, 300);
+  }
+
+  // Локальный поиск — для 1–2 символов. С трёх символов дополнительно
+  // ищем профили по всей базе.
+  $: if (search.length >= 3) {
+    runGlobalSearch(search);
+  } else {
+    globalResults = [];
+    globalBusy = false;
+  }
+
+  async function runGlobalSearch(term) {
+    const token = ++globalToken;
+    globalBusy = true;
+    try {
+      const found = await invoke('search_profiles', { query: term });
+      if (token === globalToken) globalResults = found ?? [];
+    } catch {
+      if (token === globalToken) globalResults = [];
+    } finally {
+      if (token === globalToken) globalBusy = false;
+    }
+  }
+
   $: ordered = [...conversations].sort((a, b) => {
     const pinnedDiff = ($inbox.pinned[b.id] ? 1 : 0) - ($inbox.pinned[a.id] ? 1 : 0);
     if (pinnedDiff) return pinnedDiff;
@@ -45,19 +84,39 @@
     return left.localeCompare(right);
   });
 
-  $: visible = query.trim()
+  $: visible = search
     ? ordered.filter((conversation) => {
-        const needle = query.trim().toLowerCase();
+        const needle = search;
         const title = (conversation.display_title || 'Чат').toLowerCase();
         const preview = (conversation.last_message?.content || '').toLowerCase();
         return title.includes(needle) || preview.includes(needle);
       })
     : ordered;
 
+  $: knownPeerIds = new Set(
+    conversations
+      .filter((conversation) => !conversation.is_group)
+      .map((conversation) => peerOf(conversation))
+      .filter(Boolean)
+  );
+
+  $: globalVisible = globalResults.filter(
+    (user) => user.id !== myId && !knownPeerIds.has(user.id) && user.username
+  );
+
   $: totalUnread = Object.values($inbox.unread).reduce((sum, value) => sum + value, 0);
 
   function title(conversation) {
     return conversation.display_title || 'Чат';
+  }
+
+  function avatarInitial(conversation) {
+    return (title(conversation) || 'Ч').replace(/^@/, '').slice(0, 1).toUpperCase();
+  }
+
+  function peerOf(conversation) {
+    if (conversation.is_group) return null;
+    return conversation.participants?.find((item) => item.user_id !== myId)?.user_id ?? null;
   }
 
   function preview(conversation) {
@@ -71,7 +130,82 @@
 
   function open(conversation) {
     markRead(conversation.id);
+    menuFor = null;
     dispatch('select', conversation);
+  }
+
+  function toggleMenu(conversation) {
+    menuFor = menuFor === conversation.id ? null : conversation.id;
+    actionInfo = null;
+  }
+
+  function closeMenu() {
+    menuFor = null;
+  }
+
+  async function clearHistory(conversation) {
+    if (!confirm(`Очистить историю чата «${title(conversation)}»? Сообщения скроются только у вас.`)) {
+      return;
+    }
+    closeMenu();
+    try {
+      await invoke('clear_conversation', { conversationId: conversation.id });
+      window.dispatchEvent(
+        new CustomEvent('cipher:chat-cleared', { detail: conversation.id })
+      );
+      await reload();
+      actionInfo = 'История чата очищена';
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function deleteChat(conversation) {
+    if (!confirm(`Удалить чат «${title(conversation)}» у себя?`)) return;
+    closeMenu();
+    try {
+      await invoke('leave_conversation', { conversationId: conversation.id });
+      if (activeId === conversation.id) dispatch('deleted', conversation.id);
+      await reload();
+      actionInfo = 'Чат удалён';
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function blockPeer(conversation) {
+    const peerId = peerOf(conversation);
+    if (!peerId) return;
+    if (!confirm(`Заблокировать «${title(conversation)}»? Он больше не сможет писать вам.`)) {
+      return;
+    }
+    closeMenu();
+    try {
+      await invoke('block_user', { userId: peerId });
+      actionInfo = `Пользователь «${title(conversation)}» заблокирован`;
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function startWithUser(user) {
+    if (!user?.username) return;
+    creating = true;
+    createError = null;
+    try {
+      const conversation = await invoke('start_direct_conversation', {
+        username: user.username
+      });
+      query = '';
+      search = '';
+      await reload();
+      markRead(conversation.id);
+      dispatch('select', conversation);
+    } catch (e) {
+      createError = String(e);
+    } finally {
+      creating = false;
+    }
   }
 
   async function createChat() {
@@ -125,18 +259,24 @@
   });
 
   onDestroy(() => {
+    clearTimeout(searchTimer);
     if (unlisten) unlisten();
   });
 
-  // Escape закрывает окно создания чата, если оно открыто.
+  // Escape закрывает окно создания чата или контекстное меню.
   function onGlobalKeydown(event) {
-    if (event.key === 'Escape' && showNew && !creating) {
+    if (event.key !== 'Escape') return;
+    if (menuFor) {
+      menuFor = null;
+      return;
+    }
+    if (showNew && !creating) {
       showNew = false;
     }
   }
 </script>
 
-<svelte:window on:keydown={onGlobalKeydown} />
+<svelte:window on:keydown={onGlobalKeydown} on:click={closeMenu} />
 
 <div class="brand">
   <div class="brand-mark">C</div>
@@ -155,13 +295,22 @@
 
 <div class="search-wrap">
   <span class="search-icon"><Icon name="search" size={16} /></span>
-  <input class="search-input" bind:value={query} placeholder="Поиск по чатам" aria-label="Поиск по чатам" />
+  <input
+    class="search-input"
+    bind:value={query}
+    placeholder="Поиск по чатам и людям"
+    aria-label="Поиск по чатам и людям"
+  />
   {#if query}
     <button class="search-clear" on:click={() => (query = '')} aria-label="Очистить поиск">
       <Icon name="close" size={14} />
     </button>
   {/if}
 </div>
+
+{#if actionInfo}
+  <div class="sidebar-note">{actionInfo}</div>
+{/if}
 
 <div class="conversation-list" class:compact={$uiSettings.compactChats}>
   {#if loading && conversations.length === 0}
@@ -189,7 +338,7 @@
         <p>Создайте чат по username собеседника — он появится здесь.</p>
       </div>
     </div>
-  {:else if visible.length === 0}
+  {:else if visible.length === 0 && search.length < 3}
     <div class="empty">
       <div class="empty-inner">
         <h2>Ничего не найдено</h2>
@@ -200,6 +349,7 @@
     {#each visible as conversation (conversation.id)}
       {@const unread = $inbox.unread[conversation.id] ?? 0}
       {@const pinned = Boolean($inbox.pinned[conversation.id])}
+      {@const muted = Boolean($inbox.muted?.[conversation.id])}
       <div
         class="conversation"
         class:active={conversation.id === activeId}
@@ -213,7 +363,7 @@
           }
         }}
       >
-        <div class="avatar">{(title(conversation) || 'Ч').slice(0, 1)}</div>
+        <div class="avatar">{avatarInitial(conversation)}</div>
 
         <div class="conversation-body">
           <div class="conversation-top">
@@ -225,6 +375,9 @@
           </div>
           <div class="conversation-bottom">
             <span class="conversation-preview">{preview(conversation)}</span>
+            {#if muted}
+              <span class="mute-mark" title="Без уведомлений"><Icon name="bell" size={12} /></span>
+            {/if}
             {#if unread > 0}
               <span class="badge">{unread > 99 ? '99+' : unread}</span>
             {/if}
@@ -232,16 +385,72 @@
         </div>
 
         <button
-          class="pin-btn"
-          class:pinned
-          on:click|stopPropagation={() => togglePin(conversation.id)}
-          aria-label={pinned ? 'Открепить чат' : 'Закрепить чат'}
-          title={pinned ? 'Открепить' : 'Закрепить'}
+          class="chat-menu-btn"
+          on:click|stopPropagation={() => toggleMenu(conversation)}
+          aria-label="Действия с чатом"
+          title="Действия"
         >
-          <Icon name="pin" size={14} />
+          <Icon name="more" size={15} />
         </button>
+
+        {#if menuFor === conversation.id}
+          <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events a11y-no-noninteractive-tabindex -->
+          <div class="chat-menu" role="menu" tabindex="-1" on:click|stopPropagation>
+            <button role="menuitem" on:click={() => { togglePin(conversation.id); closeMenu(); }}>
+              <Icon name="pin" size={14} />
+              {pinned ? 'Открепить' : 'Закрепить'}
+            </button>
+            <button role="menuitem" on:click={() => { toggleMute(conversation.id); closeMenu(); }}>
+              <Icon name="bell" size={14} />
+              {muted ? 'Включить уведомления' : 'Без уведомлений'}
+            </button>
+            <button role="menuitem" on:click={() => { markRead(conversation.id); closeMenu(); }}>
+              <Icon name="check" size={14} />
+              Отметить прочитанным
+            </button>
+            <button role="menuitem" on:click={() => clearHistory(conversation)}>
+              <Icon name="trash" size={14} />
+              Очистить историю
+            </button>
+            <button role="menuitem" class="danger" on:click={() => deleteChat(conversation)}>
+              <Icon name="close" size={14} />
+              Удалить чат
+            </button>
+            {#if peerOf(conversation)}
+              <button role="menuitem" class="danger" on:click={() => blockPeer(conversation)}>
+                <Icon name="shield" size={14} />
+                Заблокировать
+              </button>
+            {/if}
+          </div>
+        {/if}
       </div>
     {/each}
+  {/if}
+
+  {#if search.length >= 3}
+    <div class="global-search">
+      <div class="global-search-head">
+        <span>Глобальный поиск</span>
+        {#if globalBusy}<div class="spinner spinner-sm"></div>{/if}
+      </div>
+      {#if globalVisible.length === 0 && !globalBusy}
+        <p class="settings-hint">Профили не найдены.</p>
+      {:else}
+        {#each globalVisible as user (user.id)}
+          <button class="global-result" on:click={() => startWithUser(user)} disabled={creating}>
+            <span class="avatar avatar-sm">
+              {(user.display_name || user.username || '?').replace(/^@/, '').slice(0, 1).toUpperCase()}
+            </span>
+            <span class="global-result-body">
+              <strong>{user.display_name || `@${user.username}`}</strong>
+              <small>@{user.username}</small>
+            </span>
+            <Icon name="message" size={15} />
+          </button>
+        {/each}
+      {/if}
+    </div>
   {/if}
 </div>
 

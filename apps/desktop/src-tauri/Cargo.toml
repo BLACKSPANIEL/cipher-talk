@@ -1,6 +1,6 @@
 [package]
 name = "cipher-talk-desktop"
-version = "1.0.1"
+version = "1.0.2"
 description = "Cipher Talk desktop client"
 authors = ["Cipher Talk"]
 edition = "2021"

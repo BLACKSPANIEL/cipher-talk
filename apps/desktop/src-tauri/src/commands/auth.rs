@@ -59,7 +59,7 @@ pub async fn sign_up(
         let user = api.ensure_profile().await?;
         if user.username.is_none() {
             if api
-                .update_profile(Some(username.clone()), Some("online".into()))
+                .update_profile(Some(username.clone()), Some("online".into()), Some(username.clone()))
                 .await
                 .is_err()
             {
@@ -69,7 +69,11 @@ pub async fn sign_up(
                     .map(|value| value.subsec_nanos() % 10_000)
                     .unwrap_or(0);
                 let _ = api
-                    .update_profile(Some(format!("{base}_{suffix:04}")), Some("online".into()))
+                    .update_profile(
+                        Some(format!("{base}_{suffix:04}")),
+                        Some("online".into()),
+                        None,
+                    )
                     .await;
             }
         }
@@ -100,6 +104,15 @@ pub async fn set_newsletter(
     subscribed: bool,
 ) -> Result<bool, AppError> {
     state.api()?.set_newsletter(subscribed).await
+}
+
+#[tauri::command]
+pub async fn check_version(
+    state: State<'_, AppState>,
+    platform: Option<String>,
+) -> Result<crate::database::models::VersionCheck, AppError> {
+    let platform = platform.unwrap_or_else(|| std::env::consts::OS.to_string());
+    state.api()?.version_check(&platform).await
 }
 
 #[tauri::command]
@@ -156,4 +169,15 @@ pub async fn sign_out(state: State<'_, AppState>) -> Result<(), AppError> {
     }
 
     state.api()?.sign_out().await
+}
+
+#[tauri::command]
+pub async fn sign_out_all(state: State<'_, AppState>) -> Result<(), AppError> {
+    if let Ok(mut guard) = state.realtime_stop.lock() {
+        if let Some(stop) = guard.take() {
+            stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    state.api()?.sign_out_global().await
 }

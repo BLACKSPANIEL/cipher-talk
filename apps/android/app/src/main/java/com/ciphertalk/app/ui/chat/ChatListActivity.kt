@@ -29,12 +29,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,6 +71,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.ciphertalk.app.CipherTalkApp
 import com.ciphertalk.app.domain.models.Announcement
 import com.ciphertalk.app.domain.models.Conversation
+import com.ciphertalk.app.domain.models.User
+import com.ciphertalk.app.domain.models.VersionCheck
 import com.ciphertalk.app.domain.models.isLive
 import com.ciphertalk.app.domain.models.priority
 import com.ciphertalk.app.ui.announcements.AnnouncementStore
@@ -78,6 +83,10 @@ import com.ciphertalk.app.ui.settings.AppSettingsStore
 import com.ciphertalk.app.ui.theme.BrandGradient
 import com.ciphertalk.app.ui.theme.CipherLine
 import com.ciphertalk.app.ui.theme.CipherTalkTheme
+import com.ciphertalk.app.ui.updates.CriticalUpdateOverlay
+import com.ciphertalk.app.ui.updates.SoftUpdateBanner
+import com.ciphertalk.app.ui.updates.UpdateStore
+import com.ciphertalk.app.ui.updates.openUpdateUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -162,16 +171,25 @@ private fun ChatListScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showNewChat by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    var globalProfiles by remember { mutableStateOf<List<User>>(emptyList()) }
     var unread by remember { mutableStateOf(InboxStore.unread(context)) }
     var pinned by remember { mutableStateOf(InboxStore.pinned(context)) }
+    var muted by remember { mutableStateOf(InboxStore.muted(context)) }
+    var pending by remember { mutableStateOf<ChatAction?>(null) }
+    var pendingConversation by remember { mutableStateOf<Conversation?>(null) }
+    var pendingPeerId by remember { mutableStateOf<String?>(null) }
     var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
     var dismissed by remember { mutableStateOf(AnnouncementStore.dismissed(context)) }
     var compactChats by remember { mutableStateOf(AppSettingsStore.compactChats(context)) }
     var hidePreviews by remember { mutableStateOf(AppSettingsStore.hidePreviews(context)) }
+    var update by remember { mutableStateOf<VersionCheck?>(null) }
+    var updateDismissed by remember { mutableStateOf(UpdateStore.isDismissed(context)) }
 
     val reload: () -> Unit = {
         unread = InboxStore.unread(context)
         pinned = InboxStore.pinned(context)
+        muted = InboxStore.muted(context)
         compactChats = AppSettingsStore.compactChats(context)
         hidePreviews = AppSettingsStore.hidePreviews(context)
 
@@ -198,6 +216,30 @@ private fun ChatListScreen(
     LaunchedEffect(ChatListActivity.reloadTick) {
         dismissed = AnnouncementStore.dismissed(context)
         app.announcementRepository.list().onSuccess { announcements = it }
+    }
+
+    // Проверка обновлений при запуске и каждые 6 часов. Работает и без
+    // активной сессии: критическое обновление должно блокировать старый клиент.
+    LaunchedEffect(Unit) {
+        while (true) {
+            app.versionRepository.check().onSuccess { update = it }
+            delay(6L * 60L * 60L * 1000L)
+        }
+    }
+
+    // Поиск с задержкой 300 мс: локально — по 1–2 символам,
+    // глобально по профилям — от 3 символов.
+    LaunchedEffect(query) {
+        delay(300)
+        search = query.trim()
+    }
+
+    LaunchedEffect(search) {
+        if (search.length < 3) {
+            globalProfiles = emptyList()
+            return@LaunchedEffect
+        }
+        globalProfiles = app.profileRepository.search(search).getOrDefault(emptyList())
     }
 
     val banner = remember(announcements, dismissed) {
@@ -243,7 +285,9 @@ private fun ChatListScreen(
                             }
                         }
 
-                        if (message.senderId != userId) {
+                        if (message.senderId != userId &&
+                            !InboxStore.isMuted(context, message.conversationId)
+                        ) {
                             InboxStore.bump(context, message.conversationId)
                             unread = InboxStore.unread(context)
                         }
@@ -257,8 +301,25 @@ private fun ChatListScreen(
         }
     }
 
-    val visible = remember(conversations, pinned, query) {
-        val needle = query.trim()
+    val knownPeerIds = remember(conversations, userId) {
+        conversations
+            .filter { !it.isGroup }
+            .mapNotNull { conversation ->
+                conversation.participants
+                    .map { it.userId }
+                    .firstOrNull { it != userId }
+            }
+            .toSet()
+    }
+
+    val globalVisible = remember(globalProfiles, knownPeerIds, userId) {
+        globalProfiles.filter {
+            it.id != userId && it.id !in knownPeerIds && !it.username.isNullOrBlank()
+        }
+    }
+
+    val visible = remember(conversations, pinned, search) {
+        val needle = search
         val filtered = if (needle.isEmpty()) {
             conversations
         } else {
@@ -274,8 +335,8 @@ private fun ChatListScreen(
         )
     }
 
-    val subtitle = if (query.isNotBlank()) {
-        "Найдено: ${visible.size}"
+    val subtitle = if (search.isNotBlank()) {
+        "Найдено: ${visible.size + globalVisible.size}"
     } else {
         chatsLabel(conversations.size)
     }
@@ -297,6 +358,19 @@ private fun ChatListScreen(
                 onRefresh = reload,
                 onProfile = onOpenProfile
             )
+
+            val softUpdate = update?.takeIf { it.isSoft }
+            if (softUpdate != null && !updateDismissed) {
+                SoftUpdateBanner(
+                    update = softUpdate,
+                    onDownload = { openUpdateUrl(context, softUpdate.downloadUrl) },
+                    onDismiss = {
+                        UpdateStore.dismiss24Hours(context)
+                        updateDismissed = true
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+            }
 
             banner?.let { announcement ->
                 AnnouncementBanner(
@@ -385,7 +459,7 @@ private fun ChatListScreen(
                         )
                     }
 
-                    visible.isEmpty() -> {
+                    visible.isEmpty() && globalVisible.isEmpty() -> {
                         EmptyState(
                             title = "Ничего не найдено",
                             text = "Попробуйте другой запрос: имя или текст последнего сообщения."
@@ -403,17 +477,74 @@ private fun ChatListScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (globalVisible.isNotEmpty()) {
+                                item {
+                                    Text(
+                                        text = "Люди",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp)
+                                    )
+                                }
+                                items(globalVisible, key = { "user-${it.id}" }) { user ->
+                                    GlobalProfileRow(
+                                        user = user,
+                                        onClick = {
+                                            val username = user.username ?: return@GlobalProfileRow
+                                            val myId = userId ?: return@GlobalProfileRow
+                                            scope.launch {
+                                                app.chatRepository
+                                                    .startDirectConversation(myId, username)
+                                                    .onSuccess { onOpenChat(it) }
+                                                    .onFailure {
+                                                        error = friendlyError(it, "Не удалось создать чат")
+                                                    }
+                                            }
+                                        }
+                                    )
+                                }
+                                item { Spacer(Modifier.height(6.dp)) }
+                            }
+
                             items(visible, key = { it.id }) { conversation ->
+                                val peerId = conversation.participants
+                                    .map { it.userId }
+                                    .firstOrNull { it != userId }
+
                                 ConversationCard(
                                     conversation = conversation,
                                     unread = unread[conversation.id] ?: 0,
                                     pinned = conversation.id in pinned,
+                                    muted = conversation.id in muted,
                                     compact = compactChats,
                                     hidePreviews = hidePreviews,
                                     onClick = { onOpenChat(conversation) },
                                     onTogglePin = {
                                         InboxStore.togglePin(context, conversation.id)
                                         pinned = InboxStore.pinned(context)
+                                    },
+                                    onToggleMute = {
+                                        InboxStore.toggleMute(context, conversation.id)
+                                        muted = InboxStore.muted(context)
+                                    },
+                                    onMarkRead = {
+                                        InboxStore.clear(context, conversation.id)
+                                        unread = InboxStore.unread(context)
+                                    },
+                                    onClear = {
+                                        pendingConversation = conversation
+                                        pending = ChatAction.Clear
+                                    },
+                                    onDelete = {
+                                        pendingConversation = conversation
+                                        pending = ChatAction.Delete
+                                    },
+                                    onBlock = peerId?.let { id ->
+                                        {
+                                            pendingConversation = conversation
+                                            pendingPeerId = id
+                                            pending = ChatAction.Block
+                                        }
                                     }
                                 )
                             }
@@ -435,6 +566,14 @@ private fun ChatListScreen(
             icon = { Icon(Icons.Default.Add, contentDescription = null) },
             text = { Text("Новый чат", fontWeight = FontWeight.SemiBold) }
         )
+
+        val criticalUpdate = update?.takeIf { it.isCritical }
+        if (criticalUpdate != null) {
+            CriticalUpdateOverlay(
+                update = criticalUpdate,
+                onDownload = { openUpdateUrl(context, criticalUpdate.downloadUrl) }
+            )
+        }
     }
 
     if (showNewChat) {
@@ -445,6 +584,92 @@ private fun ChatListScreen(
                 InboxStore.clear(context, conversation.id)
                 reload()
                 onOpenChat(conversation)
+            }
+        )
+    }
+
+    val dialogConversation = pendingConversation
+    val dialogAction = pending
+    if (dialogAction != null && dialogConversation != null) {
+        val (title, text, confirmLabel) = when (dialogAction) {
+            ChatAction.Clear -> Triple(
+                "Очистить историю?",
+                "Сообщения исчезнут только у вас. Собеседник сохранит переписку.",
+                "Очистить"
+            )
+
+            ChatAction.Delete -> Triple(
+                "Удалить чат?",
+                "Чат пропадёт из вашего списка. Собеседник продолжит видеть переписку.",
+                "Удалить"
+            )
+
+            ChatAction.Block -> Triple(
+                "Заблокировать пользователя?",
+                "Он больше не сможет отправлять вам сообщения.",
+                "Заблокировать"
+            )
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                pending = null
+                pendingConversation = null
+                pendingPeerId = null
+            },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(title, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    shape = RoundedCornerShape(12.dp),
+                    onClick = {
+                        val target = dialogConversation
+                        val peer = pendingPeerId
+                        pending = null
+                        pendingConversation = null
+                        pendingPeerId = null
+
+                        scope.launch {
+                            val result = when (dialogAction) {
+                                ChatAction.Clear -> app.chatRepository.clearConversation(target.id)
+                                ChatAction.Delete -> app.chatRepository.leaveConversation(target.id)
+                                ChatAction.Block -> if (peer == null) {
+                                    Result.success(Unit)
+                                } else {
+                                    app.chatRepository.blockUser(peer)
+                                }
+                            }
+
+                            result
+                                .onSuccess {
+                                    InboxStore.clear(context, target.id)
+                                    reload()
+                                }
+                                .onFailure {
+                                    error = friendlyError(it, "Не удалось выполнить действие")
+                                }
+                        }
+                    }
+                ) {
+                    Text(confirmLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pending = null
+                    pendingConversation = null
+                    pendingPeerId = null
+                }) {
+                    Text("Отмена")
+                }
             }
         )
     }
@@ -598,19 +823,26 @@ private fun ConversationCard(
     conversation: Conversation,
     unread: Int,
     pinned: Boolean,
+    muted: Boolean,
     compact: Boolean,
     hidePreviews: Boolean,
     onClick: () -> Unit,
-    onTogglePin: () -> Unit
+    onTogglePin: () -> Unit,
+    onToggleMute: () -> Unit,
+    onMarkRead: () -> Unit,
+    onClear: () -> Unit,
+    onDelete: () -> Unit,
+    onBlock: (() -> Unit)?
 ) {
     val title = conversation.displayTitle.ifBlank { "Чат" }
-    val preview = if (hidePreviews) {
-        "Текст сообщения скрыт"
-    } else {
-        conversation.lastMessage?.content ?: "Нет сообщений"
+    val preview = when {
+        hidePreviews -> "Текст сообщения скрыт"
+        muted -> "Без звука · ${conversation.lastMessage?.content ?: "Нет сообщений"}"
+        else -> conversation.lastMessage?.content ?: "Нет сообщений"
     }
     val avatarSize = if (compact) 44.dp else 54.dp
     val verticalPadding = if (compact) 8.dp else 12.dp
+    var menuOpen by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -637,7 +869,7 @@ private fun ConversationCard(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = title.firstOrNull()?.uppercase() ?: "?",
+                    text = title.removePrefix("@").firstOrNull()?.uppercase() ?: "?",
                     color = Color(0xFF052015),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
@@ -716,6 +948,133 @@ private fun ConversationCard(
                     }
                 )
             }
+
+            Box {
+                IconButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Действия с чатом",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(if (pinned) "Открепить" else "Закрепить") },
+                        onClick = {
+                            menuOpen = false
+                            onTogglePin()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (muted) "Включить звук" else "Отключить звук") },
+                        onClick = {
+                            menuOpen = false
+                            onToggleMute()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Отметить прочитанным") },
+                        onClick = {
+                            menuOpen = false
+                            onMarkRead()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Очистить историю") },
+                        onClick = {
+                            menuOpen = false
+                            onClear()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Удалить чат") },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        }
+                    )
+                    if (onBlock != null) {
+                        DropdownMenuItem(
+                            text = { Text("Заблокировать") },
+                            onClick = {
+                                menuOpen = false
+                                onBlock()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlobalProfileRow(user: User, onClick: () -> Unit) {
+    val label = user.displayName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: user.username?.let { "@$it" }
+        ?: "Без имени"
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, CipherLine.copy(alpha = 0.85f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label.removePrefix("@").firstOrNull()?.uppercase() ?: "?",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                user.username?.let {
+                    Text(
+                        text = "@$it",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Icon(
+                Icons.Default.Add,
+                contentDescription = "Начать чат",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -834,3 +1193,6 @@ private fun chatsLabel(count: Int): String = when {
     count % 10 in 2..4 && count % 100 !in 12..14 -> "$count чата"
     else -> "$count чатов"
 }
+
+/** Действия, требующие подтверждения перед изменением серверных данных. */
+private enum class ChatAction { Clear, Delete, Block }

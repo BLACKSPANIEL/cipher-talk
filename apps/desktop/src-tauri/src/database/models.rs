@@ -17,6 +17,18 @@ pub struct User {
     pub is_admin: Option<bool>,
     pub created_at: Option<String>,
     pub last_seen_at: Option<String>,
+    #[serde(default)]
+    pub is_banned: Option<bool>,
+    #[serde(default)]
+    pub ban_reason: Option<String>,
+    #[serde(default)]
+    pub muted_until: Option<String>,
+    #[serde(default)]
+    pub mute_reason: Option<String>,
+    #[serde(default)]
+    pub last_client_version: Option<String>,
+    #[serde(default)]
+    pub last_ip: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,6 +96,31 @@ pub struct Announcement {
     pub created_by: Option<String>,
     pub created_at: Option<String>,
     pub updated_at: Option<String>,
+    #[serde(default = "default_severity")]
+    pub severity: String,
+    #[serde(default)]
+    pub target_version: Option<String>,
+    #[serde(default)]
+    pub min_version: Option<String>,
+    #[serde(default)]
+    pub download_url: Option<String>,
+    #[serde(default = "default_platform")]
+    pub platform: String,
+}
+
+fn default_severity() -> String {
+    "news".into()
+}
+
+fn default_platform() -> String {
+    "all".into()
+}
+
+/// Точка графика активности за час.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivityPoint {
+    pub hour: String,
+    pub count: i64,
 }
 
 /// Сводка для панели администрирования.
@@ -94,6 +131,54 @@ pub struct AdminMetrics {
     pub messages: i64,
     pub announcements: i64,
     pub active_announcements: i64,
+    #[serde(default)]
+    pub active_sessions: i64,
+    #[serde(default)]
+    pub messages_24h: i64,
+    #[serde(default)]
+    pub new_users_24h: i64,
+    #[serde(default)]
+    pub open_reports: i64,
+    #[serde(default)]
+    pub staff: i64,
+    #[serde(default)]
+    pub activity: Vec<ActivityPoint>,
+}
+
+/// Ответ public.check_version().
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VersionCheck {
+    pub status: String,
+    pub latest: String,
+    #[serde(default)]
+    pub min_version: String,
+    #[serde(default)]
+    pub download_url: String,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub platform: String,
+    #[serde(default)]
+    pub current_version: String,
+    #[serde(default)]
+    pub forced: bool,
+    #[serde(default)]
+    pub checked_at: Option<String>,
+}
+
+/// Запись журнала действий администраторов.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuditLog {
+    pub id: String,
+    pub admin_id: Option<String>,
+    pub action_type: String,
+    pub target_user: Option<String>,
+    pub target_id: Option<String>,
+    #[serde(default)]
+    pub metadata: serde_json::Value,
+    pub created_at: Option<String>,
 }
 
 /// Результат живой проверки соединения из настроек.

@@ -6,10 +6,17 @@
   // влияет на список чатов.
   import { createEventDispatcher, onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { session, profile, config, saveProfile, signOut } from '../stores/auth.js';
+  import { session, profile, config, saveProfile, signOut, signOutAll } from '../stores/auth.js';
   import { resetInbox } from '../stores/inbox.js';
   import { resetAnnouncements } from '../stores/announcements.js';
-  import { uiSettings, setSetting, resetSettings } from '../stores/settings.js';
+  import {
+    uiSettings,
+    setSetting,
+    resetSettings,
+    enablePin,
+    disablePin
+  } from '../stores/settings.js';
+  import { updateInfo, updateChecking, updateError, checkForUpdates } from '../stores/updates.js';
   import { humanError } from '../lib/errors.js';
   import Icon from './Icon.svelte';
 
@@ -32,12 +39,15 @@
   const TABS = [
     { id: 'profile', label: 'Профиль' },
     { id: 'appearance', label: 'Вид' },
+    { id: 'security', label: 'Безопасность' },
+    { id: 'privacy', label: 'Приватность' },
     { id: 'connection', label: 'Связь' },
     { id: 'about', label: 'О программе' }
   ];
 
   let tab = 'profile';
   let username = '';
+  let displayName = '';
   let status = 'online';
   let saving = false;
   let error = null;
@@ -46,12 +56,20 @@
   let appInfo = null;
   let connection = null;
   let checking = false;
+  let manualUpdate = null;
+  let manualUpdateError = null;
+
+  let pin = '';
+  let pinConfirm = '';
+  let pinError = null;
+  let pinInfo = null;
 
   let newsletter = false;
   let newsletterBusy = false;
 
   onMount(async () => {
     username = $profile?.username ?? '';
+    displayName = $profile?.display_name ?? '';
     status = $profile?.status ?? 'online';
 
     try {
@@ -67,17 +85,15 @@
     }
   });
 
-  $: host = (() => {
-    try {
-      return new URL($config.url).host;
-    } catch {
-      return $config.url || 'не настроен';
-    }
-  })();
-
-  $: initial = (username || $profile?.username || '?').slice(0, 1).toUpperCase();
+  $: initial = (displayName || username || $profile?.username || '?').slice(0, 1).toUpperCase();
   $: statusLabel = STATUSES.find((item) => item.value === status)?.label ?? status;
   $: tierLabel = TIER_LABEL[$profile?.tier] ?? $profile?.tier ?? '—';
+  $: manualUpdateLabel =
+    manualUpdate?.status === 'critical'
+      ? 'Требуется критическое обновление'
+      : manualUpdate?.status === 'soft'
+        ? `Доступна версия ${manualUpdate.latest}`
+        : 'У вас последняя версия';
 
   async function save() {
     saving = true;
@@ -85,8 +101,13 @@
     info = null;
 
     try {
-      const updated = await saveProfile(username.trim(), status);
+      const updated = await saveProfile(
+        username.trim(),
+        status,
+        displayName.trim() || null
+      );
       username = updated.username ?? '';
+      displayName = updated.display_name ?? '';
       status = updated.status ?? 'online';
       info = 'Изменения сохранены';
     } catch (e) {
@@ -129,6 +150,59 @@
     if (!url) return;
     try {
       await invoke('open_external', { url });
+    } catch (e) {
+      error = humanError(e);
+    }
+  }
+
+  async function checkUpdatesNow() {
+    manualUpdate = null;
+    manualUpdateError = null;
+    try {
+      manualUpdate = await checkForUpdates({ manual: true });
+    } catch (e) {
+      manualUpdateError = humanError(e, 'Не удалось проверить обновления');
+    }
+  }
+
+  async function savePin() {
+    pinError = null;
+    pinInfo = null;
+
+    if (!/^\d{4,6}$/.test(pin)) {
+      pinError = 'PIN — от 4 до 6 цифр';
+      return;
+    }
+    if (pin !== pinConfirm) {
+      pinError = 'PIN-коды не совпадают';
+      return;
+    }
+
+    try {
+      await enablePin(pin);
+      pin = '';
+      pinConfirm = '';
+      pinInfo = 'PIN включён: приложение заблокируется при сворачивании';
+    } catch (e) {
+      pinError = humanError(e);
+    }
+  }
+
+  function removePin() {
+    disablePin();
+    pin = '';
+    pinConfirm = '';
+    pinError = null;
+    pinInfo = 'PIN отключён';
+  }
+
+  async function logoutEverywhere() {
+    if (!confirm('Завершить все сессии на всех устройствах?')) return;
+    try {
+      await signOutAll();
+      resetInbox();
+      resetAnnouncements();
+      dispatch('close');
     } catch (e) {
       error = humanError(e);
     }
@@ -190,6 +264,18 @@
       <section class="settings-section">
         <h3>Аккаунт</h3>
         <p class="settings-hint">Username виден другим людям — по нему вас находят в Cipher Talk.</p>
+
+        <div class="field">
+          <label for="settings-display-name">Отображаемое имя</label>
+          <input
+            id="settings-display-name"
+            bind:value={displayName}
+            maxlength="64"
+            placeholder="Как вас видят собеседники"
+            disabled={saving}
+          />
+          <span class="field-hint">Показывается в списке чатов и шапке переписки.</span>
+        </div>
 
         <div class="field">
           <label for="settings-username">Username</label>
@@ -254,7 +340,41 @@
     {:else if tab === 'appearance'}
       <section class="settings-section">
         <h3>Внешний вид</h3>
-        <p class="settings-hint">Изменения применяются к списку чатов сразу и сохраняются на этом устройстве.</p>
+        <p class="settings-hint">Изменения применяются сразу и сохраняются на этом устройстве.</p>
+
+        <div class="field">
+          <span class="field-label">Тема</span>
+          <div class="segmented">
+            {#each [
+              { value: 'dark', label: 'Тёмная' },
+              { value: 'light', label: 'Светлая' },
+              { value: 'system', label: 'Системная' }
+            ] as option}
+              <button
+                class="segment"
+                class:active={$uiSettings.theme === option.value}
+                on:click={() => setSetting('theme', option.value)}
+              >
+                {option.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="settings-font-scale">
+            Размер шрифта · {Math.round($uiSettings.fontScale * 100)}%
+          </label>
+          <input
+            id="settings-font-scale"
+            type="range"
+            min="0.85"
+            max="1.25"
+            step="0.05"
+            value={$uiSettings.fontScale}
+            on:input={(event) => setSetting('fontScale', Number(event.currentTarget.value))}
+          />
+        </div>
 
         <label class="switch-row">
           <span>
@@ -280,23 +400,178 @@
           />
         </label>
 
+        <label class="switch-row">
+          <span>
+            <strong>Уведомления</strong>
+            <small>Показывать системные уведомления о новых сообщениях</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={$uiSettings.notificationsEnabled}
+            on:change={(event) => setSetting('notificationsEnabled', event.currentTarget.checked)}
+          />
+        </label>
+
         <button class="btn btn-ghost btn-block" on:click={resetSettings}>
           Сбросить настройки интерфейса
         </button>
       </section>
+
+    {:else if tab === 'security'}
+      <section class="settings-section">
+        <h3>Активная сессия</h3>
+        <p class="settings-hint">
+          Это устройство, с которого выполнен вход. Завершение всех сессий
+          действует и на Android, и на других компьютерах.
+        </p>
+
+        <div class="settings-list">
+          <div class="settings-row">
+            <span>Устройство</span>
+            <strong>Windows · {$profile?.last_client_version ?? appInfo?.version ?? '—'}</strong>
+          </div>
+          <div class="settings-row">
+            <span>Аккаунт</span>
+            <strong>{$session?.email ?? '—'}</strong>
+          </div>
+          <div class="settings-row">
+            <span>Последняя активность</span>
+            <strong>{$profile?.last_seen_at ? new Date($profile.last_seen_at).toLocaleString('ru-RU') : 'сейчас'}</strong>
+          </div>
+        </div>
+
+        <button class="btn btn-danger btn-block" on:click={logoutEverywhere}>
+          <Icon name="shield" size={16} />
+          Завершить все сессии
+        </button>
+      </section>
+
+      <section class="settings-section">
+        <h3>PIN-код</h3>
+        <p class="settings-hint">
+          Блокирует окно при сворачивании. PIN хранится локально в виде хеша
+          и не отправляется на сервер.
+        </p>
+
+        {#if $uiSettings.pinEnabled}
+          <div class="diag ok">
+            <strong>PIN включён</strong>
+            <span>При возврате к приложению потребуется код.</span>
+          </div>
+          <button class="btn btn-ghost btn-block" on:click={removePin}>Отключить PIN</button>
+        {:else}
+          <div class="admin-row">
+            <div class="field">
+              <label for="pin-new">PIN</label>
+              <input
+                id="pin-new"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                bind:value={pin}
+                placeholder="4–6 цифр"
+              />
+            </div>
+            <div class="field">
+              <label for="pin-confirm">Повторите</label>
+              <input
+                id="pin-confirm"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                bind:value={pinConfirm}
+                placeholder="4–6 цифр"
+              />
+            </div>
+          </div>
+          {#if pinError}<p class="form-error">{pinError}</p>{/if}
+          <button class="btn btn-primary btn-block" on:click={savePin}>Включить PIN</button>
+        {/if}
+        {#if pinInfo}<p class="form-info">{pinInfo}</p>{/if}
+      </section>
+
+      <section class="settings-section">
+        <h3>Двухфакторная аутентификация</h3>
+        <div class="settings-list">
+          <div class="settings-row">
+            <span>TOTP</span>
+            <strong>Не настроена</strong>
+          </div>
+        </div>
+        <div class="notice">
+          <Icon name="info" size={17} />
+          <p>
+            Вход с подтверждением по приложению-аутентификатору появится после
+            настройки SMTP и включения MFA в Supabase Auth. Сейчас вход
+            защищён паролем и TLS-соединением.
+          </p>
+        </div>
+      </section>
+
+    {:else if tab === 'privacy'}
+      <section class="settings-section">
+        <h3>Кто видит статус «в сети»</h3>
+        <p class="settings-hint">
+          «Никто» отправляет heartbeat как «не в сети»: собеседники видят
+          последнюю активность, но не зелёный индикатор.
+        </p>
+
+        <div class="segmented">
+          {#each [
+            { value: 'everyone', label: 'Все' },
+            { value: 'nobody', label: 'Никто' }
+          ] as option}
+            <button
+              class="segment"
+              class:active={$uiSettings.privacyStatus === option.value}
+              on:click={() => setSetting('privacyStatus', option.value)}
+            >
+              {option.label}
+            </button>
+          {/each}
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Автоудаление в интерфейсе</h3>
+        <p class="settings-hint">
+          Старые сообщения скрываются в этом клиенте. Серверная очистка
+          появится вместе со сквозным шифрованием.
+        </p>
+
+        <div class="field">
+          <span class="field-label">Скрывать сообщения старше</span>
+          <div class="segmented">
+            {#each [
+              { value: 0, label: 'Никогда' },
+              { value: 24, label: '24 часа' },
+              { value: 168, label: '7 дней' },
+              { value: 720, label: '30 дней' }
+            ] as option}
+              <button
+                class="segment"
+                class:active={$uiSettings.autoDeleteHours === option.value}
+                on:click={() => setSetting('autoDeleteHours', option.value)}
+              >
+                {option.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+      </section>
+
     {:else if tab === 'connection'}
       <section class="settings-section">
         <h3>Подключение</h3>
-        <p class="settings-hint">Проверка делает настоящий запрос к Supabase и показывает задержку.</p>
+        <p class="settings-hint">
+          Проверка делает настоящий запрос к серверу и показывает задержку.
+          Адрес проекта и ключи остаются внутри клиента и здесь не раскрываются.
+        </p>
 
         <div class="settings-list">
           <div class="settings-row">
             <span>Сервер</span>
-            <strong>{host}</strong>
-          </div>
-          <div class="settings-row">
-            <span>Supabase</span>
-            <strong>{appInfo?.supabase_url ?? '—'}</strong>
+            <strong><span class="status-dot"></span>Доступен</strong>
           </div>
           <div class="settings-row">
             <span>Realtime</span>
@@ -306,6 +581,12 @@
             <span>Клиент</span>
             <strong>Windows · {appInfo?.version ?? '—'}</strong>
           </div>
+          {#if connection?.ok}
+            <div class="settings-row">
+              <span>Пинг</span>
+              <strong>{connection.latency_ms} мс</strong>
+            </div>
+          {/if}
         </div>
 
         <button class="btn btn-primary btn-block" on:click={checkConnection} disabled={checking}>
@@ -341,10 +622,34 @@
           </div>
         </div>
 
-        <button class="btn btn-primary btn-block" on:click={() => openUrl(appInfo?.download_url)}>
-          <Icon name="download" size={16} />
-          Проверить обновления
+        <button class="btn btn-primary btn-block" on:click={checkUpdatesNow} disabled={$updateChecking}>
+          <Icon name="refresh" size={16} />
+          {$updateChecking ? 'Проверяем…' : 'Проверить обновления'}
         </button>
+
+        {#if manualUpdate}
+          <div
+            class="diag"
+            class:ok={manualUpdate.status === 'ok'}
+            class:bad={manualUpdate.status === 'critical'}
+          >
+            <strong>{manualUpdateLabel}</strong>
+            {#if manualUpdate.status !== 'ok'}
+              <span>
+                Доступна версия {manualUpdate.latest}. {manualUpdate.notes || ''}
+              </span>
+              <button class="btn btn-primary btn-sm" on:click={() => openUrl(manualUpdate.download_url)}>
+                Скачать обновление
+              </button>
+            {:else}
+              <span>Проверка выполнена только что.</span>
+            {/if}
+          </div>
+        {/if}
+
+        {#if manualUpdateError}<p class="form-error">{manualUpdateError}</p>{/if}
+        {#if $updateError && !manualUpdate}<p class="form-error">{$updateError}</p>{/if}
+
         <button class="btn btn-ghost btn-block" on:click={() => openUrl(appInfo?.site_url)}>
           Открыть сайт проекта
         </button>

@@ -16,10 +16,15 @@
   import TitleBar from './components/TitleBar.svelte';
   import SettingsModal from './components/SettingsModal.svelte';
   import AnnouncementBanner from './components/AnnouncementBanner.svelte';
+  import UpdateBanner from './components/UpdateBanner.svelte';
+  import CriticalUpdateOverlay from './components/CriticalUpdateOverlay.svelte';
   import UpdatesModal from './components/UpdatesModal.svelte';
   import AdminPanel from './components/AdminPanel.svelte';
+  import PinLock from './components/PinLock.svelte';
   import Icon from './components/Icon.svelte';
   import { loadAnnouncements } from './stores/announcements.js';
+  import { checkForUpdates } from './stores/updates.js';
+  import { uiSettings } from './stores/settings.js';
 
   const STATUS_LABELS = {
     online: 'Онлайн',
@@ -38,11 +43,13 @@
   let formInfo = null;
   let newsletter = true;
   let heartbeatTimer = null;
+  let updateTimer = null;
 
   let selected = null;
   let showSettings = false;
   let showUpdates = false;
   let showAdmin = false;
+  let locked = false;
 
   $: myStatus = STATUS_LABELS[$profile?.status] ?? 'Онлайн';
   $: myInitial = ($profile?.username ?? '?').slice(0, 1).toUpperCase();
@@ -61,12 +68,32 @@
     }
   }
 
+  // При «Никто» heartbeat уходит как offline: others see last seen, not green.
+  function presenceStatus() {
+    if ($uiSettings.privacyStatus === 'nobody') return 'offline';
+    return $profile?.status ?? 'online';
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden && $uiSettings.pinEnabled) {
+      locked = true;
+    }
+  }
+
+  // Проверка обновлений при запуске и каждые 6 часов. Выполняется и на
+  // экране входа: старые клиенты должны увидеть critical-блокировку сразу.
+  function startUpdateChecks() {
+    if (updateTimer) clearInterval(updateTimer);
+    checkForUpdates().catch(() => {});
+    updateTimer = setInterval(() => checkForUpdates().catch(() => {}), 6 * 60 * 60 * 1000);
+  }
+
   // Раз в минуту отмечаемся в сети. Если приложение закрыли, отметка
   // перестаёт обновляться, и другие клиенты видят «не в сети».
   function startHeartbeat() {
     stopHeartbeat();
     const beat = () => {
-      invoke('heartbeat_presence', { status: $profile?.status ?? 'online' }).catch(() => {});
+      invoke('heartbeat_presence', { status: presenceStatus() }).catch(() => {});
     };
     beat();
     heartbeatTimer = setInterval(beat, 60_000);
@@ -143,12 +170,16 @@
   }
 
   onMount(async () => {
+    if ($uiSettings.pinEnabled) locked = true;
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     await loadConfig();
 
     if ($config.configured) {
-      // Объявления грузим до входа: старый клиент должен увидеть новость
-      // об обновлении сразу, а не только после авторизации.
+      // Объявления и проверку версии грузим до входа: старый клиент должен
+      // увидеть новость/блокировку сразу, а не только после авторизации.
       await loadAnnouncements();
+      startUpdateChecks();
 
       try {
         const current = await restoreSession();
@@ -161,12 +192,17 @@
     ready = true;
   });
 
-  onDestroy(stopHeartbeat);
+  onDestroy(() => {
+    stopHeartbeat();
+    if (updateTimer) clearInterval(updateTimer);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  });
 </script>
 
 <TitleBar />
 
 {#if ready && $config.configured}
+  <UpdateBanner />
   <AnnouncementBanner on:open={() => (showUpdates = true)} />
 {/if}
 
@@ -379,7 +415,14 @@ SUPABASE_ANON_KEY=ваш-anon-key</pre>
   {:else}
     <div class="app-shell">
       <aside class="sidebar">
-        <ChatList activeId={selected?.id ?? null} myId={$session.user_id} on:select={(event) => (selected = event.detail)} />
+        <ChatList
+          activeId={selected?.id ?? null}
+          myId={$session.user_id}
+          on:select={(event) => (selected = event.detail)}
+          on:deleted={(event) => {
+            if (selected?.id === event.detail) selected = null;
+          }}
+        />
 
         <div class="sidebar-user">
           <button class="user-card" on:click={() => (showSettings = true)}>
@@ -442,3 +485,9 @@ SUPABASE_ANON_KEY=ваш-anon-key</pre>
 {#if showAdmin && $profile?.is_admin}
   <AdminPanel on:close={() => (showAdmin = false)} />
 {/if}
+
+{#if locked && $uiSettings.pinEnabled && $session}
+  <PinLock on:unlock={() => (locked = false)} />
+{/if}
+
+<CriticalUpdateOverlay />

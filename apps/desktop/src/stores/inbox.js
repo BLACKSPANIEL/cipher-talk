@@ -11,14 +11,15 @@ const KEY = 'cipher.inbox.v1';
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return { unread: {}, pinned: {} };
+    if (!raw) return { unread: {}, pinned: {}, muted: {} };
     const parsed = JSON.parse(raw);
     return {
       unread: parsed?.unread ?? {},
-      pinned: parsed?.pinned ?? {}
+      pinned: parsed?.pinned ?? {},
+      muted: parsed?.muted ?? {}
     };
   } catch {
-    return { unread: {}, pinned: {} };
+    return { unread: {}, pinned: {}, muted: {} };
   }
 }
 
@@ -63,6 +64,16 @@ export function togglePin(conversationId) {
   });
 }
 
+export function toggleMute(conversationId) {
+  if (!conversationId) return;
+  inbox.update((state) => {
+    const muted = { ...(state.muted ?? {}) };
+    if (muted[conversationId]) delete muted[conversationId];
+    else muted[conversationId] = true;
+    return { ...state, muted };
+  });
+}
+
 export function resetInbox() {
-  inbox.set({ unread: {}, pinned: {} });
+  inbox.set({ unread: {}, pinned: {}, muted: {} });
 }

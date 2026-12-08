@@ -7,6 +7,7 @@ import com.ciphertalk.app.domain.models.NewMessage
 import com.ciphertalk.app.domain.models.NewParticipant
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
@@ -15,7 +16,9 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
 
 /**
  * Чаты и сообщения.
@@ -62,7 +65,7 @@ class ChatRepository(
 
             val title = when {
                 conversation.isGroup -> conversation.title ?: "Группа"
-                otherId != null -> names[otherId]?.username ?: "Без имени"
+                otherId != null -> displayLabel(names[otherId]) ?: "Без имени"
                 else -> conversation.title ?: "Чат"
             }
 
@@ -106,8 +109,16 @@ class ChatRepository(
             .getOrDefault(emptyMap())
 
         return list.map { message ->
-            message.copy(senderName = names[message.senderId]?.username ?: "Участник")
+            message.copy(senderName = displayLabel(names[message.senderId]) ?: "Участник")
         }
+    }
+
+    /** Имя собеседника: display_name, иначе @username. */
+    private fun displayLabel(user: com.ciphertalk.app.domain.models.User?): String? {
+        if (user == null) return null
+        val name = user.displayName?.trim()
+        if (!name.isNullOrEmpty()) return name
+        return user.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
     }
 
     suspend fun sendMessage(
@@ -165,7 +176,7 @@ class ChatRepository(
             )
         )
 
-        created.copy(displayTitle = target.username ?: "Чат")
+        created.copy(displayTitle = displayLabel(target) ?: "Чат")
     }
 
     /**
@@ -202,7 +213,7 @@ class ChatRepository(
                 if (message.conversationId != conversationId) return@collect
 
                 val senderName = names[message.senderId] ?: (
-                    profiles.getProfile(message.senderId).getOrNull()?.username ?: "Участник"
+                    displayLabel(profiles.getProfile(message.senderId).getOrNull()) ?: "Участник"
                     ).also { names[message.senderId] = it }
 
                 emit(message.copy(senderName = senderName))
@@ -239,5 +250,42 @@ class ChatRepository(
         } finally {
             runCatching { channel.unsubscribe() }
         }
+    }
+
+    /**
+     * Очищает историю только для текущего пользователя:
+     * сервер ставит cleared_at в его строке участника.
+     */
+    suspend fun clearConversation(conversationId: String): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "clear_conversation",
+            parameters = buildJsonObject { put("p_conversation", conversationId) }
+        )
+        Unit
+    }
+
+    /** Удаляет чат из списка текущего пользователя, не затрагивая собеседника. */
+    suspend fun leaveConversation(conversationId: String): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "leave_conversation",
+            parameters = buildJsonObject { put("p_conversation", conversationId) }
+        )
+        Unit
+    }
+
+    suspend fun blockUser(userId: String): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "block_user",
+            parameters = buildJsonObject { put("p_user", userId) }
+        )
+        Unit
+    }
+
+    suspend fun unblockUser(userId: String): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "unblock_user",
+            parameters = buildJsonObject { put("p_user", userId) }
+        )
+        Unit
     }
 }

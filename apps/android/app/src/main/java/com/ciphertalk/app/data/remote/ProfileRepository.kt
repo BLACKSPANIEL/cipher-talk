@@ -71,6 +71,25 @@ class ProfileRepository(private val client: SupabaseClient) {
             .decodeSingleOrNull<User>()
     }
 
+    /** Глобальный поиск профилей для строки поиска от 3 символов. */
+    suspend fun search(query: String): Result<List<User>> = runCatching {
+        val term = query.trim()
+        if (term.length < 3) return@runCatching emptyList()
+
+        val pattern = "%${term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")}%"
+        client.from("profiles")
+            .select {
+                filter {
+                    or {
+                        ilike("username", pattern)
+                        ilike("display_name", pattern)
+                    }
+                }
+                limit(10)
+            }
+            .decodeList<User>()
+    }
+
     /**
      * Свободен ли username. Работает без входа: RPC вызывает security definer
      * функция, поэтому не упирается в RLS на `profiles`.

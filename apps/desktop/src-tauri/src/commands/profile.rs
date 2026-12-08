@@ -16,8 +16,12 @@ pub async fn update_profile(
     state: State<'_, AppState>,
     username: Option<String>,
     status: Option<String>,
+    display_name: Option<String>,
 ) -> Result<User, AppError> {
-    state.api()?.update_profile(username, status).await
+    state
+        .api()?
+        .update_profile(username, status, display_name)
+        .await
 }
 
 #[tauri::command]
@@ -26,4 +30,9 @@ pub async fn find_user(
     username: String,
 ) -> Result<Option<User>, AppError> {
     state.api()?.find_by_username(&username).await
+}
+
+#[tauri::command]
+pub async fn get_user(state: State<'_, AppState>, id: String) -> Result<User, AppError> {
+    state.api()?.profile(&id).await
 }

@@ -19,8 +19,8 @@ use serde_json::{json, Value};
 use tokio::sync::RwLock;
 
 use crate::database::models::{
-    AdminMetrics, Announcement, AppInfo, ConnectionStatus, Conversation, Message, SessionInfo,
-    User, UserReport,
+    AdminMetrics, Announcement, AppInfo, AuditLog, ConnectionStatus, Conversation, Message,
+    SessionInfo, User, UserReport, VersionCheck,
 };
 use crate::error::AppError;
 
@@ -355,13 +355,27 @@ impl Supabase {
     }
 
     pub async fn sign_out(&self) -> Result<(), AppError> {
+        self.sign_out_scope(false).await
+    }
+
+    /// Завершает все сессии аккаунта, включая текущую.
+    pub async fn sign_out_global(&self) -> Result<(), AppError> {
+        self.sign_out_scope(true).await
+    }
+
+    async fn sign_out_scope(&self, global: bool) -> Result<(), AppError> {
         // Сначала честно гасим присутствие, пока сессия ещё жива.
         let _ = self.touch_presence("offline").await;
 
         if let Ok(token) = self.access_token().await {
+            let url = if global {
+                format!("{}/auth/v1/logout?scope=global", self.url)
+            } else {
+                format!("{}/auth/v1/logout", self.url)
+            };
             let _ = self
                 .http
-                .post(format!("{}/auth/v1/logout", self.url))
+                .post(url)
                 .header("apikey", &self.anon_key)
                 .bearer_auth(token)
                 .send()
@@ -390,6 +404,8 @@ impl Supabase {
             .http
             .request(method.clone(), &url)
             .header("apikey", &self.anon_key)
+            .header("x-client-version", env!("CARGO_PKG_VERSION"))
+            .header("x-client-platform", std::env::consts::OS)
             .bearer_auth(&token);
 
         if let Some(prefer) = prefer {
@@ -423,6 +439,8 @@ impl Supabase {
                     .http
                     .request(method, &url)
                     .header("apikey", &self.anon_key)
+                    .header("x-client-version", env!("CARGO_PKG_VERSION"))
+                    .header("x-client-platform", std::env::consts::OS)
                     .bearer_auth(token);
 
                 if let Some(prefer) = prefer {
@@ -474,6 +492,8 @@ impl Supabase {
             .http
             .get(format!("{}{}", self.url, path))
             .header("apikey", &self.anon_key)
+            .header("x-client-version", env!("CARGO_PKG_VERSION"))
+            .header("x-client-platform", std::env::consts::OS)
             .send()
             .await
             .map_err(|e| AppError::Http(e.to_string()))?;
@@ -489,6 +509,8 @@ impl Supabase {
             .http
             .post(format!("{}{}", self.url, path))
             .header("apikey", &self.anon_key)
+            .header("x-client-version", env!("CARGO_PKG_VERSION"))
+            .header("x-client-platform", std::env::consts::OS)
             .json(&body)
             .send()
             .await
@@ -562,6 +584,7 @@ impl Supabase {
         &self,
         username: Option<String>,
         status: Option<String>,
+        display_name: Option<String>,
     ) -> Result<User, AppError> {
         let user_id = self.require_user_id().await?;
 
@@ -571,6 +594,9 @@ impl Supabase {
         }
         if let Some(status) = status {
             body.insert("status".into(), Value::String(status));
+        }
+        if let Some(display_name) = display_name {
+            body.insert("display_name".into(), Value::String(display_name));
         }
 
         let value = self
@@ -764,7 +790,7 @@ impl Supabase {
 
         let value = self
             .get(&format!(
-                "/rest/v1/profiles?id=in.({list})&select=id,username,avatar_url,status,tier,is_admin"
+                "/rest/v1/profiles?id=in.({list})&select=id,username,display_name,avatar_url,status,tier,role,is_admin,last_seen_at"
             ))
             .await?;
 
@@ -803,7 +829,17 @@ conversation_participants!inner(user_id,joined_at)\
         let users = self.profiles(&participant_ids).await.unwrap_or_default();
         let names: std::collections::HashMap<String, String> = users
             .into_iter()
-            .map(|u| (u.id, u.username.unwrap_or_else(|| "Без имени".into())))
+            .map(|u| {
+                let label = u
+                    .display_name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| u.username.clone().map(|name| format!("@{name}")))
+                    .unwrap_or_else(|| "Без имени".into());
+                (u.id, label)
+            })
             .collect();
 
         let ids = conversations
@@ -850,6 +886,30 @@ conversation_participants!inner(user_id,joined_at)\
         }
 
         Ok(conversations)
+    }
+
+    /// Поиск собеседников по username или отображаемому имени.
+    pub async fn search_profiles(&self, query: &str) -> Result<Vec<User>, AppError> {
+        let term: String = query
+            .trim()
+            .chars()
+            .filter(|ch| !matches!(ch, ',' | '(' | ')' | '*' | '"' | '\\'))
+            .take(64)
+            .collect();
+
+        if term.chars().count() < 3 {
+            return Ok(Vec::new());
+        }
+
+        let encoded = urlencoding::encode(&term);
+        let path = format!(
+            "/rest/v1/profiles?select=id,username,display_name,avatar_url,status,tier,role,is_admin,last_seen_at\
+&or=(username.ilike.*{encoded}*,display_name.ilike.*{encoded}*)&limit=10"
+        );
+
+        let value = self.get(&path).await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("поиск не разобран: {e}")))
     }
 
     pub async fn start_direct_conversation(
@@ -917,7 +977,14 @@ conversation_participants!inner(user_id,joined_at)\
                 joined_at: None,
             },
         ];
-        conversation.display_title = target.username.unwrap_or_else(|| "Чат".into());
+        conversation.display_title = target
+            .display_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .or_else(|| target.username.clone().map(|name| format!("@{name}")))
+            .unwrap_or_else(|| "Чат".into());
 
         Ok(conversation)
     }
@@ -946,7 +1013,17 @@ conversation_participants!inner(user_id,joined_at)\
         let users = self.profiles(&ids).await.unwrap_or_default();
         let names: std::collections::HashMap<String, String> = users
             .into_iter()
-            .map(|u| (u.id, u.username.unwrap_or_else(|| "Участник".into())))
+            .map(|u| {
+                let label = u
+                    .display_name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| u.username.clone())
+                    .unwrap_or_else(|| "Участник".into());
+                (u.id, label)
+            })
             .collect();
 
         for message in &mut messages {
@@ -956,11 +1033,54 @@ conversation_participants!inner(user_id,joined_at)\
         Ok(messages)
     }
 
+    /// Очистить историю чата для себя.
+    pub async fn clear_conversation(&self, conversation_id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/clear_conversation",
+            json!({ "p_conversation": conversation_id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// Удаление чата у себя: своя строка участника удаляется.
+    pub async fn leave_conversation(&self, conversation_id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/leave_conversation",
+            json!({ "p_conversation": conversation_id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn block_user(&self, user_id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/block_user",
+            json!({ "p_user": user_id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn unblock_user(&self, user_id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/unblock_user",
+            json!({ "p_user": user_id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn send_message(
         &self,
         conversation_id: &str,
         content: &str,
-    ) -> Result<Message, AppError> {        let me = self.require_user_id().await?;
+    ) -> Result<Message, AppError> {
+        let me = self.require_user_id().await?;
         let text = content.trim();
 
         if text.is_empty() {
@@ -1036,12 +1156,46 @@ conversation_participants!inner(user_id,joined_at)\
         is_active: bool,
         starts_at: Option<String>,
         ends_at: Option<String>,
+        severity: String,
+        target_version: Option<String>,
+        min_version: Option<String>,
+        download_url: Option<String>,
+        platform: String,
     ) -> Result<Announcement, AppError> {
         let mut payload = serde_json::Map::new();
         payload.insert("title".into(), Value::String(title));
         payload.insert("body".into(), Value::String(body));
         payload.insert("kind".into(), Value::String(kind));
         payload.insert("is_active".into(), Value::Bool(is_active));
+        payload.insert("severity".into(), Value::String(severity));
+        payload.insert("platform".into(), Value::String(platform));
+
+        match target_version.filter(|value| !value.trim().is_empty()) {
+            Some(value) => {
+                payload.insert("target_version".into(), Value::String(value));
+            }
+            None => {
+                payload.insert("target_version".into(), Value::Null);
+            }
+        }
+
+        match min_version.filter(|value| !value.trim().is_empty()) {
+            Some(value) => {
+                payload.insert("min_version".into(), Value::String(value));
+            }
+            None => {
+                payload.insert("min_version".into(), Value::Null);
+            }
+        }
+
+        match download_url.filter(|value| !value.trim().is_empty()) {
+            Some(value) => {
+                payload.insert("download_url".into(), Value::String(value));
+            }
+            None => {
+                payload.insert("download_url".into(), Value::Null);
+            }
+        }
 
         if let Some(starts_at) = starts_at.filter(|v| !v.trim().is_empty()) {
             payload.insert("starts_at".into(), Value::String(starts_at));
@@ -1099,7 +1253,7 @@ conversation_participants!inner(user_id,joined_at)\
     pub async fn admin_users(&self) -> Result<Vec<User>, AppError> {
         let value = self
             .get(
-                "/rest/v1/profiles?select=id,username,display_name,avatar_url,status,tier,role,is_admin,created_at\
+                "/rest/v1/profiles?select=id,username,display_name,avatar_url,status,tier,role,is_admin,created_at,last_seen_at,is_banned,ban_reason,muted_until,mute_reason,last_client_version,last_ip\
 &order=created_at.desc",
             )
             .await?;
@@ -1138,6 +1292,91 @@ conversation_participants!inner(user_id,joined_at)\
             .ok_or_else(|| AppError::Data("не удалось обновить пользователя".into()))
     }
 
+    /// Публичная проверка версии. Вызывается до входа, поэтому без JWT.
+    pub async fn version_check(&self, platform: &str) -> Result<VersionCheck, AppError> {
+        let value = self
+            .public_post(
+                "/rest/v1/rpc/check_version",
+                json!({
+                    "p_platform": platform,
+                    "p_current_version": env!("CARGO_PKG_VERSION"),
+                }),
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("ответ проверки версии не разобран: {e}")))
+    }
+
+    pub async fn admin_settings(&self) -> Result<Value, AppError> {
+        self.get("/rest/v1/rpc/admin_settings").await
+    }
+
+    pub async fn admin_set_setting(&self, key: &str, value: Value) -> Result<Value, AppError> {
+        self.post(
+            "/rest/v1/rpc/admin_set_setting",
+            json!({ "p_key": key, "p_value": value }),
+            "return=representation",
+        )
+        .await
+    }
+
+    pub async fn admin_ban_user(
+        &self,
+        id: &str,
+        banned: bool,
+        reason: Option<&str>,
+    ) -> Result<User, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_set_ban",
+                json!({ "p_user": id, "p_banned": banned, "p_reason": reason }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_first_user(value, "не удалось изменить бан")
+    }
+
+    pub async fn admin_mute_user(
+        &self,
+        id: &str,
+        minutes: i64,
+        reason: Option<&str>,
+    ) -> Result<User, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_set_mute",
+                json!({ "p_user": id, "p_minutes": minutes, "p_reason": reason }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_first_user(value, "не удалось изменить мут")
+    }
+
+    pub async fn admin_kill_switch(&self, version: Option<&str>) -> Result<Value, AppError> {
+        self.post(
+            "/rest/v1/rpc/admin_kill_switch",
+            json!({ "p_version": version }),
+            "return=representation",
+        )
+        .await
+    }
+
+    pub async fn admin_audit_logs(&self, limit: i64) -> Result<Vec<AuditLog>, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_audit_logs",
+                json!({ "p_limit": limit }),
+                "return=representation",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("журнал аудита не разобран: {e}")))
+    }
+
     /// Данные для Realtime-подключения.
     pub async fn realtime_params(&self) -> Result<(String, String), AppError> {
         let token = self.access_token().await?;
@@ -1163,6 +1402,14 @@ fn now_secs() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+fn parse_first_user(value: Value, error: &str) -> Result<User, AppError> {
+    let mut users: Vec<User> = serde_json::from_value(value)
+        .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+    users
+        .pop()
+        .ok_or_else(|| AppError::Data(error.to_string()))
 }
 
 fn parse_response(status: StatusCode, text: &str) -> Result<Value, AppError> {

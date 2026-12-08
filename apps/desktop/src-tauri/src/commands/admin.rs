@@ -5,7 +5,7 @@
 
 use tauri::State;
 
-use crate::database::models::{AdminMetrics, Announcement, User};
+use crate::database::models::{AdminMetrics, Announcement, AuditLog, User};
 use crate::error::AppError;
 use crate::AppState;
 
@@ -35,10 +35,28 @@ pub async fn save_announcement(
     is_active: bool,
     starts_at: Option<String>,
     ends_at: Option<String>,
+    severity: Option<String>,
+    target_version: Option<String>,
+    min_version: Option<String>,
+    download_url: Option<String>,
+    platform: Option<String>,
 ) -> Result<Announcement, AppError> {
     state
         .api()?
-        .save_announcement(id, title, body, kind, is_active, starts_at, ends_at)
+        .save_announcement(
+            id,
+            title,
+            body,
+            kind,
+            is_active,
+            starts_at,
+            ends_at,
+            severity.unwrap_or_else(|| "news".into()),
+            target_version,
+            min_version,
+            download_url,
+            platform.unwrap_or_else(|| "all".into()),
+        )
         .await
 }
 
@@ -68,4 +86,63 @@ pub async fn admin_update_user(
     role: Option<String>,
 ) -> Result<User, AppError> {
     state.api()?.admin_update_user(&id, tier, role).await
+}
+
+#[tauri::command]
+pub async fn admin_settings(state: State<'_, AppState>) -> Result<serde_json::Value, AppError> {
+    state.api()?.admin_settings().await
+}
+
+#[tauri::command]
+pub async fn admin_set_setting(
+    state: State<'_, AppState>,
+    key: String,
+    value: serde_json::Value,
+) -> Result<serde_json::Value, AppError> {
+    state.api()?.admin_set_setting(&key, value).await
+}
+
+#[tauri::command]
+pub async fn admin_set_ban(
+    state: State<'_, AppState>,
+    id: String,
+    banned: bool,
+    reason: Option<String>,
+) -> Result<User, AppError> {
+    state
+        .api()?
+        .admin_ban_user(&id, banned, reason.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn admin_set_mute(
+    state: State<'_, AppState>,
+    id: String,
+    minutes: i64,
+    reason: Option<String>,
+) -> Result<User, AppError> {
+    state
+        .api()?
+        .admin_mute_user(&id, minutes, reason.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn admin_kill_switch(
+    state: State<'_, AppState>,
+    version: Option<String>,
+) -> Result<serde_json::Value, AppError> {
+    state.api()?.admin_kill_switch(version.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn admin_audit_logs(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+) -> Result<Vec<AuditLog>, AppError> {
+    state
+        .api()?
+        .admin_audit_logs(limit.unwrap_or(100))
+        .await
 }

@@ -54,8 +54,18 @@ export async function signOut() {
   profile.set(null);
 }
 
-export async function saveProfile(username, status) {
-  const user = await invoke('update_profile', { username, status });
+export async function saveProfile(username, status, displayName = null) {
+  const user = await invoke('update_profile', {
+    username,
+    status,
+    displayName
+  });
   profile.set(user);
   return user;
+}
+
+export async function signOutAll() {
+  await invoke('sign_out_all');
+  session.set(null);
+  profile.set(null);
 }

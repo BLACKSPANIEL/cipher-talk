@@ -57,11 +57,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ciphertalk.app.CipherTalkApp
 import com.ciphertalk.app.R
+import com.ciphertalk.app.domain.models.VersionCheck
 import com.ciphertalk.app.ui.chat.ChatListActivity
 import com.ciphertalk.app.ui.common.ConfigScreen
 import com.ciphertalk.app.ui.common.friendlyError
 import com.ciphertalk.app.ui.theme.CipherLine
 import com.ciphertalk.app.ui.theme.CipherTalkTheme
+import com.ciphertalk.app.ui.updates.CriticalUpdateOverlay
+import com.ciphertalk.app.ui.updates.openUpdateUrl
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -85,6 +89,8 @@ class LoginActivity : ComponentActivity() {
         setContent {
             CipherTalkTheme {
                 var showLogin by remember { mutableStateOf(false) }
+                var update by remember { mutableStateOf<VersionCheck?>(null) }
+                val context = LocalContext.current
 
                 LaunchedEffect(Unit) {
                     // supabase-kt читает сохранённую сессию асинхронно.
@@ -97,15 +103,35 @@ class LoginActivity : ComponentActivity() {
                     }
                 }
 
-                if (showLogin) {
-                    LoginScreen(
-                        onLoggedIn = ::openChats,
-                        onRegister = {
-                            startActivity(Intent(this, RegisterActivity::class.java))
-                        }
-                    )
-                } else {
-                    SplashScreen()
+                // Проверка обновлений до входа: критическая версия не должна
+                // пускать устаревший клиент даже на экран логина.
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        app.versionRepository.check().onSuccess { update = it }
+                        delay(6L * 60L * 60L * 1000L)
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (showLogin) {
+                        LoginScreen(
+                            onLoggedIn = ::openChats,
+                            onRegister = {
+                                startActivity(
+                                    Intent(this@LoginActivity, RegisterActivity::class.java)
+                                )
+                            }
+                        )
+                    } else {
+                        SplashScreen()
+                    }
+
+                    update?.takeIf { it.isCritical }?.let { critical ->
+                        CriticalUpdateOverlay(
+                            update = critical,
+                            onDownload = { openUpdateUrl(context, critical.downloadUrl) }
+                        )
+                    }
                 }
             }
         }

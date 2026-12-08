@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, State};
 
-use crate::database::models::{Conversation, Message};
+use crate::database::models::{Conversation, Message, User};
 use crate::database::{realtime, supabase::Supabase};
 use crate::error::AppError;
 use crate::AppState;
@@ -40,6 +40,46 @@ pub async fn start_direct_conversation(
     username: String,
 ) -> Result<Conversation, AppError> {
     state.api()?.start_direct_conversation(&username).await
+}
+
+#[tauri::command]
+pub async fn search_profiles(
+    state: State<'_, AppState>,
+    query: String,
+) -> Result<Vec<User>, AppError> {
+    state.api()?.search_profiles(&query).await
+}
+
+#[tauri::command]
+pub async fn clear_conversation(
+    state: State<'_, AppState>,
+    conversation_id: String,
+) -> Result<(), AppError> {
+    state.api()?.clear_conversation(&conversation_id).await
+}
+
+#[tauri::command]
+pub async fn leave_conversation(
+    state: State<'_, AppState>,
+    conversation_id: String,
+) -> Result<(), AppError> {
+    state.api()?.leave_conversation(&conversation_id).await
+}
+
+#[tauri::command]
+pub async fn block_user(
+    state: State<'_, AppState>,
+    user_id: String,
+) -> Result<(), AppError> {
+    state.api()?.block_user(&user_id).await
+}
+
+#[tauri::command]
+pub async fn unblock_user(
+    state: State<'_, AppState>,
+    user_id: String,
+) -> Result<(), AppError> {
+    state.api()?.unblock_user(&user_id).await
 }
 
 #[tauri::command]

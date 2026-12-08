@@ -10,7 +10,7 @@
 #   SUPABASE_DB_HOST  (default aws-1-eu-central-1.pooler.supabase.com)
 #   SUPABASE_DB_USER  (default postgres.xaxqaubpqotzijdmfeol)
 #   SUPABASE_DB_NAME  (default postgres)
-#   SUPABASE_MIGRATION_FILE (default supabase/apply/2026-12-06_hosted.sql)
+#   SUPABASE_MIGRATION_FILE (default supabase/migrations/20261207000000_updates_admin_security.sql)
 
 $ErrorActionPreference = 'Stop'
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force | Out-Null
@@ -27,7 +27,7 @@ if (-not $password) {
 $hostName = if ($env:SUPABASE_DB_HOST) { $env:SUPABASE_DB_HOST } else { 'aws-1-eu-central-1.pooler.supabase.com' }
 $user = if ($env:SUPABASE_DB_USER) { $env:SUPABASE_DB_USER } else { 'postgres.xaxqaubpqotzijdmfeol' }
 $dbName = if ($env:SUPABASE_DB_NAME) { $env:SUPABASE_DB_NAME } else { 'postgres' }
-$file = if ($env:SUPABASE_MIGRATION_FILE) { $env:SUPABASE_MIGRATION_FILE } else { 'supabase/apply/2026-12-06_hosted.sql' }
+$file = if ($env:SUPABASE_MIGRATION_FILE) { $env:SUPABASE_MIGRATION_FILE } else { 'supabase/migrations/20261207000000_updates_admin_security.sql' }
 
 if (-not (Test-Path $file)) {
     throw "Migration file not found: $file"
@@ -45,16 +45,19 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host '=== verifying ===' -ForegroundColor Cyan
 & psql $url -v ON_ERROR_STOP=1 -tAc @"
 select format(
-    'user_reports=%s newsletter=%s username_available=%s touch_presence=%s last_seen_at=%s',
+    'user_reports=%s newsletter=%s check_version=%s system_settings=%s audit_logs=%s severity_col=%s banned_col=%s',
     to_regclass('public.user_reports') is not null,
     to_regclass('public.newsletter_subscribers') is not null,
     exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname = 'username_available'),
-    exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname = 'touch_presence'),
+            where n.nspname = 'public' and p.proname = 'check_version'),
+    to_regclass('public.system_settings') is not null,
+    to_regclass('public.audit_logs') is not null,
+    exists (select 1 from information_schema.columns
+            where table_schema = 'public' and table_name = 'announcements'
+              and column_name = 'severity'),
     exists (select 1 from information_schema.columns
             where table_schema = 'public' and table_name = 'profiles'
-              and column_name = 'last_seen_at')
+              and column_name = 'is_banned')
 );
 "@
 if ($LASTEXITCODE -ne 0) {
