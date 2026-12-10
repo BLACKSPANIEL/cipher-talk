@@ -100,8 +100,8 @@ const size = platform === 'android' ? (locale === 'ru' ? releases.android.sizeRu
     platform === 'desktop' && (
       <a href={releases.portable.file} class="btn-ghost mt-2 w-full" download>
         {locale === 'ru'
-          ? 'Портативная версия (без установки, 4,9 МБ)'
-          : 'Portable version (no install, 4.9 MB)'}
+          ? `Портативная версия (без установки, ${releases.portable.sizeRu})`
+          : `Portable version (no install, ${releases.portable.sizeEn})`}
       </a>
     )
   }
@@ -109,6 +109,16 @@ const size = platform === 'android' ? (locale === 'ru' ? releases.android.sizeRu
   <details class="mt-4 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
     <summary class="cursor-pointer text-xs font-medium text-slate-400">{info.sha}</summary>
     <code class="mt-2 block break-all font-mono text-[10px] leading-relaxed text-brand-300">{data.sha256}</code>
+    {
+      platform === 'desktop' && (
+        <>
+          <p class="mt-2 text-[10px] text-slate-450">Portable</p>
+          <code class="mt-1 block break-all font-mono text-[10px] leading-relaxed text-brand-300">
+            {releases.portable.sha256}
+          </code>
+        </>
+      )
+    }
   </details>
 
   <p class="mt-4 text-xs leading-relaxed text-slate-450">{info.note}</p>
