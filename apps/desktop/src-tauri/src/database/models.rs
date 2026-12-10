@@ -181,6 +181,76 @@ pub struct AuditLog {
     pub created_at: Option<String>,
 }
 
+/// Человекочитаемая строка журнала (public.audit_feed).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuditFeedEntry {
+    pub id: String,
+    pub created_at: Option<String>,
+    pub admin_id: Option<String>,
+    #[serde(default)]
+    pub admin_username: Option<String>,
+    pub action_type: String,
+    #[serde(default)]
+    pub action_label: String,
+    pub target_user: Option<String>,
+    #[serde(default)]
+    pub target_username: Option<String>,
+    pub target_id: Option<String>,
+    #[serde(default)]
+    pub metadata: serde_json::Value,
+    #[serde(default)]
+    pub details: Option<String>,
+}
+
+/// Матрица прав, которую считает сервер (public.admin_capabilities()).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminCapabilities {
+    pub role: String,
+    pub weight: i64,
+    #[serde(default)]
+    pub badge: String,
+    #[serde(default)]
+    pub is_owner: bool,
+    #[serde(default)]
+    pub is_staff: bool,
+    #[serde(default)]
+    pub read_only: bool,
+    #[serde(default)]
+    pub can_view_admin: bool,
+    #[serde(default)]
+    pub can_view_users: bool,
+    #[serde(default)]
+    pub can_manage_users: bool,
+    #[serde(default)]
+    pub can_ban: bool,
+    #[serde(default)]
+    pub can_mute: bool,
+    #[serde(default)]
+    pub can_warn: bool,
+    #[serde(default)]
+    pub can_change_roles: bool,
+    #[serde(default)]
+    pub can_manage_sessions: bool,
+    #[serde(default)]
+    pub can_manage_announcements: bool,
+    #[serde(default)]
+    pub can_critical_announcements: bool,
+    #[serde(default)]
+    pub can_manage_reports: bool,
+    #[serde(default)]
+    pub can_delete_reports: bool,
+    #[serde(default)]
+    pub can_settings: bool,
+    #[serde(default)]
+    pub can_kill_switch: bool,
+    #[serde(default)]
+    pub can_view_audit: bool,
+    #[serde(default)]
+    pub can_transfer_owner: bool,
+    #[serde(default)]
+    pub allowed_actions: Vec<String>,
+}
+
 /// Результат живой проверки соединения из настроек.
 #[derive(Debug, Clone, Serialize)]
 pub struct ConnectionStatus {

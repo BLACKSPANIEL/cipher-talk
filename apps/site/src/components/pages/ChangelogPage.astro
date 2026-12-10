@@ -21,6 +21,20 @@ const copy =
         note: 'Даты указаны по московскому времени. Debug-сборки могут отличаться от описанного, если вы установили старую версию.',
         entries: [
           {
+            date: '10 декабря 2026',
+            version: 'app 1.0.3-debug · schema',
+            tag: 'Обновление',
+            title: 'Роли по весам, журнал аудита, сессии и стикеры',
+            items: [
+              'Роли приведены к каноническим: владелец, главный админ, админ, модератор, помощник, user. Действовать можно только против роли с меньшим весом.',
+              'Смена роли, бана и мута идёт только через серверные RPC с проверкой веса; прямой UPDATE профиля заблокирован.',
+              'Админ-панель Windows получила вкладки «Обзор», «Объявления», «Пользователи», «Жалобы», «Настройки» и «Аудит» с человекочитаемым журналом.',
+              'В Android профиль и настройки разделены: аккаунт, безопасность с сессиями и PIN, приватность, данные и обновления.',
+              'Добавлены официальные стикеры Cipher Talk: один пак, только чтение, без своих наборов и редактора.',
+              'Сайт и FAQ обновлены под 1.0.3; контрольные суммы сборок указаны на странице загрузки.',
+            ],
+          },
+          {
             date: '4 декабря 2026',
             version: 'app 1.0.0-debug · schema',
             tag: 'Обновление',
@@ -91,6 +105,20 @@ const copy =
         },
         note: 'Dates are in Moscow time. Debug builds may differ from the description if you installed an older version.',
         entries: [
+          {
+            date: 'December 10, 2026',
+            version: 'app 1.0.3-debug · schema',
+            tag: 'Update',
+            title: 'Weighted roles, audit log, sessions and stickers',
+            items: [
+              'Roles are now canonical: owner, chief admin, admin, moderator, helper, user. You can act only against a role with a lower weight.',
+              'Role, ban and mute changes go only through server RPCs that check weight; direct profile UPDATE is blocked.',
+              'The Windows admin panel has Overview, Announcements, Users, Reports, Settings and Audit tabs with a human-readable log.',
+              'Android splits profile and settings: account, security with sessions and PIN, privacy, data and updates.',
+              'Added official Cipher Talk stickers: one read-only pack, no custom packs or editor.',
+              'Updated the site and FAQ for 1.0.3; checksums are listed on the download page.',
+            ],
+          },
           {
             date: 'December 4, 2026',
             version: 'app 1.0.0-debug · schema',

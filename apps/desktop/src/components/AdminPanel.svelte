@@ -27,16 +27,24 @@
   ];
   const TIERS = ['free', 'plus', 'elite'];
   const TIER_LABEL = { free: 'Базовый', plus: 'Расширенный', elite: 'Полный' };
-  const ROLES = ['user', 'moderator', 'admin', 'senior_admin', 'zga', 'ga'];
-  const ROLE_LABEL = {
-    user: 'Пользователь',
-    moderator: 'Модератор',
-    admin: 'Админ',
-    senior_admin: 'Старший админ',
-    zga: 'ЗГА',
-    ga: 'ГА'
+  // Канонические роли. owner назначается только передачей владения.
+  const ROLE_WEIGHT = {
+    owner: 100,
+    super_admin: 80,
+    admin: 60,
+    moderator: 40,
+    helper: 20,
+    user: 0
   };
-  const ROLE_RANK = { user: 0, moderator: 1, admin: 2, senior_admin: 3, zga: 4, ga: 5 };
+  const ROLE_LABEL = {
+    owner: 'Владелец',
+    super_admin: 'Гл. админ',
+    admin: 'Админ',
+    moderator: 'Модератор',
+    helper: 'Помощник',
+    user: 'User'
+  };
+  const ASSIGNABLE_ROLES = ['super_admin', 'admin', 'moderator', 'helper', 'user'];
 
   const REPORT_REASON_LABEL = {
     spam: 'Спам и реклама',
@@ -64,17 +72,23 @@
     user_unbanned: 'Разбан пользователя',
     user_muted: 'Мут пользователя',
     user_unmuted: 'Снятие мута',
+    user_warned: 'Предупреждение',
     user_blocked: 'Блокировка',
     user_unblocked: 'Разблокировка',
     role_changed: 'Смена роли',
     tier_changed: 'Смена уровня',
+    owner_transferred: 'Передача owner',
     announcement_created: 'Объявление создано',
     announcement_updated: 'Объявление изменено',
-    announcement_deleted: 'Объявление удалено'
+    announcement_deleted: 'Объявление удалено',
+    report_reviewed: 'Разбор жалобы',
+    session_revoked: 'Сессия завершена',
+    sessions_revoked_all: 'Завершены другие сессии'
   };
+  const AUDIT_ACTIONS = Object.keys(ACTION_LABEL);
 
-  function roleRank(role) {
-    return ROLE_RANK[role] ?? 0;
+  function roleWeight(role) {
+    return ROLE_WEIGHT[role] ?? 0;
   }
 
   function roleOf(user) {
@@ -92,24 +106,65 @@
     return Boolean(user.muted_until && Date.parse(user.muted_until) > Date.now());
   }
 
-  $: actorRole = $profile?.role ?? ($profile?.is_admin ? 'admin' : 'user');
-  $: actorRank = roleRank(actorRole);
-  $: canModerate = actorRank >= 2;
-  $: canSettings = actorRank >= 4;
+  let caps = null;
+  $: actorRole = caps?.role ?? $profile?.role ?? 'user';
+  $: actorWeight = caps?.weight ?? roleWeight(actorRole);
+  $: canModerate = Boolean(caps?.can_ban || caps?.can_mute || caps?.can_warn);
+  $: canSettings = Boolean(caps?.can_settings);
+  $: canAnnouncements = Boolean(caps?.can_manage_announcements);
+  $: canCritical = Boolean(caps?.can_critical_announcements);
+
+  // Правило сервера: действовать можно только над тем, чей вес ниже.
+  function above(user) {
+    return Boolean(caps) && actorWeight > roleWeight(roleOf(user));
+  }
 
   function canChangeRole(user) {
-    if (user.id === $profile?.id) return false;
-    return actorRank >= 5 || roleRank(roleOf(user)) < actorRank;
+    return Boolean(caps?.can_change_roles) && user.id !== $profile?.id && above(user) && roleOf(user) !== 'owner';
   }
 
   function canChangeTier(user) {
-    if (user.id === $profile?.id) return actorRank >= 5;
-    return actorRank >= 5 || roleRank(roleOf(user)) < actorRank;
+    return (
+      Boolean(caps?.can_manage_users) &&
+      user.id !== $profile?.id &&
+      above(user) &&
+      roleOf(user) !== 'owner'
+    );
   }
 
   function canModerateUser(user) {
-    if (user.id === $profile?.id) return false;
-    return actorRank >= 5 || roleRank(roleOf(user)) < actorRank;
+    return (
+      Boolean(caps?.can_ban || caps?.can_mute || caps?.can_warn) &&
+      user.id !== $profile?.id &&
+      above(user) &&
+      roleOf(user) !== 'owner'
+    );
+  }
+
+  function roleTitle(user) {
+    if (!caps) return 'Права ещё загружаются';
+    if (user.id === $profile?.id) return 'Свою роль менять нельзя';
+    if (roleOf(user) === 'owner') return 'Owner меняется только передачей владения';
+    if (!caps.can_change_roles) return 'Недостаточно прав: нужен админ или выше';
+    if (!above(user)) return 'Нельзя менять роль равного или старшего по весу';
+    return 'Сменить роль';
+  }
+
+  function tierTitle(user) {
+    if (!caps) return 'Права ещё загружаются';
+    if (user.id === $profile?.id) return 'Свой уровень менять нельзя';
+    if (roleOf(user) === 'owner') return 'Уровень owner не меняется';
+    if (!caps.can_manage_users) return 'Недостаточно прав: нужен админ или выше';
+    if (!above(user)) return 'Нельзя менять уровень равного или старшего по весу';
+    return 'Изменить уровень';
+  }
+
+  function moderateTitle(user) {
+    if (!caps) return 'Права ещё загружаются';
+    if (user.id === $profile?.id) return 'На себя действия не применяются';
+    if (roleOf(user) === 'owner') return 'Owner неприкосновенен';
+    if (!above(user)) return 'Нельзя действовать против равного или старшего по весу';
+    return '';
   }
 
   let tab = 'overview';
@@ -128,7 +183,12 @@
   let settings = null;
   let settingsBusy = false;
   let stopWordsText = '';
-  let auditLogs = [];
+  let auditFeed = [];
+  let auditAction = '';
+  let auditAdmin = '';
+  let auditFrom = '';
+  let auditTo = '';
+  let auditBusy = false;
 
   let editingId = null;
   let form = emptyForm();
@@ -155,6 +215,7 @@
     loading = true;
     error = null;
     try {
+      caps = await invoke('admin_capabilities');
       const [m, n, u, r] = await Promise.all([
         invoke('admin_metrics'),
         invoke('list_announcements'),
@@ -172,7 +233,22 @@
     }
   }
 
+  function tabAllowed(next) {
+    if (!caps) return false;
+    if (next === 'settings') return caps.can_settings;
+    if (next === 'audit') return caps.can_view_audit;
+    return caps.can_view_admin;
+  }
+
+  function tabTitle(next) {
+    if (!caps) return 'Права ещё загружаются';
+    if (tabAllowed(next)) return '';
+    if (next === 'settings') return 'Доступно владельцу и главному админу';
+    return 'Недостаточно прав';
+  }
+
   async function switchTab(next) {
+    if (!tabAllowed(next)) return;
     tab = next;
     info = null;
     error = null;
@@ -185,10 +261,36 @@
       if (next === 'users') users = await invoke('admin_list_users');
       if (next === 'reports') reports = await invoke('list_reports');
       if (next === 'settings') await loadSettings();
-      if (next === 'audit') auditLogs = await invoke('admin_audit_logs', { limit: 150 });
+      if (next === 'audit') await loadAudit();
     } catch (e) {
       error = humanError(e);
     }
+  }
+
+  async function loadAudit() {
+    auditBusy = true;
+    error = null;
+    try {
+      auditFeed = await invoke('admin_audit_feed', {
+        limit: 300,
+        action: auditAction || null,
+        admin: auditAdmin || null,
+        from: auditFrom ? `${auditFrom}T00:00:00` : null,
+        to: auditTo ? `${auditTo}T23:59:59` : null
+      });
+    } catch (e) {
+      error = humanError(e);
+    } finally {
+      auditBusy = false;
+    }
+  }
+
+  async function resetAuditFilters() {
+    auditAction = '';
+    auditAdmin = '';
+    auditFrom = '';
+    auditTo = '';
+    await loadAudit();
   }
 
   function startCreate() {
@@ -224,8 +326,16 @@
   }
 
   async function saveNotice() {
+    if (!canAnnouncements) {
+      error = 'Объявления доступны администратору и выше';
+      return;
+    }
     if (!form.title.trim() || !form.body.trim()) {
       error = 'Заполните заголовок и текст объявления';
+      return;
+    }
+    if (form.severity === 'critical' && !canCritical) {
+      error = 'Критическое объявление может опубликовать главный админ или владелец';
       return;
     }
     if (form.severity !== 'news' && !form.target_version.trim()) {
@@ -309,7 +419,7 @@
   }
 
   async function killSwitch() {
-    if (!canModerate) return;
+    if (!caps?.can_kill_switch) return;
     if (
       !confirm(
         'Kill switch включит критическое обновление для всех клиентов. Продолжить?'
@@ -334,14 +444,11 @@
   }
 
   async function updateTier(user, tier) {
+    if (!canChangeTier(user)) return;
     error = null;
     info = null;
     try {
-      const updated = await invoke('admin_update_user', {
-        id: user.id,
-        tier,
-        role: null
-      });
+      const updated = await invoke('admin_set_tier', { id: user.id, tier });
       users = users.map((item) => (item.id === updated.id ? updated : item));
       info = `Уровень @${updated.username ?? user.id}: ${TIER_LABEL[updated.tier] ?? updated.tier}`;
     } catch (e) {
@@ -351,23 +458,68 @@
   }
 
   async function updateRole(user, role) {
-    if (user.id === $profile?.id) {
-      error = 'Свою роль менять нельзя: попросите другого администратора';
+    if (!canChangeRole(user)) {
+      error = roleTitle(user);
       return;
     }
     error = null;
     info = null;
     try {
-      const updated = await invoke('admin_update_user', {
-        id: user.id,
-        tier: null,
-        role
-      });
+      const updated = await invoke('admin_set_role', { id: user.id, role });
       users = users.map((item) => (item.id === updated.id ? updated : item));
       info = `@${updated.username ?? user.id}: роль ${ROLE_LABEL[role] ?? role}`;
     } catch (e) {
       error = humanError(e);
       await refreshUsers();
+    }
+  }
+
+  async function warnUser(user) {
+    if (!canModerateUser(user)) {
+      error = moderateTitle(user) || 'Недостаточно прав';
+      return;
+    }
+    const reason = prompt(`Причина предупреждения @${user.username ?? user.id}:`);
+    if (reason === null) return;
+    if (!reason.trim()) {
+      error = 'Укажите причину предупреждения';
+      return;
+    }
+    busy = true;
+    error = null;
+    info = null;
+    try {
+      await invoke('admin_warn_user', { id: user.id, reason: reason.trim() });
+      info = `@${user.username ?? user.id}: выдано предупреждение`;
+    } catch (e) {
+      error = humanError(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function transferOwner(user) {
+    if (!caps?.can_transfer_owner || user.id === $profile?.id) return;
+    const phrase = prompt(
+      `Передать владение @${user.username ?? user.id}? Введите username получателя для подтверждения.`
+    );
+    if (phrase === null) return;
+    if (phrase.trim() !== (user.username ?? '')) {
+      error = 'Подтверждение не совпало: введите username получателя';
+      return;
+    }
+    busy = true;
+    error = null;
+    info = null;
+    try {
+      await invoke('admin_transfer_owner', { id: user.id, confirm: phrase.trim() });
+      users = await invoke('admin_list_users');
+      caps = await invoke('admin_capabilities');
+      info = `Владение передано @${user.username ?? user.id}`;
+    } catch (e) {
+      error = humanError(e);
+    } finally {
+      busy = false;
     }
   }
 
@@ -380,8 +532,12 @@
   }
 
   async function setBan(user, banned) {
+    if (!caps?.can_ban) {
+      error = 'Бан доступен администратору и выше';
+      return;
+    }
     if (!canModerateUser(user)) {
-      error = 'Недостаточно прав для этого пользователя';
+      error = moderateTitle(user) || 'Недостаточно прав для этого пользователя';
       return;
     }
     let reason = null;
@@ -408,8 +564,12 @@
   }
 
   async function setMute(user, minutes) {
+    if (!caps?.can_mute) {
+      error = 'Мут доступен модератору и выше';
+      return;
+    }
     if (!canModerateUser(user)) {
-      error = 'Недостаточно прав для этого пользователя';
+      error = moderateTitle(user) || 'Недостаточно прав для этого пользователя';
       return;
     }
     let reason = null;
@@ -519,7 +679,7 @@
     ['open', 'reviewing'].includes(item.status)
   );
 
-  $: canReviewReports = actorRank >= 2;
+  $: canReviewReports = Boolean(caps?.can_manage_reports);
 
   $: visibleReports = reports.filter((item) => {
     if (reportFilter === 'all') return true;
@@ -561,8 +721,31 @@
     }
   }
 
+  function reportUser(report) {
+    return users.find((item) => item.id === report.reported_id) ?? null;
+  }
+
+  function canSanction(report, kind) {
+    const target = reportUser(report);
+    if (!target) return false;
+    if (kind === 'ban') return Boolean(caps?.can_ban) && canModerateUser(target);
+    return Boolean(caps?.can_mute) && canModerateUser(target);
+  }
+
+  function sanctionTitle(report, kind) {
+    const target = reportUser(report);
+    if (!caps) return 'Права ещё загружаются';
+    if (!target) return 'Пользователь не найден в списке';
+    if (kind === 'ban' && !caps.can_ban) return 'Бан доступен администратору и выше';
+    if (kind === 'mute' && !caps.can_mute) return 'Мут доступен модератору и выше';
+    return moderateTitle(target);
+  }
+
   async function sanction(report, kind) {
-    if (!canModerate) return;
+    if (!canSanction(report, kind)) {
+      error = sanctionTitle(report, kind) || 'Недостаточно прав';
+      return;
+    }
     const label = kind === 'ban' ? 'забанить' : 'выдать мут на 24 часа';
     const reason = prompt(`Причина, чтобы ${label} @${reportTarget(report)}:`);
     if (reason === null) return;
@@ -663,32 +846,60 @@
     </div>
 
     <div class="admin-tabs">
-      <button class:active={tab === 'overview'} on:click={() => switchTab('overview')}>
+      <button
+        class:active={tab === 'overview'}
+        on:click={() => switchTab('overview')}
+        disabled={!tabAllowed('overview')}
+        title={tabTitle('overview')}
+      >
         <Icon name="info" size={15} />
         Обзор
       </button>
-      <button class:active={tab === 'announcements'} on:click={() => switchTab('announcements')}>
+      <button
+        class:active={tab === 'announcements'}
+        on:click={() => switchTab('announcements')}
+        disabled={!tabAllowed('announcements')}
+        title={tabTitle('announcements')}
+      >
         <Icon name="message" size={15} />
         Объявления
       </button>
-      <button class:active={tab === 'users'} on:click={() => switchTab('users')}>
+      <button
+        class:active={tab === 'users'}
+        on:click={() => switchTab('users')}
+        disabled={!tabAllowed('users')}
+        title={tabTitle('users')}
+      >
         <Icon name="user" size={15} />
         Пользователи
       </button>
-      <button class:active={tab === 'reports'} on:click={() => switchTab('reports')}>
+      <button
+        class:active={tab === 'reports'}
+        on:click={() => switchTab('reports')}
+        disabled={!tabAllowed('reports')}
+        title={tabTitle('reports')}
+      >
         <Icon name="alert" size={15} />
         Жалобы
         {#if activeReports.length > 0}
           <span class="tab-badge">{activeReports.length}</span>
         {/if}
       </button>
-      {#if canSettings}
-        <button class:active={tab === 'settings'} on:click={() => switchTab('settings')}>
-          <Icon name="settings" size={15} />
-          Настройки
-        </button>
-      {/if}
-      <button class:active={tab === 'audit'} on:click={() => switchTab('audit')}>
+      <button
+        class:active={tab === 'settings'}
+        on:click={() => switchTab('settings')}
+        disabled={!tabAllowed('settings')}
+        title={tabTitle('settings')}
+      >
+        <Icon name="settings" size={15} />
+        Настройки
+      </button>
+      <button
+        class:active={tab === 'audit'}
+        on:click={() => switchTab('audit')}
+        disabled={!tabAllowed('audit')}
+        title={tabTitle('audit')}
+      >
         <Icon name="shield" size={15} />
         Аудит
       </button>
@@ -730,9 +941,10 @@
       <div class="notice" style="margin-top:16px">
         <Icon name="shield" size={17} />
         <p>
-          Доступ проверяется на сервере по иерархии ролей: ГА, ЗГА, старший админ,
-          админ и модератор. Объявления пишут роли от администратора и выше,
-          настройки меняют только ГА и ЗГА, журнал аудита неизменяем.
+          Доступ проверяется на сервере по весам ролей: владелец 100, гл. админ 80,
+          админ 60, модератор 40, помощник 20, пользователь 0. Действовать можно
+          только против роли с меньшим весом. Owner получает полный доступ по
+          умолчанию; журнал аудита неизменяем.
         </p>
       </div>
 
@@ -755,14 +967,18 @@
         <section class="admin-form">
           <h3>{editingId ? 'Редактировать объявление' : 'Новое объявление'}</h3>
 
+          {#if !canAnnouncements}
+            <p class="settings-hint">Только просмотр: публиковать объявления может администратор и выше.</p>
+          {/if}
+
           <div class="field">
             <label for="notice-title">Заголовок</label>
-            <input id="notice-title" bind:value={form.title} maxlength="160" disabled={busy} />
+            <input id="notice-title" bind:value={form.title} maxlength="160" disabled={busy || !canAnnouncements} />
           </div>
 
           <div class="field">
             <label for="notice-body">Текст</label>
-            <textarea id="notice-body" bind:value={form.body} rows="4" maxlength="8000" disabled={busy}></textarea>
+            <textarea id="notice-body" bind:value={form.body} rows="4" maxlength="8000" disabled={busy || !canAnnouncements}></textarea>
           </div>
 
           <div class="admin-row">
@@ -771,17 +987,22 @@
               <select
                 bind:value={form.severity}
                 on:change={onSeverityChange}
-                disabled={busy}
+                disabled={busy || !canAnnouncements}
               >
                 {#each SEVERITIES as item}
-                  <option value={item.value}>{item.label}</option>
+                  <option
+                    value={item.value}
+                    disabled={item.value === 'critical' && !canCritical}
+                  >
+                    {item.label}{item.value === 'critical' && !canCritical ? ' — нет прав' : ''}
+                  </option>
                 {/each}
               </select>
             </div>
 
             <div class="field">
               <span class="field-label">Платформа</span>
-              <select bind:value={form.platform} disabled={busy}>
+              <select bind:value={form.platform} disabled={busy || !canAnnouncements}>
                 {#each PLATFORMS as item}
                   <option value={item.value}>{item.label}</option>
                 {/each}
@@ -842,22 +1063,25 @@
             {#if editingId}
               <button class="btn btn-ghost" on:click={startCreate} disabled={busy}>Отмена</button>
             {/if}
-            <button class="btn btn-primary" on:click={saveNotice} disabled={busy}>
+            <button class="btn btn-primary" on:click={saveNotice} disabled={busy || !canAnnouncements}>
               {busy ? 'Сохраняем…' : editingId ? 'Сохранить' : 'Опубликовать'}
             </button>
           </div>
 
-          {#if canModerate}
-            <div class="kill-switch">
-              <div>
-                <strong>Kill switch</strong>
-                <p>Срочно включает критическое обновление для всех клиентов.</p>
-              </div>
-              <button class="btn btn-danger btn-sm" on:click={killSwitch} disabled={busy}>
-                Включить
-              </button>
+          <div class="kill-switch">
+            <div>
+              <strong>Kill switch</strong>
+              <p>Срочно включает критическое обновление для всех клиентов.</p>
             </div>
-          {/if}
+            <button
+              class="btn btn-danger btn-sm"
+              on:click={killSwitch}
+              disabled={busy || !caps?.can_kill_switch}
+              title={caps?.can_kill_switch ? 'Включить kill switch' : 'Доступно главному админу и владельцу'}
+            >
+              Включить
+            </button>
+          </div>
         </section>
 
         <section class="admin-list">
@@ -891,11 +1115,30 @@
                     {formatDate(item.starts_at)}{#if item.ends_at} — {formatDate(item.ends_at)}{/if}
                   </span>
                   <div class="admin-notice-actions">
-                    <button class="mini-btn" on:click={() => toggleNotice(item)}>
+                    <button
+                      class="mini-btn"
+                      on:click={() => toggleNotice(item)}
+                      disabled={!canAnnouncements}
+                      title={canAnnouncements ? '' : 'Доступно администратору и выше'}
+                    >
                       {item.is_active ? 'Выключить' : 'Включить'}
                     </button>
-                    <button class="mini-btn" on:click={() => startEdit(item)}>Изменить</button>
-                    <button class="mini-btn danger" on:click={() => removeNotice(item)}>Удалить</button>
+                    <button
+                      class="mini-btn"
+                      on:click={() => startEdit(item)}
+                      disabled={!canAnnouncements}
+                      title={canAnnouncements ? '' : 'Доступно администратору и выше'}
+                    >
+                      Изменить
+                    </button>
+                    <button
+                      class="mini-btn danger"
+                      on:click={() => removeNotice(item)}
+                      disabled={!canAnnouncements}
+                      title={canAnnouncements ? '' : 'Доступно администратору и выше'}
+                    >
+                      Удалить
+                    </button>
                   </div>
                 </div>
               </div>
@@ -956,7 +1199,7 @@
               </div>
 
               {#if !canReviewReports}
-                <p class="settings-hint">Только просмотр: разбирать жалобы может администратор.</p>
+                <p class="settings-hint">Только просмотр: разбирать жалобы может модератор и выше.</p>
               {:else if ['open', 'reviewing'].includes(report.status)}
                 <div class="field report-note">
                   <label for={`report-note-${report.id}`}>Комментарий проверяющего</label>
@@ -973,14 +1216,16 @@
                   <button
                     class="mini-btn danger"
                     on:click={() => sanction(report, 'ban')}
-                    disabled={busy}
+                    disabled={busy || !canSanction(report, 'ban')}
+                    title={sanctionTitle(report, 'ban')}
                   >
                     Забанить
                   </button>
                   <button
                     class="mini-btn"
                     on:click={() => sanction(report, 'mute')}
-                    disabled={busy}
+                    disabled={busy || !canSanction(report, 'mute')}
+                    title={sanctionTitle(report, 'mute')}
                   >
                     Выдать мут
                   </button>
@@ -1026,7 +1271,7 @@
 
     {:else if tab === 'settings'}
       {#if !canSettings}
-        <p class="settings-hint">Системные настройки доступны только ГА и ЗГА.</p>
+        <p class="settings-hint">Системные настройки доступны владельцу и главному админу.</p>
       {:else if settingsBusy && !settings}
         <div class="admin-loading"><div class="spinner"></div></div>
       {:else if settings}
@@ -1120,20 +1365,69 @@
 
     {:else if tab === 'audit'}
       <section class="admin-list">
-        <h3>Журнал действий ({auditLogs.length})</h3>
-        {#if auditLogs.length === 0}
-          <p class="settings-hint">Записей пока нет.</p>
+        <div class="reports-head">
+          <h3>Журнал действий ({auditFeed.length})</h3>
+          <div class="admin-notice-actions">
+            <button class="mini-btn" on:click={loadAudit} disabled={auditBusy}>Применить</button>
+            <button class="mini-btn" on:click={resetAuditFilters} disabled={auditBusy}>Сбросить</button>
+          </div>
+        </div>
+
+        <div class="admin-row audit-filters">
+          <div class="field">
+            <label for="audit-from">С даты</label>
+            <input id="audit-from" type="date" bind:value={auditFrom} />
+          </div>
+          <div class="field">
+            <label for="audit-to">По дату</label>
+            <input id="audit-to" type="date" bind:value={auditTo} />
+          </div>
+          <div class="field">
+            <label for="audit-action">Действие</label>
+            <select id="audit-action" bind:value={auditAction}>
+              <option value="">Все действия</option>
+              {#each AUDIT_ACTIONS as action}
+                <option value={action}>{ACTION_LABEL[action]}</option>
+              {/each}
+            </select>
+          </div>
+          <div class="field">
+            <label for="audit-admin">Админ</label>
+            <select id="audit-admin" bind:value={auditAdmin}>
+              <option value="">Все админы</option>
+              {#each users.filter((user) => roleOf(user) !== 'user') as user (user.id)}
+                <option value={user.id}>@{user.username ?? shortId(user.id)}</option>
+              {/each}
+            </select>
+          </div>
+        </div>
+
+        {#if auditBusy}
+          <div class="admin-loading"><div class="spinner"></div></div>
+        {:else if auditFeed.length === 0}
+          <p class="settings-hint">Записей нет.</p>
         {:else}
-          <div class="audit-list">
-            {#each auditLogs as entry (entry.id)}
+          <div class="audit-list audit-table">
+            <div class="audit-row audit-head">
+              <span>Время</span>
+              <span>Админ</span>
+              <span>Действие</span>
+              <span>Цель</span>
+              <span>Детали</span>
+            </div>
+            {#each auditFeed as entry (entry.id)}
               <div class="audit-row">
                 <span class="audit-time">{formatDate(entry.created_at)}</span>
-                <span class="audit-action">{ACTION_LABEL[entry.action_type] ?? entry.action_type}</span>
-                <span class="audit-admin">{entry.admin_id ? shortId(entry.admin_id) : 'система'}</span>
-                <span class="audit-target">
-                  {entry.target_user ? shortId(entry.target_user) : entry.target_id ?? '—'}
+                <span class="audit-admin">
+                  {entry.admin_username ? `@${entry.admin_username}` : 'система'}
                 </span>
-                <span class="audit-meta">{auditMeta(entry)}</span>
+                <span class="audit-action">{entry.action_label || ACTION_LABEL[entry.action_type] || entry.action_type}</span>
+                <span class="audit-target">
+                  {entry.target_username
+                    ? `@${entry.target_username}`
+                    : entry.target_id ?? (entry.target_user ? shortId(entry.target_user) : '—')}
+                </span>
+                <span class="audit-meta">{entry.details || auditMeta(entry)}</span>
               </div>
             {/each}
           </div>
@@ -1157,7 +1451,10 @@
                 {(user.display_name || user.username || '?').replace(/^@/, '').slice(0, 1).toUpperCase()}
               </span>
               <div class="admin-user-body">
-                <strong>{user.display_name || `@${user.username ?? 'без имени'}`}</strong>
+                <strong>
+                  {user.display_name || `@${user.username ?? 'без имени'}`}
+                  <span class="badge">{ROLE_LABEL[roleOf(user)] ?? roleOf(user)}</span>
+                </strong>
                 <span>
                   @{user.username ?? '—'} · id {shortId(user.id)} · рег. {formatDate(user.created_at)}
                 </span>
@@ -1167,23 +1464,27 @@
                   {#if isMuted(user)}<em class="warn-text"> · мут до {formatDate(user.muted_until)}</em>{/if}
                 </span>
               </div>
-              <select
-                class="tier-select"
-                value={roleOf(user)}
-                on:change={(event) => updateRole(user, event.currentTarget.value)}
-                disabled={!canChangeRole(user)}
-                title={user.id === $profile?.id ? 'Свою роль менять нельзя' : 'Роль'}
-              >
-                {#each ROLES as role}
-                  <option value={role}>{ROLE_LABEL[role]}</option>
-                {/each}
-              </select>
+              {#if roleOf(user) === 'owner'}
+                <span class="tier-select badge-owner">Владелец</span>
+              {:else}
+                <select
+                  class="tier-select"
+                  value={roleOf(user)}
+                  on:change={(event) => updateRole(user, event.currentTarget.value)}
+                  disabled={!canChangeRole(user)}
+                  title={roleTitle(user)}
+                >
+                  {#each ASSIGNABLE_ROLES as role}
+                    <option value={role}>{ROLE_LABEL[role]}</option>
+                  {/each}
+                </select>
+              {/if}
               <select
                 class="tier-select"
                 value={user.tier ?? 'free'}
                 on:change={(event) => updateTier(user, event.currentTarget.value)}
                 disabled={!canChangeTier(user)}
-                title={user.id === $profile?.id ? 'Свой уровень может менять только ГА' : 'Уровень'}
+                title={tierTitle(user)}
               >
                 {#each TIERS as tier}
                   <option value={tier}>{TIER_LABEL[tier]}</option>
@@ -1194,9 +1495,18 @@
                   class="mini-btn"
                   class:danger={!user.is_banned}
                   on:click={() => setBan(user, !user.is_banned)}
-                  disabled={busy || !canModerateUser(user)}
+                  disabled={busy || !canModerateUser(user) || (user.is_banned ? false : !caps?.can_ban)}
+                  title={user.is_banned ? moderateTitle(user) : canModerateUser(user) && caps?.can_ban ? '' : (moderateTitle(user) || 'Бан доступен администратору и выше')}
                 >
                   {user.is_banned ? 'Разбанить' : 'Забанить'}
+                </button>
+                <button
+                  class="mini-btn"
+                  on:click={() => warnUser(user)}
+                  disabled={busy || !caps?.can_warn || !canModerateUser(user)}
+                  title={caps?.can_warn ? moderateTitle(user) : 'Предупреждение доступно модератору и выше'}
+                >
+                  Предупредить
                 </button>
                 <select
                   class="tier-select mute-select"
@@ -1205,8 +1515,8 @@
                     const value = Number(event.currentTarget.value);
                     if (Number.isFinite(value)) setMute(user, value);
                   }}
-                  disabled={busy || !canModerateUser(user)}
-                  title="Мут"
+                  disabled={busy || !caps?.can_mute || !canModerateUser(user)}
+                  title={caps?.can_mute ? moderateTitle(user) || 'Мут' : 'Мут доступен модератору и выше'}
                 >
                   <option value="current" disabled>{isMuted(user) ? 'Мут активен' : 'Мут'}</option>
                   <option value="0">Снять мут</option>
@@ -1214,6 +1524,16 @@
                   <option value="1440">24 часа</option>
                   <option value="-1">Навсегда</option>
                 </select>
+                {#if caps?.can_transfer_owner && user.id !== $profile?.id && roleOf(user) !== 'owner'}
+                  <button
+                    class="mini-btn"
+                    on:click={() => transferOwner(user)}
+                    disabled={busy}
+                    title="Передать владение этому пользователю"
+                  >
+                    Передать owner
+                  </button>
+                {/if}
               </div>
             </div>
           {/each}

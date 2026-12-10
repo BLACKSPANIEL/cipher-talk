@@ -17,7 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.foundation.Image
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ciphertalk.app.domain.models.Message
+import com.ciphertalk.app.domain.models.Sticker
+import com.ciphertalk.app.R
 import com.ciphertalk.app.ui.theme.CipherLine
 import com.ciphertalk.app.ui.theme.CipherOwnBubble
 import com.ciphertalk.app.ui.theme.CipherOwnBubbleLine
@@ -52,6 +56,7 @@ import java.util.Locale
 fun MessageBubble(
     message: Message,
     isMine: Boolean,
+    stickerRes: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = if (isMine) {
@@ -96,11 +101,21 @@ fun MessageBubble(
                     Spacer(Modifier.size(2.dp))
                 }
 
-                Text(
-                    text = message.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isMine) Color(0xFFE6FBEE) else MaterialTheme.colorScheme.onSurface
-                )
+                if (stickerRes != null) {
+                    Image(
+                        painter = painterResource(stickerRes),
+                        contentDescription = "Стикер",
+                        modifier = Modifier
+                            .size(132.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
+                } else {
+                    Text(
+                        text = message.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isMine) Color(0xFFE6FBEE) else MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
                 Spacer(Modifier.size(4.dp))
 
@@ -217,6 +232,19 @@ fun EmptyArt(size: Dp = 96.dp) {
             )
         }
     }
+}
+
+// Локальные картинки официального пака. Соответствие по стабильному code.
+fun stickerDrawable(code: String?): Int? = when (code) {
+    "hi" -> R.drawable.sticker_hi
+    "ok" -> R.drawable.sticker_ok
+    "love" -> R.drawable.sticker_love
+    "lol" -> R.drawable.sticker_lol
+    "sad" -> R.drawable.sticker_sad
+    "angry" -> R.drawable.sticker_angry
+    "think" -> R.drawable.sticker_think
+    "party" -> R.drawable.sticker_party
+    else -> null
 }
 
 private fun parseDateTime(value: String?): ZonedDateTime? {

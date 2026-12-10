@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Авторизация — CipherTalk ID</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0b0e14;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background-color: #131822;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+    .header {
+      padding: 32px 28px 24px;
+      text-align: center;
+      border-bottom: 1px solid #1e293b;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      background-color: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 999px;
+      color: #10b981;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+    .subtitle strong { color: #f8fafc; }
+    .subtitle .email { color: #10b981; }
+    .scopes-box {
+      padding: 20px 28px;
+      background-color: #0f131c;
+    }
+    .scopes-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+    .scopes-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .scopes-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .check { color: #10b981; font-weight: bold; }
+    .actions {
+      padding: 20px 28px 24px;
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s, background-color 0.2s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-deny {
+      background-color: #1e293b;
+      color: #cbd5e1;
+    }
+    .btn-deny:hover:not(:disabled) { background-color: #334155; }
+    .btn-allow {
+      background-color: #10b981;
+      color: #052e16;
+      font-weight: 700;
+    }
+    .btn-allow:hover:not(:disabled) { background-color: #34d399; }
+    .footer {
+      padding: 12px 28px;
+      background-color: #0b0e14;
+      border-top: 1px solid #1e293b;
+      text-align: center;
+      font-size: 11px;
+      color: #64748b;
+    }
+    .state-box {
+      padding: 40px 28px;
+      text-align: center;
+    }
+    .error-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      color: #f87171;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .error-text {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card" id="app">
+    <div class="state-box">
+      <p class="subtitle">Проверка запроса безопасности...</p>
+    </div>
+  </div>
+
+  <script>
+    // 1. Вставьте данные вашего проекта Supabase
+    const SUPABASE_URL = 'https://xaxqaubpqotzijdmfeol.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_sEcc6b6Q0-KWWUfOrWTE5g_V0uI58WE';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const appEl = document.getElementById('app');
+
+    const SCOPE_LABELS = {
+      openid: 'Подтверждение вашей личности (идентификатор аккаунта)',
+      email: 'Просмотр вашего адреса электронной почты',
+      profile: 'Просмотр вашего имени и аватара профиля',
+      phone: 'Просмотр вашего номера телефона'
+    };
+
+    function renderError(message) {
+      appEl.innerHTML = `
+        <div class="state-box">
+          <div class="error-badge">ОШИБКА АВТОРИЗАЦИИ</div>
+          <p class="error-text">${message}</p>
+          <button class="btn-deny" style="width: 100%;" onclick="window.location.href='/'">
+            Вернуться на главную
+          </button>
+        </div>
+      `;
+    }
+
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const authorizationId = params.get('authorization_id');
+
+      if (!authorizationId) {
+        renderError('Отсутствует параметр authorization_id в адресной строке.');
+        return;
+      }
+
+      // Проверяем сессию пользователя
+      const { data: { user } } = await supabaseClient.auth.getUser();
+      if (!user) {
+        const returnUrl = encodeURIComponent(window.location.href);
+        window.location.href = `/login?redirect=${returnUrl}`;
+        return;
+      }
+
+      // Запрашиваем детали OAuth-запроса
+      const { data, error } = await supabaseClient.auth.oauth.getAuthorizationDetails(authorizationId);
+
+      if (error || !data) {
+        renderError('Запрос авторизации недействителен или срок его действия истёк.');
+        return;
+      }
+
+      const scopesHtml = (data.scopes || [])
+        .map(scope => `
+          <li>
+            <span class="check">✓</span>
+            <span>${SCOPE_LABELS[scope] || 'Доступ к разделу: ' + scope}</span>
+          </li>
+        `)
+        .join('');
+
+      const footerHtml = data.client?.uri
+        ? `<div class="footer">После подтверждения вы перейдёте на <strong>${data.client.uri}</strong></div>`
+        : '';
+
+      appEl.innerHTML = `
+        <div class="header">
+          <div class="badge">🔒 CIPHERTALK ID</div>
+          <h1>Запрос на доступ к аккаунту</h1>
+          <p class="subtitle">
+            Приложение <strong>${data.client?.name || 'Сторонний сервис'}</strong> запрашивает доступ к профилю
+            <span class="email">${user.email}</span>
+          </p>
+        </div>
+        <div class="scopes-box">
+          <div class="scopes-title">Это приложение сможет:</div>
+          <ul class="scopes-list">${scopesHtml}</ul>
+        </div>
+        <div class="actions">
+          <button class="btn-deny" id="denyBtn">Отклонить</button>
+          <button class="btn-allow" id="allowBtn">Разрешить</button>
+        </div>
+        ${footerHtml}
+      `;
+
+      const denyBtn = document.getElementById('denyBtn');
+      const allowBtn = document.getElementById('allowBtn');
+
+      async function handleDecision(approve) {
+        denyBtn.disabled = true;
+        allowBtn.disabled = true;
+        allowBtn.textContent = approve ? 'Обработка...' : 'Разрешить';
+
+        const response = approve
+          ? await supabaseClient.auth.oauth.approveAuthorization(authorizationId)
+          : await supabaseClient.auth.oauth.denyAuthorization(authorizationId);
+
+        if (response.error) {
+          renderError(response.error.message || 'Не удалось завершить авторизацию.');
+          return;
+        }
+
+        if (response.data?.redirect_to) {
+          window.location.href = response.data.redirect_to;
+        }
+      }
+
+      denyBtn.addEventListener('click', () => handleDecision(false));
+      allowBtn.addEventListener('click', () => handleDecision(true));
+    }
+
+    init();
+  </script>
+</body>
+</html>

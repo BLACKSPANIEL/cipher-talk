@@ -77,14 +77,20 @@ pub fn run() {
             commands::admin::save_announcement,
             commands::admin::delete_announcement,
             commands::admin::admin_metrics,
+            commands::admin::admin_capabilities,
             commands::admin::admin_list_users,
             commands::admin::admin_update_user,
+            commands::admin::admin_set_role,
+            commands::admin::admin_set_tier,
+            commands::admin::admin_warn_user,
+            commands::admin::admin_transfer_owner,
             commands::admin::admin_settings,
             commands::admin::admin_set_setting,
             commands::admin::admin_set_ban,
             commands::admin::admin_set_mute,
             commands::admin::admin_kill_switch,
             commands::admin::admin_audit_logs,
+            commands::admin::admin_audit_feed,
         ])
         .run(tauri::generate_context!())
         .expect("не удалось запустить Cipher Talk");

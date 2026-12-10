@@ -22,7 +22,11 @@ private data class ProfilePatch(
     @SerialName("display_name") val displayName: String,
     val username: String? = null,
     val status: String = "online",
-    @SerialName("avatar_url") val avatarUrl: String? = null
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("online_visibility") val onlineVisibility: String = "all",
+    @SerialName("show_last_seen") val showLastSeen: Boolean = true,
+    @SerialName("dm_policy") val dmPolicy: String = "all",
+    @SerialName("auto_delete_hours") val autoDeleteHours: Int = 0
 )
 
 /** Вставка профиля, если строки ещё нет. `id` берётся из Auth. */
@@ -32,7 +36,20 @@ private data class ProfileInsert(
     @SerialName("display_name") val displayName: String,
     val username: String? = null,
     val status: String = "online",
-    @SerialName("avatar_url") val avatarUrl: String? = null
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("online_visibility") val onlineVisibility: String = "all",
+    @SerialName("show_last_seen") val showLastSeen: Boolean = true,
+    @SerialName("dm_policy") val dmPolicy: String = "all",
+    @SerialName("auto_delete_hours") val autoDeleteHours: Int = 0
+)
+
+/** Только поля приватности: их меняет экран «Приватность». */
+@Serializable
+private data class PrivacyPatch(
+    @SerialName("online_visibility") val onlineVisibility: String,
+    @SerialName("show_last_seen") val showLastSeen: Boolean,
+    @SerialName("dm_policy") val dmPolicy: String,
+    @SerialName("auto_delete_hours") val autoDeleteHours: Int
 )
 
 /**
@@ -134,7 +151,11 @@ class ProfileRepository(private val client: SupabaseClient) {
                     displayName = safeDisplayName,
                     username = user.username,
                     status = status,
-                    avatarUrl = user.avatarUrl
+                    avatarUrl = user.avatarUrl,
+                    onlineVisibility = user.onlineVisibility,
+                    showLastSeen = user.showLastSeen,
+                    dmPolicy = user.dmPolicy,
+                    autoDeleteHours = user.autoDeleteHours
                 )
             ) {
                 filter { eq("id", user.id) }
@@ -149,10 +170,36 @@ class ProfileRepository(private val client: SupabaseClient) {
                     displayName = safeDisplayName,
                     username = user.username,
                     status = status,
-                    avatarUrl = user.avatarUrl
+                    avatarUrl = user.avatarUrl,
+                    onlineVisibility = user.onlineVisibility,
+                    showLastSeen = user.showLastSeen,
+                    dmPolicy = user.dmPolicy,
+                    autoDeleteHours = user.autoDeleteHours
                 )
             )
         }
+        Unit
+    }
+
+    /** Сохраняет только настройки приватности, не трогая имя и аватар. */
+    suspend fun savePrivacy(
+        userId: String,
+        onlineVisibility: String,
+        showLastSeen: Boolean,
+        dmPolicy: String,
+        autoDeleteHours: Int
+    ): Result<Unit> = runCatching {
+        client.from("profiles")
+            .update(
+                PrivacyPatch(
+                    onlineVisibility = onlineVisibility,
+                    showLastSeen = showLastSeen,
+                    dmPolicy = dmPolicy,
+                    autoDeleteHours = autoDeleteHours.coerceIn(0, 720)
+                )
+            ) {
+                filter { eq("id", userId) }
+            }
         Unit
     }
 }

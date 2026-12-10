@@ -15,7 +15,9 @@ data class Message(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("sender_id") val senderId: String,
     val content: String,
+    @SerialName("sticker_id") val stickerId: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
     @Transient val senderName: String? = null,
     @Transient val pending: Boolean = false,
     @Transient val failed: Boolean = false
@@ -26,5 +28,6 @@ data class Message(
 data class NewMessage(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("sender_id") val senderId: String,
-    val content: String
+    val content: String,
+    @SerialName("sticker_id") val stickerId: String? = null
 )

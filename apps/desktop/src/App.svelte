@@ -276,8 +276,8 @@
             <strong>apps/desktop/.env</strong> рядом с package.json:
           </p>
 
-          <pre class="config-hint">SUPABASE_URL=https://ваш-проект.supabase.co
-SUPABASE_ANON_KEY=ваш-anon-key</pre>
+          <pre class="config-hint">SUPABASE_URL=&lt;адрес проекта из Dashboard&gt;
+SUPABASE_ANON_KEY=&lt;публичный anon key&gt;</pre>
 
           <p class="muted" style="margin-top:14px">
             Ключи лежат в Supabase Dashboard → Project Settings → API.

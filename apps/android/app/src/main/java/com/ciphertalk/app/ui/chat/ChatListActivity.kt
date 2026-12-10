@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -80,6 +81,7 @@ import com.ciphertalk.app.ui.announcements.UpdatesActivity
 import com.ciphertalk.app.ui.common.friendlyError
 import com.ciphertalk.app.ui.profile.ProfileActivity
 import com.ciphertalk.app.ui.settings.AppSettingsStore
+import com.ciphertalk.app.ui.settings.SettingsActivity
 import com.ciphertalk.app.ui.theme.BrandGradient
 import com.ciphertalk.app.ui.theme.CipherLine
 import com.ciphertalk.app.ui.theme.CipherTalkTheme
@@ -139,6 +141,9 @@ class ChatListActivity : ComponentActivity() {
                     },
                     onOpenProfile = {
                         startActivity(Intent(this, ProfileActivity::class.java))
+                    },
+                    onOpenSettings = {
+                        startActivity(Intent(this, SettingsActivity::class.java))
                     }
                 )
             }
@@ -159,7 +164,8 @@ class ChatListActivity : ComponentActivity() {
 @Composable
 private fun ChatListScreen(
     onOpenChat: (Conversation) -> Unit,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as CipherTalkApp
     val context = LocalContext.current
@@ -356,7 +362,8 @@ private fun ChatListScreen(
                     .uppercase(),
                 subtitle = subtitle,
                 onRefresh = reload,
-                onProfile = onOpenProfile
+                onProfile = onOpenProfile,
+                onSettings = onOpenSettings
             )
 
             val softUpdate = update?.takeIf { it.isSoft }
@@ -753,7 +760,8 @@ private fun ChatListHeader(
     initial: String,
     subtitle: String,
     onRefresh: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onSettings: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -800,6 +808,14 @@ private fun ChatListHeader(
             )
         }
 
+        IconButton(onClick = onSettings) {
+            Icon(
+                Icons.Default.Settings,
+                contentDescription = "Настройки",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -835,10 +851,14 @@ private fun ConversationCard(
     onBlock: (() -> Unit)?
 ) {
     val title = conversation.displayTitle.ifBlank { "Чат" }
+    val lastText = conversation.lastMessage?.let { message ->
+        message.content.takeIf { it.isNotBlank() }
+            ?: if (message.stickerId != null) "Стикер" else null
+    }
     val preview = when {
         hidePreviews -> "Текст сообщения скрыт"
-        muted -> "Без звука · ${conversation.lastMessage?.content ?: "Нет сообщений"}"
-        else -> conversation.lastMessage?.content ?: "Нет сообщений"
+        muted -> "Без звука · ${lastText ?: "Нет сообщений"}"
+        else -> lastText ?: "Нет сообщений"
     }
     val avatarSize = if (compact) 44.dp else 54.dp
     val verticalPadding = if (compact) 8.dp else 12.dp

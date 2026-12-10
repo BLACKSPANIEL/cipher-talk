@@ -142,6 +142,28 @@ class ChatRepository(
             .decodeSingle<Message>()
     }
 
+    /** Отправляет стикер: текст пустой, ссылка указывает на каталог. */
+    suspend fun sendSticker(
+        conversationId: String,
+        senderId: String,
+        stickerId: String
+    ): Result<Message> = runCatching {
+        require(stickerId.isNotBlank()) { "Стикер не выбран" }
+
+        client.from("messages")
+            .insert(
+                NewMessage(
+                    conversationId = conversationId,
+                    senderId = senderId,
+                    content = "",
+                    stickerId = stickerId
+                )
+            ) {
+                select()
+            }
+            .decodeSingle<Message>()
+    }
+
     /**
      * Ищет личный чат с пользователем по username или создаёт новый.
      * Групповые чаты в этой версии не создаются из UI.

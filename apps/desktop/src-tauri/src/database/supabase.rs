@@ -19,8 +19,8 @@ use serde_json::{json, Value};
 use tokio::sync::RwLock;
 
 use crate::database::models::{
-    AdminMetrics, Announcement, AppInfo, AuditLog, ConnectionStatus, Conversation, Message,
-    SessionInfo, User, UserReport, VersionCheck,
+    AdminCapabilities, AdminMetrics, Announcement, AppInfo, AuditFeedEntry, AuditLog,
+    ConnectionStatus, Conversation, Message, SessionInfo, User, UserReport, VersionCheck,
 };
 use crate::error::AppError;
 
@@ -1262,34 +1262,76 @@ conversation_participants!inner(user_id,joined_at)\
             .map_err(|e| AppError::Data(format!("пользователи не разобраны: {e}")))
     }
 
+    /// Матрица прав текущего сотрудника. Считается на сервере, клиент её только
+    /// отображает — обойти проверки в RPC всё равно нельзя.
+    pub async fn admin_capabilities(&self) -> Result<AdminCapabilities, AppError> {
+        let value = self.get("/rest/v1/rpc/admin_capabilities").await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("матрица прав не разобрана: {e}")))
+    }
+
+    pub async fn admin_set_role(&self, id: &str, role: &str) -> Result<User, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_set_role",
+                json!({ "p_user": id, "p_role": role }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_user_value(value, "не удалось изменить роль")
+    }
+
+    pub async fn admin_set_tier(&self, id: &str, tier: &str) -> Result<User, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_set_tier",
+                json!({ "p_user": id, "p_tier": tier }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_user_value(value, "не удалось изменить уровень")
+    }
+
+    /// Совместимость со старым вызовом: роль и уровень меняются разными RPC.
     pub async fn admin_update_user(
         &self,
         id: &str,
         tier: Option<String>,
         role: Option<String>,
     ) -> Result<User, AppError> {
-        let mut body = serde_json::Map::new();
-        if let Some(tier) = tier {
-            body.insert("tier".into(), Value::String(tier));
-        }
+        let mut current: Option<User> = None;
+
         if let Some(role) = role {
-            body.insert("role".into(), Value::String(role));
+            current = Some(self.admin_set_role(id, &role).await?);
+        }
+        if let Some(tier) = tier {
+            current = Some(self.admin_set_tier(id, &tier).await?);
         }
 
+        current.ok_or_else(|| AppError::Data("нечего обновлять".into()))
+    }
+
+    pub async fn admin_warn_user(&self, id: &str, reason: &str) -> Result<Value, AppError> {
+        self.post(
+            "/rest/v1/rpc/admin_warn_user",
+            json!({ "p_user": id, "p_reason": reason }),
+            "return=representation",
+        )
+        .await
+    }
+
+    pub async fn admin_transfer_owner(&self, id: &str, confirm: &str) -> Result<User, AppError> {
         let value = self
-            .patch(
-                &format!("/rest/v1/profiles?id=eq.{}", urlencoding::encode(id)),
-                Value::Object(body),
+            .post(
+                "/rest/v1/rpc/admin_transfer_owner",
+                json!({ "p_user": id, "p_confirm": confirm }),
                 "return=representation",
             )
             .await?;
 
-        let mut users: Vec<User> = serde_json::from_value(value)
-            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
-
-        users
-            .pop()
-            .ok_or_else(|| AppError::Data("не удалось обновить пользователя".into()))
+        parse_user_value(value, "не удалось передать владение")
     }
 
     /// Публичная проверка версии. Вызывается до входа, поэтому без JWT.
@@ -1377,6 +1419,32 @@ conversation_participants!inner(user_id,joined_at)\
             .map_err(|e| AppError::Data(format!("журнал аудита не разобран: {e}")))
     }
 
+    pub async fn admin_audit_feed(
+        &self,
+        limit: i64,
+        action: Option<&str>,
+        admin: Option<&str>,
+        from: Option<&str>,
+        to: Option<&str>,
+    ) -> Result<Vec<AuditFeedEntry>, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_audit_feed",
+                json!({
+                    "p_limit": limit,
+                    "p_action": action,
+                    "p_admin": admin,
+                    "p_from": from,
+                    "p_to": to,
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("журнал действий не разобран: {e}")))
+    }
+
     /// Данные для Realtime-подключения.
     pub async fn realtime_params(&self) -> Result<(String, String), AppError> {
         let token = self.access_token().await?;
@@ -1404,12 +1472,20 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
+fn parse_user_value(value: Value, error: &str) -> Result<User, AppError> {
+    match value {
+        Value::Array(mut items) if items.len() == 1 => serde_json::from_value(
+            items.pop().unwrap_or(Value::Null),
+        )
+        .map_err(|e| AppError::Data(format!("профиль не разобран: {e}"))),
+        Value::Array(_) => Err(AppError::Data(error.to_string())),
+        other => serde_json::from_value(other)
+            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}"))),
+    }
+}
+
 fn parse_first_user(value: Value, error: &str) -> Result<User, AppError> {
-    let mut users: Vec<User> = serde_json::from_value(value)
-        .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
-    users
-        .pop()
-        .ok_or_else(|| AppError::Data(error.to_string()))
+    parse_user_value(value, error)
 }
 
 fn parse_response(status: StatusCode, text: &str) -> Result<Value, AppError> {

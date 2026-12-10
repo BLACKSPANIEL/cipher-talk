@@ -8,6 +8,7 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.storage.Storage
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 
@@ -39,6 +40,7 @@ object SupabaseProvider {
             }
             install(Postgrest)
             install(Realtime)
+            install(Storage)
 
             // Версия и платформа нужны серверу для проверки обновлений
             // и сохранения последнего клиента в профиле.

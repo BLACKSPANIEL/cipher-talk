@@ -5,7 +5,7 @@
 
 use tauri::State;
 
-use crate::database::models::{AdminMetrics, Announcement, AuditLog, User};
+use crate::database::models::{AdminCapabilities, AdminMetrics, Announcement, AuditFeedEntry, AuditLog, User};
 use crate::error::AppError;
 use crate::AppState;
 
@@ -74,6 +74,13 @@ pub async fn admin_metrics(state: State<'_, AppState>) -> Result<AdminMetrics, A
 }
 
 #[tauri::command]
+pub async fn admin_capabilities(
+    state: State<'_, AppState>,
+) -> Result<AdminCapabilities, AppError> {
+    state.api()?.admin_capabilities().await
+}
+
+#[tauri::command]
 pub async fn admin_list_users(state: State<'_, AppState>) -> Result<Vec<User>, AppError> {
     state.api()?.admin_users().await
 }
@@ -86,6 +93,42 @@ pub async fn admin_update_user(
     role: Option<String>,
 ) -> Result<User, AppError> {
     state.api()?.admin_update_user(&id, tier, role).await
+}
+
+#[tauri::command]
+pub async fn admin_set_role(
+    state: State<'_, AppState>,
+    id: String,
+    role: String,
+) -> Result<User, AppError> {
+    state.api()?.admin_set_role(&id, &role).await
+}
+
+#[tauri::command]
+pub async fn admin_set_tier(
+    state: State<'_, AppState>,
+    id: String,
+    tier: String,
+) -> Result<User, AppError> {
+    state.api()?.admin_set_tier(&id, &tier).await
+}
+
+#[tauri::command]
+pub async fn admin_warn_user(
+    state: State<'_, AppState>,
+    id: String,
+    reason: String,
+) -> Result<serde_json::Value, AppError> {
+    state.api()?.admin_warn_user(&id, &reason).await
+}
+
+#[tauri::command]
+pub async fn admin_transfer_owner(
+    state: State<'_, AppState>,
+    id: String,
+    confirm: String,
+) -> Result<User, AppError> {
+    state.api()?.admin_transfer_owner(&id, &confirm).await
 }
 
 #[tauri::command]
@@ -144,5 +187,27 @@ pub async fn admin_audit_logs(
     state
         .api()?
         .admin_audit_logs(limit.unwrap_or(100))
+        .await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn admin_audit_feed(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+    action: Option<String>,
+    admin: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+) -> Result<Vec<AuditFeedEntry>, AppError> {
+    state
+        .api()?
+        .admin_audit_feed(
+            limit.unwrap_or(150),
+            action.as_deref(),
+            admin.as_deref(),
+            from.as_deref(),
+            to.as_deref(),
+        )
         .await
 }

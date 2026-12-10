@@ -3,6 +3,7 @@ package com.ciphertalk.app.data.remote
 import com.ciphertalk.app.domain.models.User
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpType
+import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.serialization.json.buildJsonObject
@@ -134,7 +135,11 @@ class AuthRepository(
                 avatarUrl = existing?.avatarUrl,
                 status = existing?.status ?: "online",
                 tier = existing?.tier ?: "free",
-                isAdmin = existing?.isAdmin ?: false
+                isAdmin = existing?.isAdmin ?: false,
+                onlineVisibility = existing?.onlineVisibility ?: "all",
+                showLastSeen = existing?.showLastSeen ?: true,
+                dmPolicy = existing?.dmPolicy ?: "all",
+                autoDeleteHours = existing?.autoDeleteHours ?: 0
             )
 
             val result = profiles.save(user)
@@ -153,8 +158,40 @@ class AuthRepository(
         return if (cleaned.length >= 3) cleaned else "user_${(1000..9999).random()}"
     }
 
-    suspend fun signOut(): Result<Unit> = runCatching {
-        client.auth.signOut()
+    /**
+     * Выходит из аккаунта.
+     *
+     * `LOCAL` очищает только это устройство, `OTHERS` завершает все остальные
+     * сессии на сервере, `GLOBAL` — вообще все.
+     */
+    suspend fun signOut(scope: SignOutScope = SignOutScope.LOCAL): Result<Unit> = runCatching {
+        client.auth.signOut(scope)
         Unit
     }
+
+    /** Завершает все другие сессии, оставляя текущую активной. */
+    suspend fun signOutOthers(): Result<Unit> = signOut(SignOutScope.OTHERS)
+
+    /**
+     * Меняет пароль.
+     *
+     * Сначала повторно входим со старым паролем: Supabase требует свежую
+     * аутентификацию для смены пароля. После этого обновляем пароль.
+     */
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> =
+        runCatching {
+            val email = currentEmail ?: error("Нет активной сессии")
+            require(currentPassword.isNotBlank()) { "Введите текущий пароль" }
+            require(newPassword.length >= 6) { "Новый пароль должен быть не короче 6 символов" }
+
+            client.auth.signInWith(Email) {
+                this.email = email.trim()
+                this.password = currentPassword
+            }
+
+            client.auth.updateUser {
+                password = newPassword
+            }
+            Unit
+        }
 }

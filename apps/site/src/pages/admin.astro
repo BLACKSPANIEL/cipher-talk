@@ -1,13 +1,7 @@
-﻿---
-// Служебная панель: объявления, пользователи и метрики.
-//
-// Страница статическая: вся работа с Supabase идёт в браузере, а права
-// проверяет PostgreSQL через RLS (profiles.role). noindex — панель не
-// должна попадать в поисковую выдачу.
+---
 import Layout from '@layouts/Layout.astro';
 import Icon from '@components/ui/Icon.astro';
 ---
-
 <Layout
   title="Администрирование — Cipher Talk"
   description="Служебная панель Cipher Talk: сервисные объявления, роли пользователей и метрики."
@@ -929,16 +923,12 @@ import Icon from '@components/ui/Icon.astro';
     background: #64748b;
   }
 
-  .adm-dot.role-ga {
+  .adm-dot.role-owner {
     background: #4ade80;
   }
 
-  .adm-dot.role-zga {
+  .adm-dot.role-super_admin {
     background: #2dd4bf;
-  }
-
-  .adm-dot.role-senior_admin {
-    background: #60a5fa;
   }
 
   .adm-dot.role-admin {
@@ -947,6 +937,10 @@ import Icon from '@components/ui/Icon.astro';
 
   .adm-dot.role-moderator {
     background: #fbbf24;
+  }
+
+  .adm-dot.role-helper {
+    background: #94a3b8;
   }
 
   .adm-dot.kind-info {
@@ -1432,22 +1426,16 @@ import Icon from '@components/ui/Icon.astro';
     letter-spacing: 0.03em;
   }
 
-  .adm-chip.role-ga {
+  .adm-chip.role-owner {
     border-color: rgba(74, 222, 128, 0.34);
     background: rgba(74, 222, 128, 0.12);
     color: #a7f3c4;
   }
 
-  .adm-chip.role-zga {
+  .adm-chip.role-super_admin {
     border-color: rgba(45, 212, 191, 0.32);
     background: rgba(45, 212, 191, 0.1);
     color: #99f6e4;
-  }
-
-  .adm-chip.role-senior_admin {
-    border-color: rgba(96, 165, 250, 0.3);
-    background: rgba(96, 165, 250, 0.1);
-    color: #bfdbfe;
   }
 
   .adm-chip.role-admin {
@@ -1460,6 +1448,12 @@ import Icon from '@components/ui/Icon.astro';
     border-color: rgba(251, 191, 36, 0.3);
     background: rgba(251, 191, 36, 0.1);
     color: #fde6b0;
+  }
+
+  .adm-chip.role-helper {
+    border-color: rgba(148, 163, 184, 0.3);
+    background: rgba(148, 163, 184, 0.1);
+    color: #d7e0e8;
   }
 
   .adm-chip.tier-free {
@@ -1817,24 +1811,24 @@ import Icon from '@components/ui/Icon.astro';
   };
   const TIERS = ['free', 'plus', 'elite'] as const;
 
-  // Иерархия повторяет серверную: чем выше ранг, тем больше прав.
+  // Иерархия повторяет серверную: чем выше вес, тем больше прав.
   const ROLE_LABEL: Record<AdminRole, string> = {
-    ga: 'ГА',
-    zga: 'ЗГА',
-    senior_admin: 'Старший админ',
+    owner: 'Владелец',
+    super_admin: 'Гл. админ',
     admin: 'Админ',
     moderator: 'Модератор',
-    user: 'Пользователь',
+    helper: 'Помощник',
+    user: 'User',
   };
   const ROLE_RANK: Record<AdminRole, number> = {
-    ga: 5,
-    zga: 4,
-    senior_admin: 3,
-    admin: 2,
-    moderator: 1,
+    owner: 100,
+    super_admin: 80,
+    admin: 60,
+    moderator: 40,
+    helper: 20,
     user: 0,
   };
-  const ROLES = ['user', 'moderator', 'admin', 'senior_admin', 'zga', 'ga'] as const;
+  const ROLES = ['user', 'helper', 'moderator', 'admin', 'super_admin', 'owner'] as const;
 
   const TAB_META: Record<Tab, { kicker: string; title: string; hint: string }> = {
     overview: {
@@ -1949,7 +1943,7 @@ import Icon from '@components/ui/Icon.astro';
   }
 
   function userRole(user: AdminUser): AdminRole {
-    return (user.role ?? (user.is_admin ? 'admin' : 'user')) as AdminRole;
+    return (user.role ?? 'user') as AdminRole;
   }
 
   // Честный онлайн: статус «в сети» только если отметка свежая.
@@ -2070,8 +2064,8 @@ import Icon from '@components/ui/Icon.astro';
       return;
     }
 
-    const role = (data.role ?? (data.is_admin ? 'admin' : 'user')) as AdminRole;
-    if (roleRank(role) < 1) {
+    const role = (data.role ?? 'user') as AdminRole;
+    if (roleRank(role) < 20) {
       await supabase.auth.signOut();
       showAuth('У этого аккаунта нет прав администратора.');
       return;
@@ -2405,7 +2399,7 @@ import Icon from '@components/ui/Icon.astro';
       return;
     }
 
-    const canReview = roleRank(currentUserRole) >= 2;
+    const canReview = roleRank(currentUserRole) >= 40;
 
     reportListEl.innerHTML = visible
       .map((report) => {
@@ -2472,7 +2466,12 @@ import Icon from '@components/ui/Icon.astro';
 
     const { error } = await supabase
       .from('user_reports')
-      .update({ status, resolution })
+      .update({
+        status,
+        resolution,
+        reviewed_by: currentUserId,
+        reviewed_at: new Date().toISOString(),
+      })
       .eq('id', id);
 
     if (error) {
@@ -2487,7 +2486,7 @@ import Icon from '@components/ui/Icon.astro';
   function renderStaff(): void {
     if (!staffListEl) return;
 
-    const staff = users.filter((user) => roleRank(userRole(user)) >= 1);
+    const staff = users.filter((user) => roleRank(userRole(user)) >= 20);
     if (staffCountEl) staffCountEl.textContent = String(staff.length);
 
     if (staff.length === 0) {
@@ -2496,7 +2495,7 @@ import Icon from '@components/ui/Icon.astro';
       return;
     }
 
-    const order: AdminRole[] = ['ga', 'zga', 'senior_admin', 'admin', 'moderator'];
+    const order: AdminRole[] = ['owner', 'super_admin', 'admin', 'moderator', 'helper'];
     const counts = order.map((role) => ({
       role,
       count: staff.filter((user) => userRole(user) === role).length,
@@ -2542,11 +2541,11 @@ import Icon from '@components/ui/Icon.astro';
         const tier = user.tier ?? 'free';
         const role = userRole(user);
         const self = user.id === currentUserId;
-        const actorRank = roleRank(currentUserRole);
-        const canManage = !self && (actorRank >= 5 || roleRank(role) < actorRank);
-        // Свою роль не меняем никогда, свой уровень — только ГА.
+        const actorWeight = roleRank(currentUserRole);
+        const canManage = !self && role !== 'owner' && actorWeight > roleRank(role);
+        // Свою роль не меняем никогда, свой уровень — только владелец.
         const canChangeRole = canManage;
-        const canChangeTier = self ? actorRank >= 5 : canManage;
+        const canChangeTier = self ? actorWeight >= 100 : canManage;
         const note = self
           ? canChangeTier
             ? 'своя запись · уровень можно менять'
@@ -2606,19 +2605,27 @@ import Icon from '@components/ui/Icon.astro';
   }
 
   async function updateTier(user: AdminUser, tier: string): Promise<void> {
-    if (user.id === currentUserId && roleRank(currentUserRole) < 5) {
-      setAlert('Свой уровень может менять только ГА.', 'error');
+    if (user.id === currentUserId && roleRank(currentUserRole) < 100) {
+      setAlert('Свой уровень может менять только владелец.', 'error');
       await loadUsers();
       return;
     }
 
+    if (user.id !== currentUserId) {
+      const actorWeight = roleRank(currentUserRole);
+      const targetRole = userRole(user);
+      if (targetRole === 'owner' || actorWeight <= roleRank(targetRole)) {
+        setAlert('Нельзя менять уровень этой роли: вес должен быть выше.', 'error');
+        await loadUsers();
+        return;
+      }
+    }
+
     hideAlert();
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ tier })
-      .eq('id', user.id)
-      .select('id, username, display_name, status, tier, role, is_admin, created_at, last_seen_at')
-      .single();
+    const { error } = await supabase.rpc('admin_set_tier', {
+      p_user: user.id,
+      p_tier: tier,
+    });
 
     if (error) {
       setAlert(errorText(error), 'error');
@@ -2626,7 +2633,7 @@ import Icon from '@components/ui/Icon.astro';
       return;
     }
 
-    users = users.map((item) => (item.id === user.id ? (data as AdminUser) : item));
+    users = users.map((item) => (item.id === user.id ? { ...item, tier } : item));
     renderUsers();
     setAlert(`Уровень @${user.username ?? user.id}: ${TIER_LABEL[tier] ?? tier}.`, 'success');
   }
@@ -2638,13 +2645,19 @@ import Icon from '@components/ui/Icon.astro';
       return;
     }
 
+    const actorWeight = roleRank(currentUserRole);
+    const targetRole = userRole(user);
+    if (targetRole === 'owner' || actorWeight <= roleRank(targetRole) || role === 'owner') {
+      setAlert('Нельзя менять эту роль: вес должен быть выше, владельца трогать нельзя.', 'error');
+      await loadUsers();
+      return;
+    }
+
     hideAlert();
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ role })
-      .eq('id', user.id)
-      .select('id, username, display_name, status, tier, role, is_admin, created_at, last_seen_at')
-      .single();
+    const { error } = await supabase.rpc('admin_set_role', {
+      p_user: user.id,
+      p_role: role,
+    });
 
     if (error) {
       setAlert(errorText(error), 'error');
@@ -2652,7 +2665,7 @@ import Icon from '@components/ui/Icon.astro';
       return;
     }
 
-    users = users.map((item) => (item.id === user.id ? (data as AdminUser) : item));
+    users = users.map((item) => (item.id === user.id ? { ...item, role } : item));
     renderUsers();
     setAlert(`@${user.username ?? user.id}: роль ${ROLE_LABEL[role]}.`, 'success');
   }

@@ -45,7 +45,13 @@ export interface Announcement {
   updated_at: string | null;
 }
 
-export type AdminRole = 'user' | 'moderator' | 'admin' | 'senior_admin' | 'zga' | 'ga';
+export type AdminRole =
+  | 'user'
+  | 'helper'
+  | 'moderator'
+  | 'admin'
+  | 'super_admin'
+  | 'owner';
 
 export interface AdminUser {
   id: string;

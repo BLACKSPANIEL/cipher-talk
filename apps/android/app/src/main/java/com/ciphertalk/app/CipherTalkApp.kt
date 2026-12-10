@@ -2,13 +2,24 @@ package com.ciphertalk.app
 
 import android.app.Application
 import android.content.Context
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.ciphertalk.app.data.remote.AdminRepository
 import com.ciphertalk.app.data.remote.AnnouncementRepository
 import com.ciphertalk.app.data.remote.AuthRepository
 import com.ciphertalk.app.data.remote.ChatRepository
+import com.ciphertalk.app.data.remote.MfaRepository
 import com.ciphertalk.app.data.remote.ProfileRepository
 import com.ciphertalk.app.data.remote.ReportRepository
+import com.ciphertalk.app.data.remote.ServerRepository
+import com.ciphertalk.app.data.remote.SessionRepository
+import com.ciphertalk.app.data.remote.StorageRepository
+import com.ciphertalk.app.data.remote.StickerRepository
 import com.ciphertalk.app.data.remote.SupabaseProvider
 import com.ciphertalk.app.data.remote.VersionRepository
+import com.ciphertalk.app.ui.security.PinLockState
+import com.ciphertalk.app.ui.security.PinLockStore
 import io.github.jan.supabase.SupabaseClient
 
 /**
@@ -44,6 +55,24 @@ class CipherTalkApp : Application() {
     lateinit var versionRepository: VersionRepository
         private set
 
+    lateinit var sessionRepository: SessionRepository
+        private set
+
+    lateinit var storageRepository: StorageRepository
+        private set
+
+    lateinit var mfaRepository: MfaRepository
+        private set
+
+    lateinit var serverRepository: ServerRepository
+        private set
+
+    lateinit var adminRepository: AdminRepository
+        private set
+
+    lateinit var stickerRepository: StickerRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -67,6 +96,26 @@ class CipherTalkApp : Application() {
         chatRepository = ChatRepository(supabase, profileRepository)
         reportRepository = ReportRepository(supabase)
         versionRepository = VersionRepository(supabase)
+        sessionRepository = SessionRepository(supabase, this)
+        storageRepository = StorageRepository(supabase)
+        mfaRepository = MfaRepository(supabase)
+        serverRepository = ServerRepository()
+        adminRepository = AdminRepository(supabase)
+        stickerRepository = StickerRepository(supabase)
+
+        // Холодный старт с включённым PIN сразу показывает блокировку.
+        PinLockState.locked = PinLockStore.isEnabled(this)
+
+        // Как только всё приложение уходит в фон, экран блокируется.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStop(owner: LifecycleOwner) {
+                    if (PinLockStore.isEnabled(this@CipherTalkApp)) {
+                        PinLockState.locked = true
+                    }
+                }
+            }
+        )
     }
 
     companion object {
