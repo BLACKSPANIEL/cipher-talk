@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.announcements
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,7 +62,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Экран «Обновления»: тех. работы, обновления и инциденты. */
-class UpdatesActivity : ComponentActivity() {
+class UpdatesActivity : LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -16,7 +16,7 @@ pub enum AppError {
     #[error("Ошибка API: {0}")]
     Api(String),
 
-    #[error("Нужно войти в аккаунт")]
+    #[error("Сессия истекла — войдите снова")]
     NoSession,
 
     #[error("Ошибка данных: {0}")]

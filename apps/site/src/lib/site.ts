@@ -10,7 +10,7 @@ const envUrl = (import.meta.env.PUBLIC_SITE_URL ?? '').trim().replace(/\/+$/, ''
 
 export const site = {
   name: 'Cipher Talk',
-  url: envUrl || 'https://ciphertalk.app',
+  url: envUrl || 'https://cipher-talk-sigma.vercel.app',
   tagline: {
     ru: 'Твои разговоры. Только твои.',
     en: 'Your conversations. Yours alone.',
@@ -31,8 +31,8 @@ export const site = {
   },
   legalVersion: '2026-11-30',
   releaseChannel: {
-    ru: 'MVP · debug-сборки',
-    en: 'MVP · debug builds',
+    ru: 'Beta 1.4.0 · Android + Windows',
+    en: 'Beta 1.4.0 · Android + Windows',
   },
 } as const;
 

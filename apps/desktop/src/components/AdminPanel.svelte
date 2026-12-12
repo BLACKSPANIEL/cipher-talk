@@ -10,7 +10,9 @@
   import { loadAnnouncements } from '../stores/announcements.js';
   import { checkForUpdates } from '../stores/updates.js';
   import { humanError } from '../lib/errors.js';
+  import { askConfirm } from '../stores/confirm.js';
   import Icon from './Icon.svelte';
+  import StickerImage from './StickerImage.svelte';
 
   const dispatch = createEventDispatcher();
 
@@ -193,6 +195,11 @@
   let editingId = null;
   let form = emptyForm();
 
+  let stickerPacks = [];
+  let stickerQueue = [];
+  let stickerBusy = false;
+  let rejectReason = {};
+
   function emptyForm() {
     return {
       title: '',
@@ -260,6 +267,7 @@
       }
       if (next === 'users') users = await invoke('admin_list_users');
       if (next === 'reports') reports = await invoke('list_reports');
+      if (next === 'stickers') await loadStickers();
       if (next === 'settings') await loadSettings();
       if (next === 'audit') await loadAudit();
     } catch (e) {
@@ -401,7 +409,13 @@
   }
 
   async function removeNotice(item) {
-    if (!confirm(`Удалить объявление «${item.title}»?`)) return;
+    const ok = await askConfirm({
+      title: 'Удалить объявление?',
+      message: `«${item.title}» исчезнет у всех клиентов.`,
+      confirmLabel: 'Удалить',
+      danger: true
+    });
+    if (!ok) return;
     error = null;
     info = null;
     try {
@@ -420,13 +434,14 @@
 
   async function killSwitch() {
     if (!caps?.can_kill_switch) return;
-    if (
-      !confirm(
-        'Kill switch включит критическое обновление для всех клиентов. Продолжить?'
-      )
-    ) {
-      return;
-    }
+    const ok = await askConfirm({
+      title: 'Включить kill switch?',
+      message:
+        'Все клиенты ниже минимальной версии будут заблокированы экраном обновления. Продолжить?',
+      confirmLabel: 'Включить',
+      danger: true
+    });
+    if (!ok) return;
     busy = true;
     error = null;
     info = null;
@@ -653,7 +668,7 @@
           min_version: settings.updates?.min_version?.trim() || '0.0.0',
           download_url:
             settings.updates?.download_url?.trim() ||
-            'https://cipher-talk-site.vercel.app/download/'
+            'https://cipher-talk-sigma.vercel.app/download/'
         };
       }
 
@@ -664,6 +679,161 @@
       info = 'Настройка сохранена';
     } catch (e) {
       error = humanError(e);
+    } finally {
+      settingsBusy = false;
+    }
+  }
+
+  async function loadStickers() {
+    stickerBusy = true;
+    error = null;
+    try {
+      const [packs, queue] = await Promise.all([
+        invoke('list_admin_sticker_packs'),
+        invoke('list_sticker_moderation')
+      ]);
+      stickerPacks = packs ?? [];
+      stickerQueue = queue ?? [];
+    } catch (e) {
+      error = humanError(e, 'Не удалось загрузить стикеры');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function approveSticker(sticker) {
+    stickerBusy = true;
+    try {
+      await invoke('moderate_sticker', { id: sticker.id, approve: true, reason: null });
+      stickerQueue = stickerQueue.filter((item) => item.id !== sticker.id);
+      stickerPacks = await invoke('list_admin_sticker_packs');
+      info = 'Стикер одобрен';
+    } catch (e) {
+      error = humanError(e, 'Не удалось одобрить стикер');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function rejectSticker(sticker) {
+    const reason = (rejectReason[sticker.id] ?? '').trim();
+    if (!reason) {
+      error = 'Укажите причину отклонения — автор увидит её в «Моих стикерах»';
+      return;
+    }
+    stickerBusy = true;
+    try {
+      await invoke('moderate_sticker', { id: sticker.id, approve: false, reason });
+      stickerQueue = stickerQueue.filter((item) => item.id !== sticker.id);
+      stickerPacks = await invoke('list_admin_sticker_packs');
+      info = 'Стикер отклонён';
+    } catch (e) {
+      error = humanError(e, 'Не удалось отклонить стикер');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function banStickerAuthor(sticker) {
+    const ok = await askConfirm({
+      title: 'Забанить автора?',
+      message: `@${sticker.author_username ?? 'автор'} потеряет доступ к отправке сообщений.`,
+      confirmLabel: 'Забанить',
+      danger: true
+    });
+    if (!ok) return;
+    stickerBusy = true;
+    try {
+      await invoke('ban_sticker_author', {
+        stickerId: sticker.id,
+        reason: 'Нарушение правил в стикерах'
+      });
+      await invoke('moderate_sticker', {
+        id: sticker.id,
+        approve: false,
+        reason: 'Автор забанен'
+      });
+      stickerQueue = stickerQueue.filter((item) => item.id !== sticker.id);
+      users = await invoke('admin_list_users');
+      info = 'Автор забанен, стикер отклонён';
+    } catch (e) {
+      error = humanError(e, 'Не удалось забанить автора');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function moderatePack(pack, approve) {
+    const reason = approve
+      ? null
+      : (rejectReason[pack.id] ?? '').trim() ||
+        (await prompt(`Причина отклонения пака «${pack.name}»:`) ?? '');
+    if (!approve && !reason) return;
+
+    stickerBusy = true;
+    try {
+      await invoke('moderate_sticker_pack', { id: pack.id, approve, reason });
+      stickerPacks = await invoke('list_admin_sticker_packs');
+      info = approve ? 'Пак одобрен' : 'Пак отклонён';
+    } catch (e) {
+      error = humanError(e, 'Не удалось изменить статус пака');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function togglePackOfficial(pack) {
+    stickerBusy = true;
+    try {
+      await invoke('set_sticker_pack_official', {
+        id: pack.id,
+        official: !pack.is_official
+      });
+      stickerPacks = await invoke('list_admin_sticker_packs');
+      info = pack.is_official ? 'Пак больше не официальный' : 'Пак помечен официальным';
+    } catch (e) {
+      error = humanError(e, 'Не удалось изменить официальность');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function togglePackActive(pack) {
+    stickerBusy = true;
+    try {
+      await invoke('set_sticker_pack_active', { id: pack.id, active: !pack.is_active });
+      stickerPacks = await invoke('list_admin_sticker_packs');
+      info = pack.is_active ? 'Пак скрыт' : 'Пак снова виден';
+    } catch (e) {
+      error = humanError(e, 'Не удалось скрыть пак');
+    } finally {
+      stickerBusy = false;
+    }
+  }
+
+  async function lockOlderThan140() {
+    const ok = await askConfirm({
+      title: 'Заблокировать версии ниже 1.4.0?',
+      message:
+        'Клиенты 1.0.x–1.3.x получат блокирующий экран обновления. Действие обратимо в поле «Минимальная версия».',
+      confirmLabel: 'Заблокировать',
+      danger: true
+    });
+    if (!ok) return;
+    settingsBusy = true;
+    try {
+      const saved = await invoke('admin_set_setting', {
+        key: 'updates',
+        value: {
+          min_version: '1.4.0',
+          download_url:
+            settings?.updates?.download_url || 'https://cipher-talk-sigma.vercel.app/download/'
+        }
+      });
+      settings = { ...settings, updates: saved };
+      info = 'Минимальная версия поднята до 1.4.0';
+    } catch (e) {
+      error = humanError(e, 'Не удалось обновить минимальную версию');
     } finally {
       settingsBusy = false;
     }
@@ -886,6 +1056,18 @@
         {/if}
       </button>
       <button
+        class:active={tab === 'stickers'}
+        on:click={() => switchTab('stickers')}
+        disabled={!tabAllowed('stickers')}
+        title={tabTitle('stickers')}
+      >
+        <Icon name="layers" size={15} />
+        Стикеры
+        {#if stickerQueue.length > 0}
+          <span class="tab-badge">{stickerQueue.length}</span>
+        {/if}
+      </button>
+      <button
         class:active={tab === 'settings'}
         on:click={() => switchTab('settings')}
         disabled={!tabAllowed('settings')}
@@ -1037,7 +1219,7 @@
               <input
                 id="notice-download"
                 bind:value={form.download_url}
-                placeholder="https://cipher-talk-site.vercel.app/download/"
+                placeholder="https://cipher-talk-sigma.vercel.app/download/"
                 disabled={busy}
               />
             </div>
@@ -1269,6 +1451,111 @@
         {/if}
       </section>
 
+    {:else if tab === 'stickers'}
+      <section class="admin-list">
+        <div class="reports-head">
+          <h3>Очередь модерации ({stickerQueue.length})</h3>
+          <button class="mini-btn" on:click={loadStickers} disabled={stickerBusy}>Обновить</button>
+        </div>
+
+        {#if stickerBusy && stickerQueue.length === 0 && stickerPacks.length === 0}
+          <div class="admin-loading"><div class="spinner"></div></div>
+        {:else if stickerQueue.length === 0}
+          <p class="settings-hint">Новых стикеров на проверке нет.</p>
+        {:else}
+          {#each stickerQueue as sticker (sticker.id)}
+            <div class="admin-notice">
+              <div class="sticker-mod">
+                <StickerImage {sticker} size={64} />
+                <div class="sticker-mod-body">
+                  <strong>{sticker.title || 'Без названия'}</strong>
+                  <span>
+                    Пак «{sticker.pack_name || '—'}»
+                    {#if sticker.author_username}· @{sticker.author_username}{/if}
+                  </span>
+                  <span class="update-time">Загружен {formatDate(sticker.created_at)}</span>
+                </div>
+              </div>
+
+              <div class="field report-note">
+                <label for={`reject-${sticker.id}`}>Причина отклонения (увидит автор)</label>
+                <input
+                  id={`reject-${sticker.id}`}
+                  bind:value={rejectReason[sticker.id]}
+                  maxlength="300"
+                  placeholder="Например, оскорбительное изображение"
+                  disabled={stickerBusy}
+                />
+              </div>
+
+              <div class="admin-notice-actions">
+                <button class="mini-btn" on:click={() => approveSticker(sticker)} disabled={stickerBusy}>
+                  Одобрить
+                </button>
+                <button class="mini-btn" on:click={() => rejectSticker(sticker)} disabled={stickerBusy}>
+                  Отклонить
+                </button>
+                {#if caps?.can_ban}
+                  <button
+                    class="mini-btn danger"
+                    on:click={() => banStickerAuthor(sticker)}
+                    disabled={stickerBusy}
+                  >
+                    Забанить автора
+                  </button>
+                {/if}
+              </div>
+            </div>
+          {/each}
+        {/if}
+      </section>
+
+      <section class="admin-list" style="margin-top:16px">
+        <h3>Паки ({stickerPacks.length})</h3>
+        {#if stickerPacks.length === 0}
+          <p class="settings-hint">Паков пока нет.</p>
+        {:else}
+          <div class="admin-users">
+            {#each stickerPacks as pack (pack.id)}
+              <div class="admin-user">
+                {#if pack.cover_url}
+                  <img class="avatar avatar-sm avatar-img" src={pack.cover_url} alt="" />
+                {:else}
+                  <span class="avatar avatar-sm">{(pack.name || '?').slice(0, 1).toUpperCase()}</span>
+                {/if}
+                <div class="admin-user-body">
+                  <strong>
+                    {pack.name}
+                    {#if pack.is_official}<span class="badge">официальный</span>{/if}
+                    {#if !pack.is_approved}<span class="badge">на проверке</span>{/if}
+                    {#if !pack.is_active}<span class="badge">скрыт</span>{/if}
+                  </strong>
+                  <span>
+                    Стикеров: {pack.sticker_count} · на проверке: {pack.pending_count}
+                    {#if pack.author_username}· @{pack.author_username}{/if}
+                  </span>
+                </div>
+                <div class="admin-user-actions">
+                  <button
+                    class="mini-btn"
+                    on:click={() => moderatePack(pack, !pack.is_approved)}
+                    disabled={stickerBusy}
+                  >
+                    {pack.is_approved ? 'Отклонить' : 'Одобрить'}
+                  </button>
+                  <button class="mini-btn" on:click={() => togglePackActive(pack)} disabled={stickerBusy}>
+                    {pack.is_active ? 'Скрыть' : 'Показать'}
+                  </button>
+                  <button class="mini-btn" on:click={() => togglePackOfficial(pack)} disabled={stickerBusy}>
+                    {pack.is_official ? 'Снять официальный' : 'Сделать официальным'}
+                  </button>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
+
     {:else if tab === 'settings'}
       {#if !canSettings}
         <p class="settings-hint">Системные настройки доступны владельцу и главному админу.</p>
@@ -1358,6 +1645,14 @@
             </div>
             <button class="btn btn-primary btn-sm" on:click={() => saveSetting('updates')} disabled={settingsBusy}>
               Сохранить
+            </button>
+            <button
+              class="btn btn-danger btn-sm"
+              on:click={lockOlderThan140}
+              disabled={settingsBusy}
+              title="Поднять минимальную версию до 1.4.0"
+            >
+              Заблокировать версии ниже 1.4.0
             </button>
           </section>
         </div>

@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.settings
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -40,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -65,12 +67,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ciphertalk.app.BuildConfig
 import com.ciphertalk.app.CipherTalkApp
+import com.ciphertalk.app.R
 import com.ciphertalk.app.domain.models.User
 import com.ciphertalk.app.domain.models.UserSession
 import com.ciphertalk.app.ui.announcements.AnnouncementStore
 import com.ciphertalk.app.ui.announcements.UpdatesActivity
 import com.ciphertalk.app.ui.auth.LoginActivity
 import com.ciphertalk.app.ui.chat.InboxStore
+import com.ciphertalk.app.ui.common.AppLanguage
 import com.ciphertalk.app.ui.common.friendlyError
 import com.ciphertalk.app.ui.security.PinLockGate
 import com.ciphertalk.app.ui.security.PinLockStore
@@ -112,7 +116,7 @@ private val AUTO_DELETE = listOf(
 )
 
 /** Настройки: аккаунт, безопасность, приватность, данные и приложение. */
-class SettingsActivity : ComponentActivity() {
+class SettingsActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -164,6 +168,9 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
     var showClearDialog by remember { mutableStateOf(false) }
     var showSignOutOthersDialog by remember { mutableStateOf(false) }
+
+    var language by remember { mutableStateOf(AppLanguage.current(context)) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     suspend fun loadSessions() {
         sessionsLoading = true
@@ -464,6 +471,15 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
             SectionLabel("Данные")
             SettingsCard {
+                LinkRow(
+                    title = androidx.compose.ui.res.stringResource(R.string.my_stickers),
+                    subtitle = androidx.compose.ui.res.stringResource(R.string.my_stickers_subtitle)
+                ) {
+                    context.startActivity(
+                        Intent(context, com.ciphertalk.app.ui.stickers.StickerManagerActivity::class.java)
+                    )
+                }
+                Divider()
                 LinkRow("Очистить локальные данные", "Непрочитанные, закреплённые и скрытые объявления") {
                     showClearDialog = true
                 }
@@ -471,7 +487,13 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
             SectionLabel("Язык")
             SettingsCard {
-                SettingsRow("Язык интерфейса", "Русский")
+                LinkRow(
+                    title = androidx.compose.ui.res.stringResource(R.string.language_title),
+                    subtitle = AppLanguage.label(context)
+                ) {
+                    language = AppLanguage.current(context)
+                    showLanguageDialog = true
+                }
             }
 
             SectionLabel("Обновления")
@@ -489,14 +511,16 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 Divider()
                 SettingsRow("Сквозное шифрование", "В планах")
                 Divider()
-                LinkRow("Сайт проекта", "ciphertalk.app") { openUrl("https://ciphertalk.app") }
+                LinkRow("Сайт проекта", "cipher-talk-sigma.vercel.app") {
+                    openUrl("https://cipher-talk-sigma.vercel.app/")
+                }
                 Divider()
                 LinkRow("Политика конфиденциальности", "Как мы обращаемся с данными") {
-                    openUrl("https://ciphertalk.app/legal/privacy/")
+                    openUrl("https://cipher-talk-sigma.vercel.app/legal/privacy/")
                 }
                 Divider()
                 LinkRow("Модель угроз", "Что защищено, а что нет") {
-                    openUrl("https://ciphertalk.app/threat-model/")
+                    openUrl("https://cipher-talk-sigma.vercel.app/threat-model/")
                 }
             }
 
@@ -538,6 +562,58 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
         }
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(androidx.compose.ui.res.stringResource(R.string.language_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val options = listOf(
+                        AppLanguage.SYSTEM to androidx.compose.ui.res.stringResource(R.string.language_system),
+                        AppLanguage.RU to androidx.compose.ui.res.stringResource(R.string.language_ru),
+                        AppLanguage.EN to androidx.compose.ui.res.stringResource(R.string.language_en)
+                    )
+                    options.forEach { (code, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    AppLanguage.set(context, code)
+                                    language = code
+                                    showLanguageDialog = false
+                                    (context as? android.app.Activity)?.recreate()
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = language == code,
+                                onClick = {
+                                    AppLanguage.set(context, code)
+                                    language = code
+                                    showLanguageDialog = false
+                                    (context as? android.app.Activity)?.recreate()
+                                }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Text(
+                        "Текст интерфейса переключается по мере перевода. " +
+                            "Системный язык берётся из настроек Android.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) { Text("Закрыть") }
+            }
+        )
     }
 
     if (showPinDialog) {

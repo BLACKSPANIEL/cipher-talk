@@ -86,6 +86,7 @@ export function footerGroups(locale: Locale): FooterGroup[] {
           { label: 'О проекте', href: localePath(locale, '/about') },
           { label: 'FAQ', href: localePath(locale, '/faq') },
           { label: 'Контакты', href: localePath(locale, '/contacts') },
+          { label: 'Админ-приложения', href: localePath(locale, '/download#admin') },
         ],
       },
     ];
@@ -135,6 +136,7 @@ export function footerGroups(locale: Locale): FooterGroup[] {
         { label: 'About', href: localePath(locale, '/about') },
         { label: 'FAQ', href: localePath(locale, '/faq') },
         { label: 'Contacts', href: localePath(locale, '/contacts') },
+        { label: 'Admin Apps', href: localePath(locale, '/download#admin') },
       ],
     },
   ];

@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /downloads/
 
-Sitemap: https://ciphertalk.app/sitemap-index.xml
+Sitemap: https://cipher-talk-sigma.vercel.app/sitemap-index.xml

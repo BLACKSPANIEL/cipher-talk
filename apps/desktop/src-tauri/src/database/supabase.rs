@@ -20,7 +20,8 @@ use tokio::sync::RwLock;
 
 use crate::database::models::{
     AdminCapabilities, AdminMetrics, Announcement, AppInfo, AuditFeedEntry, AuditLog,
-    ConnectionStatus, Conversation, Message, SessionInfo, User, UserReport, VersionCheck,
+    ConnectionStatus, Conversation, Message, SessionInfo, Sticker, StickerNotification, StickerPack,
+    User, UserReport, VersionCheck,
 };
 use crate::error::AppError;
 
@@ -232,8 +233,11 @@ impl Supabase {
         let text = response.text().await.unwrap_or_default();
 
         if !status.is_success() {
+            // Refresh token отклонён: сессия больше не действительна.
+            // Возвращаем NoSession, чтобы клиент показал «Сессия истекла»
+            // и вернул пользователя на экран входа.
             self.clear_session().await;
-            return Err(AppError::Api(format_error(status, &text)));
+            return Err(AppError::NoSession);
         }
 
         let parsed: TokenResponse = serde_json::from_str(&text)
@@ -458,6 +462,11 @@ impl Supabase {
                 let status = response.status();
                 let text = response.text().await.unwrap_or_default();
 
+                if status == StatusCode::UNAUTHORIZED {
+                    self.clear_session().await;
+                    return Err(AppError::NoSession);
+                }
+
                 return parse_response(status, &text);
             }
         }
@@ -616,6 +625,67 @@ impl Supabase {
             .ok_or_else(|| AppError::Data("не удалось обновить профиль".into()))
     }
 
+    pub async fn set_avatar(&self, avatar_url: Option<&str>) -> Result<User, AppError> {
+        let user_id = self.require_user_id().await?;
+
+        let value = self
+            .patch(
+                &format!("/rest/v1/profiles?id=eq.{user_id}"),
+                json!({ "avatar_url": avatar_url }),
+                "return=representation",
+            )
+            .await?;
+
+        let users: Vec<User> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("профиль не разобран: {e}")))?;
+
+        users
+            .into_iter()
+            .next()
+            .ok_or_else(|| AppError::Data("не удалось обновить аватар".into()))
+    }
+
+    /// Загружает WebP-аватар в bucket `avatars` и возвращает публичный URL.
+    pub async fn upload_avatar(&self, bytes: &[u8]) -> Result<String, AppError> {
+        if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+            return Err(AppError::Data("Аватар должен быть WebP".into()));
+        }
+        if bytes.len() > 1024 * 1024 {
+            return Err(AppError::Data("Аватар больше 1 МБ".into()));
+        }
+
+        let user_id = self.require_user_id().await?;
+        let token = self.access_token().await?;
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let path = format!("user_{user_id}/{nanos}.webp");
+
+        let response = self
+            .http
+            .post(format!("{}/storage/v1/object/avatars/{path}", self.url))
+            .header("apikey", &self.anon_key)
+            .bearer_auth(token)
+            .header("Content-Type", "image/webp")
+            .header("x-upsert", "true")
+            .body(bytes.to_vec())
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(AppError::Api(format_error(status, &text)));
+        }
+
+        Ok(format!(
+            "{}/storage/v1/object/public/avatars/{path}",
+            self.url
+        ))
+    }
+
     /// Отмечает текущего пользователя в сети. Вызывается при входе и по таймеру.
     pub async fn touch_presence(&self, status: &str) -> Result<Value, AppError> {
         self.post(
@@ -686,8 +756,8 @@ impl Supabase {
         AppInfo {
             version: env!("CARGO_PKG_VERSION").to_string(),
             platform: std::env::consts::OS.to_string(),
-            site_url: "https://cipher-talk-site.vercel.app".into(),
-            download_url: "https://cipher-talk-site.vercel.app/download/".into(),
+            site_url: "https://cipher-talk-sigma.vercel.app/".into(),
+            download_url: "https://cipher-talk-sigma.vercel.app/download/".into(),
             supabase_url: self.url.clone(),
         }
     }
@@ -1034,6 +1104,16 @@ conversation_participants!inner(user_id,joined_at)\
     }
 
     /// Очистить историю чата для себя.
+    pub async fn delete_message(&self, message_id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/delete_message",
+            json!({ "p_message": message_id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn clear_conversation(&self, conversation_id: &str) -> Result<(), AppError> {
         self.post(
             "/rest/v1/rpc/clear_conversation",
@@ -1079,6 +1159,7 @@ conversation_participants!inner(user_id,joined_at)\
         &self,
         conversation_id: &str,
         content: &str,
+        reply_to: Option<&str>,
     ) -> Result<Message, AppError> {
         let me = self.require_user_id().await?;
         let text = content.trim();
@@ -1093,7 +1174,8 @@ conversation_participants!inner(user_id,joined_at)\
                 json!({
                     "conversation_id": conversation_id,
                     "sender_id": me,
-                    "content": text
+                    "content": text,
+                    "reply_to": reply_to,
                 }),
                 "return=representation",
             )
@@ -1445,6 +1527,491 @@ conversation_participants!inner(user_id,joined_at)\
             .map_err(|e| AppError::Data(format!("журнал действий не разобран: {e}")))
     }
 
+    // -----------------------------------------------------------------------
+    // Стикеры и паки (UGC)
+    // -----------------------------------------------------------------------
+
+    pub async fn sticker_pack_feed(&self, path: &str) -> Result<Vec<StickerPack>, AppError> {
+        let value = self.get(path).await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("паки стикеров не разобраны: {e}")))
+    }
+
+    pub async fn official_sticker_packs(&self) -> Result<Vec<StickerPack>, AppError> {
+        self.sticker_pack_feed(
+            "/rest/v1/sticker_pack_feed?select=*&is_official=eq.true&is_active=eq.true&order=name.asc",
+        )
+        .await
+    }
+
+    pub async fn my_sticker_packs(&self) -> Result<Vec<StickerPack>, AppError> {
+        let me = self.require_user_id().await?;
+        self.sticker_pack_feed(&format!(
+            "/rest/v1/sticker_pack_feed?select=*&or=(author_id.eq.{me},is_subscribed.eq.true)&order=is_official.desc,name.asc"
+        ))
+        .await
+    }
+
+    pub async fn general_sticker_packs(&self, query: &str) -> Result<Vec<StickerPack>, AppError> {
+        let term: String = query
+            .trim()
+            .chars()
+            .filter(|ch| !matches!(ch, ',' | '(' | ')' | '*' | '"' | '\\'))
+            .take(50)
+            .collect();
+
+        let filter = if term.is_empty() {
+            "is_approved=eq.true&is_official=eq.false&is_public=eq.true&is_active=eq.true".to_string()
+        } else {
+            format!(
+                "is_approved=eq.true&is_official=eq.false&is_public=eq.true&is_active=eq.true&name=ilike.*{}*",
+                urlencoding::encode(&term)
+            )
+        };
+
+        self.sticker_pack_feed(&format!(
+            "/rest/v1/sticker_pack_feed?select=*&{filter}&order=created_at.desc&limit=60"
+        ))
+        .await
+    }
+
+    pub async fn admin_sticker_packs(&self) -> Result<Vec<StickerPack>, AppError> {
+        self.sticker_pack_feed(
+            "/rest/v1/sticker_pack_feed?select=*&order=created_at.desc&limit=300",
+        )
+        .await
+    }
+
+    pub async fn stickers_for_pack(
+        &self,
+        pack_id: &str,
+        include_all: bool,
+    ) -> Result<Vec<Sticker>, AppError> {
+        let mut path = format!(
+            "/rest/v1/stickers?pack_id=eq.{}&select=*&order=sort_order.asc,created_at.asc",
+            urlencoding::encode(pack_id)
+        );
+        if !include_all {
+            path.push_str("&status=eq.approved");
+        }
+
+        let value = self.get(&path).await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("стикеры не разобраны: {e}")))
+    }
+
+    pub async fn stickers_by_ids(&self, ids: &[String]) -> Result<Vec<Sticker>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let list = ids
+            .iter()
+            .map(|id| urlencoding::encode(id).to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+
+        let value = self
+            .get(&format!("/rest/v1/stickers?select=*&id=in.({list})"))
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("стикеры не разобраны: {e}")))
+    }
+
+    pub async fn sticker_moderation_queue(&self) -> Result<Vec<Sticker>, AppError> {
+        let value = self
+            .get("/rest/v1/sticker_moderation_feed?select=*&status=eq.pending&order=created_at.asc&limit=300")
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("очередь стикеров не разобрана: {e}")))
+    }
+
+    pub async fn sticker_notifications(&self) -> Result<Vec<StickerNotification>, AppError> {
+        let value = self
+            .get("/rest/v1/sticker_notifications?select=*&order=created_at.desc&limit=50")
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("уведомления стикеров не разобраны: {e}")))
+    }
+
+    pub async fn create_sticker_pack(
+        &self,
+        name: &str,
+        cover_url: Option<&str>,
+    ) -> Result<StickerPack, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/create_user_sticker_pack",
+                json!({ "p_name": name, "p_cover_url": cover_url }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_pack_value(value, "не удалось создать пак")
+    }
+
+    pub async fn update_sticker_pack(
+        &self,
+        id: &str,
+        name: Option<&str>,
+        cover_url: Option<&str>,
+        is_public: Option<bool>,
+    ) -> Result<StickerPack, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/update_sticker_pack",
+                json!({
+                    "p_pack": id,
+                    "p_name": name,
+                    "p_cover_url": cover_url,
+                    "p_public": is_public,
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_pack_value(value, "не удалось обновить пак")
+    }
+
+    pub async fn delete_sticker_pack(&self, id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/delete_sticker_pack",
+            json!({ "p_pack": id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn add_sticker_to_pack(
+        &self,
+        pack_id: &str,
+        image_url: &str,
+        title: Option<&str>,
+    ) -> Result<Sticker, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/add_sticker_to_pack",
+                json!({
+                    "p_pack": pack_id,
+                    "p_image_url": image_url,
+                    "p_title": title,
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_sticker_value(value, "не удалось добавить стикер")
+    }
+
+    pub async fn moderate_sticker(
+        &self,
+        id: &str,
+        approve: bool,
+        reason: Option<&str>,
+    ) -> Result<Sticker, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/moderate_sticker",
+                json!({ "p_sticker": id, "p_approve": approve, "p_reason": reason }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_sticker_value(value, "не удалось проверить стикер")
+    }
+
+    pub async fn moderate_sticker_pack(
+        &self,
+        id: &str,
+        approve: bool,
+        reason: Option<&str>,
+    ) -> Result<StickerPack, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/moderate_sticker_pack",
+                json!({ "p_pack": id, "p_approve": approve, "p_reason": reason }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_pack_value(value, "не удалось проверить пак")
+    }
+
+    pub async fn set_sticker_pack_official(
+        &self,
+        id: &str,
+        official: bool,
+    ) -> Result<StickerPack, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/set_sticker_pack_official",
+                json!({ "p_pack": id, "p_official": official }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_pack_value(value, "не удалось изменить официальность пака")
+    }
+
+    pub async fn set_sticker_pack_active(
+        &self,
+        id: &str,
+        active: bool,
+    ) -> Result<StickerPack, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/set_sticker_pack_active",
+                json!({ "p_pack": id, "p_active": active }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_pack_value(value, "не удалось скрыть пак")
+    }
+
+    pub async fn subscribe_sticker_pack(&self, id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/subscribe_sticker_pack",
+            json!({ "p_pack": id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn unsubscribe_sticker_pack(&self, id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/unsubscribe_sticker_pack",
+            json!({ "p_pack": id }),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn share_sticker_pack(
+        &self,
+        pack_id: &str,
+        conversation_id: &str,
+    ) -> Result<Message, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/share_sticker_pack",
+                json!({ "p_pack": pack_id, "p_conversation": conversation_id }),
+                "return=representation",
+            )
+            .await?;
+
+        let mut rows: Vec<Message> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("сообщение с паком не разобрано: {e}")))?;
+        rows.pop()
+            .ok_or_else(|| AppError::Data("сервер не вернул сообщение".into()))
+    }
+
+    pub async fn ban_sticker_author(
+        &self,
+        sticker_id: &str,
+        reason: Option<&str>,
+    ) -> Result<User, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_ban_sticker_author",
+                json!({ "p_sticker": sticker_id, "p_reason": reason }),
+                "return=representation",
+            )
+            .await?;
+
+        parse_user_value(value, "не удалось забанить автора")
+    }
+
+    pub async fn mark_sticker_notifications_read(&self) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/mark_sticker_notifications_read",
+            json!({}),
+            "return=minimal",
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn send_sticker(
+        &self,
+        conversation_id: &str,
+        sticker_id: &str,
+    ) -> Result<Message, AppError> {
+        let me = self.require_user_id().await?;
+
+        let value = self
+            .post(
+                "/rest/v1/messages",
+                json!({
+                    "conversation_id": conversation_id,
+                    "sender_id": me,
+                    "content": "",
+                    "sticker_id": sticker_id,
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        let mut messages: Vec<Message> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("стикер-сообщение не разобрано: {e}")))?;
+
+        let mut message = messages
+            .pop()
+            .ok_or_else(|| AppError::Data("сервер не вернул сообщение".into()))?;
+
+        message.sender_name = self
+            .profile(&me)
+            .await
+            .ok()
+            .and_then(|p| p.username);
+
+        Ok(message)
+    }
+
+    /// Загружает уже сконвертированный WebP в публичный bucket `stickers`.
+    pub async fn upload_sticker(&self, bytes: &[u8]) -> Result<String, AppError> {
+        if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+            return Err(AppError::Data("Файл не является WebP".into()));
+        }
+        if bytes.len() > 512 * 1024 {
+            return Err(AppError::Data("Стикер больше 512 КБ".into()));
+        }
+
+        let user_id = self.require_user_id().await?;
+        let token = self.access_token().await?;
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let path = format!("user_{user_id}/{nanos}.webp");
+
+        let response = self
+            .http
+            .post(format!("{}/storage/v1/object/stickers/{path}", self.url))
+            .header("apikey", &self.anon_key)
+            .bearer_auth(token)
+            .header("Content-Type", "image/webp")
+            .header("x-upsert", "true")
+            .body(bytes.to_vec())
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(AppError::Api(format_error(status, &text)));
+        }
+
+        Ok(format!(
+            "{}/storage/v1/object/public/stickers/{path}",
+            self.url
+        ))
+    }
+
+    /// Загружает голосовую заметку в публичный bucket `voice`.
+    /// `mime` проверяется по белому списку, расширение выводится из него.
+    pub async fn upload_voice(
+        &self,
+        bytes: &[u8],
+        mime: &str,
+    ) -> Result<String, AppError> {
+        if bytes.len() > 5 * 1024 * 1024 {
+            return Err(AppError::Data("Голосовое больше 5 МБ".into()));
+        }
+        if bytes.len() < 64 {
+            return Err(AppError::Data("Файл голосового пуст".into()));
+        }
+
+        let ext = match mime {
+            "audio/mp4" | "audio/m4a" | "audio/aac" => "m4a",
+            "audio/webm" => "webm",
+            "audio/ogg" => "ogg",
+            "audio/mpeg" => "mp3",
+            other => {
+                return Err(AppError::Data(format!(
+                    "Неподдерживаемый формат аудио: {other}"
+                )))
+            }
+        };
+
+        let user_id = self.require_user_id().await?;
+        let token = self.access_token().await?;
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let path = format!("user_{user_id}/{nanos}.{ext}");
+
+        let response = self
+            .http
+            .post(format!("{}/storage/v1/object/voice/{path}", self.url))
+            .header("apikey", &self.anon_key)
+            .bearer_auth(token)
+            .header("Content-Type", mime)
+            .header("x-upsert", "true")
+            .body(bytes.to_vec())
+            .send()
+            .await
+            .map_err(|e| AppError::Http(e.to_string()))?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(AppError::Api(format_error(status, &text)));
+        }
+
+        Ok(format!(
+            "{}/storage/v1/object/public/voice/{path}",
+            self.url
+        ))
+    }
+
+    pub async fn send_voice(
+        &self,
+        conversation_id: &str,
+        audio_url: &str,
+        duration_ms: i64,
+        waveform: Option<Value>,
+        reply_to: Option<&str>,
+    ) -> Result<Message, AppError> {
+        let me = self.require_user_id().await?;
+
+        let value = self
+            .post(
+                "/rest/v1/messages",
+                json!({
+                    "conversation_id": conversation_id,
+                    "sender_id": me,
+                    "content": "",
+                    "audio_url": audio_url,
+                    "audio_duration_ms": duration_ms.clamp(0, 600_000),
+                    "waveform": waveform,
+                    "reply_to": reply_to,
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        let mut messages: Vec<Message> = serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("голосовое сообщение не разобрано: {e}")))?;
+
+        let mut message = messages
+            .pop()
+            .ok_or_else(|| AppError::Data("сервер не вернул сообщение".into()))?;
+
+        message.sender_name = self
+            .profile(&me)
+            .await
+            .ok()
+            .and_then(|p| p.username);
+
+        Ok(message)
+    }
+
     /// Данные для Realtime-подключения.
     pub async fn realtime_params(&self) -> Result<(String, String), AppError> {
         let token = self.access_token().await?;
@@ -1486,6 +2053,41 @@ fn parse_user_value(value: Value, error: &str) -> Result<User, AppError> {
 
 fn parse_first_user(value: Value, error: &str) -> Result<User, AppError> {
     parse_user_value(value, error)
+}
+
+fn parse_pack_value(value: Value, error: &str) -> Result<StickerPack, AppError> {
+    let mut item = match value {
+        Value::Array(items) => items.into_iter().next().unwrap_or(Value::Null),
+        other => other,
+    };
+
+    // RPC возвращает строку таблицы без полей представления.
+    if let Value::Object(ref mut map) = item {
+        map.entry("sticker_count").or_insert(json!(0));
+        map.entry("pending_count").or_insert(json!(0));
+        map.entry("is_subscribed").or_insert(json!(false));
+        map.entry("author_username").or_insert(Value::Null);
+    }
+
+    serde_json::from_value(item).map_err(|e| AppError::Data(format!("{error}: {e}")))
+}
+
+fn parse_sticker_value(value: Value, error: &str) -> Result<Sticker, AppError> {
+    let mut item = match value {
+        Value::Array(items) => items.into_iter().next().unwrap_or(Value::Null),
+        other => other,
+    };
+
+    if let Value::Object(ref mut map) = item {
+        map.entry("sort_order").or_insert(json!(0));
+        map.entry("status").or_insert(json!("pending"));
+        map.entry("pack_name").or_insert(Value::Null);
+        map.entry("author_id").or_insert(Value::Null);
+        map.entry("author_username").or_insert(Value::Null);
+        map.entry("is_official").or_insert(json!(false));
+    }
+
+    serde_json::from_value(item).map_err(|e| AppError::Data(format!("{error}: {e}")))
 }
 
 fn parse_response(status: StatusCode, text: &str) -> Result<Value, AppError> {

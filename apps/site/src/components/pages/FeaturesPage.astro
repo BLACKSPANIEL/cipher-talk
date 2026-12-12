@@ -18,7 +18,7 @@ const copy =
           eyebrow: 'Возможности',
           title: 'Мессенджер, в котором нет лишнего',
           description:
-            'Cipher Talk делает несколько вещей и старается делать их предсказуемо: вход по email, личные чаты, история и доставка в реальном времени. Ниже — подробно о каждой части MVP.',
+            'Cipher Talk делает несколько вещей и старается делать их предсказуемо: вход по email, личные чаты, история, доставка в реальном времени, стикеры и голосовые. Ниже — подробно о каждой части 1.4.0 Beta.',
         },
         groups: [
           {
@@ -40,10 +40,22 @@ const copy =
             points: ['Последние 500 сообщений', 'Сортировка по времени', 'Защита от повторного отображения'],
           },
           {
+            icon: 'chat' as const,
+            title: 'Сообщения',
+            text: 'Отвечайте на конкретное сообщение, удаляйте свои сообщения и отправляйте голосовые на Desktop и Android. История остаётся привязанной к аккаунту.',
+            points: ['Ответы на сообщения', 'Удаление своих сообщений', 'Голосовые на Desktop и Android'],
+          },
+          {
+            icon: 'sparkles' as const,
+            title: 'Стикеры и GIF',
+            text: 'Официальный набор, UGC-паки с загрузкой WebP, модерацией и подписками. На Desktop — панель эмодзи, стикеров и GIF.',
+            points: ['UGC-паки в WebP', 'Модерация и подписки', 'Панель эмодзи/стикеров/GIF на Desktop'],
+          },
+          {
             icon: 'shield' as const,
             title: 'Профиль',
-            text: 'Username — публичное имя для поиска. Статус online / away / offline помогает понять, стоит ли ждать быстрого ответа. Email нужен для входа и восстановления доступа.',
-            points: ['Уникальный username', 'Статус присутствия', 'Редактирование профиля'],
+            text: 'Username — публичное имя для поиска. Аватар загружается через хранилище. Статус online / away / offline помогает понять, стоит ли ждать быстрого ответа.',
+            points: ['Уникальный username', 'Аватары через storage', 'Статус присутствия'],
           },
           {
             icon: 'layers' as const,
@@ -54,8 +66,8 @@ const copy =
           {
             icon: 'sparkles' as const,
             title: 'Интерфейс',
-            text: 'Тёмная тема, спокойные цвета и русский язык. Мы не добавляем рекламу, баннеры и рекомендации. Задача интерфейса — не мешать разговору.',
-            points: ['Тёмная тема', 'Русский язык', 'Без рекламы и трекеров'],
+            text: 'Glassmorphism, тёмная тема и спокойные цвета. На Android — языки RU/EN/System. Мы не добавляем рекламу, баннеры и рекомендации.',
+            points: ['Glassmorphism и тёмная тема', 'RU/EN/System на Android', 'Без рекламы и трекеров'],
           },
         ],
         archTitle: 'Как это устроено',
@@ -70,7 +82,7 @@ const copy =
         missing: [
           'Сквозное шифрование (E2E) — запланировано',
           'Групповые чаты и каналы',
-          'Отправка файлов, фото и голосовых',
+          'Произвольные файлы и фото (кроме аватаров и стикеров)',
           'Аудио- и видеозвонки',
           'Гостевой режим без аккаунта',
           'Встроенное удаление аккаунта',
@@ -85,7 +97,7 @@ const copy =
           eyebrow: 'Features',
           title: 'A messenger without the extra',
           description:
-            'Cipher Talk does a few things and tries to do them predictably: email sign-in, direct chats, history and real-time delivery. Here is a detailed look at each part of the MVP.',
+            'Cipher Talk does a few things and tries to do them predictably: email sign-in, direct chats, history, real-time delivery, stickers and voice. Here is a detailed look at each part of 1.4.0 Beta.',
         },
         groups: [
           {
@@ -107,10 +119,22 @@ const copy =
             points: ['Latest 500 messages', 'Sorted by time', 'Protection against duplicate display'],
           },
           {
+            icon: 'chat' as const,
+            title: 'Messages',
+            text: 'Reply to a specific message, delete your own messages and send voice messages on desktop and Android. History stays tied to the account.',
+            points: ['Message replies', 'Delete your own messages', 'Voice on desktop and Android'],
+          },
+          {
+            icon: 'sparkles' as const,
+            title: 'Stickers and GIF',
+            text: 'An official pack plus UGC packs with WebP upload, moderation and subscriptions. On desktop there is an emoji, sticker and GIF panel.',
+            points: ['UGC WebP packs', 'Moderation and subscriptions', 'Emoji/sticker/GIF panel on desktop'],
+          },
+          {
             icon: 'shield' as const,
             title: 'Profile',
-            text: 'A username is the public name used for search. The online / away / offline status helps you judge whether a quick reply is likely. Email is used for sign-in and recovery.',
-            points: ['Unique username', 'Presence status', 'Profile editing'],
+            text: 'A username is the public name used for search. The avatar is uploaded through storage. The online / away / offline status helps you judge whether a quick reply is likely.',
+            points: ['Unique username', 'Avatars via storage', 'Presence status'],
           },
           {
             icon: 'layers' as const,
@@ -121,8 +145,8 @@ const copy =
           {
             icon: 'sparkles' as const,
             title: 'Interface',
-            text: 'Dark theme, calm colours and a Russian interface. No ads, banners or recommendations. The interface should stay out of the way of the conversation.',
-            points: ['Dark theme', 'Russian interface', 'No ads or trackers'],
+            text: 'Glassmorphism, a dark theme and calm colours. On Android: RU/EN/System languages. No ads, banners or recommendations.',
+            points: ['Glassmorphism and dark theme', 'RU/EN/System on Android', 'No ads or trackers'],
           },
         ],
         archTitle: 'How it is built',
@@ -132,12 +156,12 @@ const copy =
           { icon: 'windows' as const, title: 'Windows', text: 'Rust, Tauri, Svelte. A small installer and a native web interface.' },
           { icon: 'database' as const, title: 'Backend', text: 'Supabase: PostgreSQL, Auth, PostgREST and Realtime. RLS restricts chat access.' },
         ],
-        missingTitle: 'What the MVP does not have',
+        missingTitle: 'What 1.4.0 Beta does not have',
         missingDesc: 'These features are not implemented. We list them so you know exactly what you are getting.',
         missing: [
           'End-to-end encryption (E2E) — planned',
           'Group chats and channels',
-          'Files, photos and voice messages',
+          'Arbitrary files and photos (other than avatars and stickers)',
           'Audio and video calls',
           'Guest mode without an account',
           'In-app account deletion',

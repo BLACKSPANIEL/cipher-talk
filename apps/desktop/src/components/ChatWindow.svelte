@@ -7,8 +7,11 @@
   import { markRead } from '../stores/inbox.js';
   import { uiSettings } from '../stores/settings.js';
   import { humanError } from '../lib/errors.js';
+  import { toastError, toastSuccess } from '../stores/toast.js';
+  import { askConfirm } from '../stores/confirm.js';
   import Icon from './Icon.svelte';
   import Message from './Message.svelte';
+  import StickerPicker from './StickerPicker.svelte';
 
   export let conversation;
   export let myId;
@@ -22,6 +25,15 @@
   let unlisten = null;
   let autoScroll = true;
   let showJump = false;
+
+  let showStickers = false;
+  let replyTo = null;
+  let forwardMessage = null;
+  let forwardTarget = '';
+  let forwardBusy = false;
+  let conversations = [];
+  let stickerCache = {};
+  let showProfile = false;
 
   let showReport = false;
   let reportReason = 'spam';
@@ -130,11 +142,39 @@
       })
     : messages;
 
+  $: replyMap = new Map(messages.map((item) => [item.id, item]));
+
   $: items = visibleMessages.map((message, index) => ({
     message,
     mine: message.sender_id === myId,
-    day: formatDaySeparator(message.created_at, visibleMessages[index - 1]?.created_at)
+    day: formatDaySeparator(message.created_at, visibleMessages[index - 1]?.created_at),
+    quoted: message.reply_to ? replyMap.get(message.reply_to) ?? null : null,
+    sticker: message.sticker_id
+      ? message._sticker ?? stickerCache[message.sticker_id] ?? null
+      : null
   }));
+
+  async function hydrateStickers() {
+    const ids = [
+      ...new Set(
+        messages
+          .map((item) => item.sticker_id)
+          .filter((id) => id && !stickerCache[id])
+      )
+    ];
+    if (ids.length === 0) return;
+
+    try {
+      const rows = await invoke('stickers_by_ids', { ids });
+      if (rows?.length) {
+        const next = { ...stickerCache };
+        for (const sticker of rows) next[sticker.id] = sticker;
+        stickerCache = next;
+      }
+    } catch {
+      // Без картинки стикер отрисуется заглушкой — не критично.
+    }
+  }
 
   function scrollToBottom() {
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
@@ -148,8 +188,9 @@
       messages = await invoke('list_messages', { conversationId: conversation.id });
       autoScroll = true;
       markRead(conversation.id);
+      hydrateStickers();
     } catch (e) {
-      error = String(e);
+      fail(e, 'Не удалось загрузить сообщения');
     } finally {
       loading = false;
     }
@@ -162,10 +203,17 @@
     showJump = distance > 320;
   }
 
+  function fail(errorValue, fallback) {
+    const text = humanError(errorValue, fallback);
+    error = text;
+    toastError(text);
+  }
+
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
 
+    const replyId = replyTo?.id ?? null;
     draft = '';
     sending = true;
     autoScroll = true;
@@ -175,17 +223,20 @@
       conversation_id: conversation.id,
       sender_id: myId,
       content: text,
+      reply_to: replyId,
       created_at: new Date().toISOString(),
       pending: true,
       failed: false
     };
 
     messages = [...messages, local];
+    replyTo = null;
 
     try {
       const saved = await invoke('send_message', {
         conversationId: conversation.id,
-        content: text
+        content: text,
+        replyTo: replyId
       });
 
       messages = messages
@@ -195,9 +246,138 @@
       messages = messages.map((m) =>
         m.id === local.id ? { ...m, pending: false, failed: true } : m
       );
-      error = String(e);
+      fail(e, 'Не удалось отправить сообщение');
     } finally {
       sending = false;
+    }
+  }
+
+  async function sendSticker(sticker) {
+    if (!sticker || sending) return;
+    showStickers = false;
+    sending = true;
+    autoScroll = true;
+    const replyId = replyTo?.id ?? null;
+
+    const local = {
+      id: `local-sticker-${Date.now()}`,
+      conversation_id: conversation.id,
+      sender_id: myId,
+      content: '',
+      sticker_id: sticker.id,
+      reply_to: replyId,
+      created_at: new Date().toISOString(),
+      pending: true,
+      failed: false,
+      _sticker: sticker
+    };
+
+    messages = [...messages, local];
+    replyTo = null;
+
+    try {
+      const saved = await invoke('send_sticker', {
+        conversationId: conversation.id,
+        stickerId: sticker.id
+      });
+      messages = messages
+        .filter((m) => m.id !== local.id && m.id !== saved.id)
+        .concat({ ...saved, pending: false, failed: false, _sticker: sticker });
+      stickerCache = { ...stickerCache, [saved.id]: sticker };
+    } catch (e) {
+      messages = messages
+        .filter((m) => m.id !== local.id)
+        .concat({ ...local, pending: false, failed: true });
+      fail(e, 'Не удалось отправить стикер');
+    } finally {
+      sending = false;
+    }
+  }
+
+  async function sendGif(url) {
+    if (!url || sending) return;
+    showStickers = false;
+    draft = draft.trim() ? `${draft.trim()}\n${url}` : url;
+  }
+
+  function insertEmoji(emoji) {
+    draft = `${draft}${emoji}`;
+  }
+
+  async function addPack(packId) {
+    try {
+      await invoke('subscribe_sticker_pack', { id: packId });
+      toastSuccess('Пак добавлен в «Мои стикеры»');
+    } catch (e) {
+      fail(e, 'Не удалось добавить пак');
+    }
+  }
+
+  function reply(message) {
+    replyTo = message;
+  }
+
+  async function copyMessage(message) {
+    try {
+      await navigator.clipboard.writeText(message.content ?? '');
+      toastSuccess('Скопировано');
+    } catch {
+      toastError('Буфер обмена недоступен');
+    }
+  }
+
+  async function openForward(message) {
+    forwardMessage = message;
+    forwardTarget = '';
+    try {
+      conversations = await invoke('list_conversations');
+    } catch (e) {
+      conversations = [];
+      fail(e, 'Не удалось загрузить чаты');
+    }
+  }
+
+  async function forwardNow() {
+    if (!forwardMessage || !forwardTarget) return;
+    forwardBusy = true;
+    try {
+      const text = forwardMessage.content ?? '';
+      if (forwardMessage.sticker_id) {
+        await invoke('send_sticker', {
+          conversationId: forwardTarget,
+          stickerId: forwardMessage.sticker_id
+        });
+      } else {
+        await invoke('send_message', {
+          conversationId: forwardTarget,
+          content: text,
+          replyTo: null
+        });
+      }
+      toastSuccess('Сообщение переслано');
+      forwardMessage = null;
+    } catch (e) {
+      fail(e, 'Не удалось переслать сообщение');
+    } finally {
+      forwardBusy = false;
+    }
+  }
+
+  async function removeMessage(message) {
+    const ok = await askConfirm({
+      title: 'Удалить сообщение?',
+      message: 'Сообщение исчезнет у всех участников чата. Отменить это нельзя.',
+      confirmLabel: 'Удалить',
+      danger: true
+    });
+    if (!ok) return;
+
+    try {
+      await invoke('delete_message', { messageId: message.id });
+      messages = messages.filter((item) => item.id !== message.id);
+      toastSuccess('Сообщение удалено');
+    } catch (e) {
+      fail(e, 'Не удалось удалить сообщение');
     }
   }
 
@@ -246,6 +426,7 @@
         messages = [...messages, incoming];
       }
 
+      hydrateStickers();
       autoScroll = true;
     }).then((fn) => {
       unlisten = fn;
@@ -267,9 +448,20 @@
 </script>
 
 <header class="chat-header">
-  <div class="avatar chat-avatar">
-    {(conversation.display_title || 'Ч').replace(/^@/, '').slice(0, 1).toUpperCase()}
-  </div>
+  <button
+    class="chat-avatar-btn"
+    on:click={() => peer && (showProfile = true)}
+    aria-label="Профиль собеседника"
+    disabled={!peer}
+  >
+    {#if peer?.avatar_url}
+      <img class="avatar chat-avatar avatar-img" src={peer.avatar_url} alt="" />
+    {:else}
+      <span class="avatar chat-avatar">
+        {(conversation.display_title || 'Ч').replace(/^@/, '').slice(0, 1).toUpperCase()}
+      </span>
+    {/if}
+  </button>
 
   <div class="chat-heading">
     <h2>{conversation.display_title || 'Чат'}</h2>
@@ -288,6 +480,60 @@
     {/if}
   </div>
 </header>
+
+{#if showProfile && peer}
+  <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+  <div class="modal-backdrop" role="presentation" on:click|self={() => (showProfile = false)}>
+    <div class="modal profile-modal">
+      <div class="settings-head">
+        <h2>Профиль</h2>
+        <button class="icon-btn" on:click={() => (showProfile = false)} aria-label="Закрыть">
+          <Icon name="close" size={17} />
+        </button>
+      </div>
+
+      <div class="profile-hero">
+        {#if peer.avatar_url}
+          <img class="avatar avatar-xl avatar-img" src={peer.avatar_url} alt="" />
+        {:else}
+          <div class="avatar avatar-xl">
+            {(peer.display_name || peer.username || '?').slice(0, 1).toUpperCase()}
+          </div>
+        {/if}
+        <div>
+          <strong>{peer.display_name || `@${peer.username}`}</strong>
+          <span>@{peer.username}</span>
+          <div class="settings-tags">
+            <span class="tag tag-accent">
+              <span class="status-dot" class:offline={!peerOnline}></span>
+              {peerOnline ? 'В сети' : peer.status === 'away' ? 'Отошёл' : 'Не в сети'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-list">
+        <div class="settings-row">
+          <span>Последняя активность</span>
+          <strong>{relativeSeen(peer.last_seen_at) || '—'}</strong>
+        </div>
+        <div class="settings-row">
+          <span>В Cipher Talk с</span>
+          <strong>{peer.created_at ? new Date(peer.created_at).toLocaleDateString('ru-RU') : '—'}</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        {#if peerId}
+          <button class="btn btn-ghost" on:click={() => { showProfile = false; openReport(); }}>
+            Пожаловаться
+          </button>
+        {/if}
+        <button class="btn btn-primary" on:click={() => (showProfile = false)}>Закрыть</button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 {#if showReport}
   <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
@@ -393,7 +639,17 @@
         {#if item.day}
           <div class="day-divider"><span>{item.day}</span></div>
         {/if}
-        <Message message={item.message} mine={item.mine} />
+        <Message
+          message={item.message}
+          mine={item.mine}
+          sticker={item.sticker}
+          quoted={item.quoted}
+          on:reply={(event) => reply(event.detail)}
+          on:copy={(event) => copyMessage(event.detail)}
+          on:forward={(event) => openForward(event.detail)}
+          on:delete={(event) => removeMessage(event.detail)}
+          on:addpack={(event) => addPack(event.detail)}
+        />
       {/each}
     {/if}
   </div>
@@ -414,15 +670,82 @@
   {/if}
 </div>
 
-<div class="composer">
-  <textarea
-    bind:value={draft}
-    placeholder="Написать сообщение…"
-    rows="1"
-    on:keydown={onKeydown}
-    disabled={sending}
-  ></textarea>
-  <button class="send-btn" on:click={send} disabled={sending || !draft.trim()} aria-label="Отправить">
-    <Icon name="send" size={19} />
-  </button>
+<div class="composer-wrap">
+  {#if replyTo}
+    <div class="reply-bar">
+      <div class="reply-bar-body">
+        <strong>{replyTo.sender_id === myId ? 'Вы' : replyTo.sender_name || 'Собеседник'}</strong>
+        <span>{replyTo.sticker_id ? 'Стикер' : replyTo.audio_url ? 'Голосовое' : replyTo.content?.slice(0, 120)}</span>
+      </div>
+      <button class="icon-btn" on:click={() => (replyTo = null)} aria-label="Отменить ответ">
+        <Icon name="close" size={15} />
+      </button>
+    </div>
+  {/if}
+
+  {#if showStickers}
+    <StickerPicker
+      on:close={() => (showStickers = false)}
+      on:emoji={(event) => insertEmoji(event.detail)}
+      on:sticker={(event) => sendSticker(event.detail)}
+      on:gif={(event) => sendGif(event.detail)}
+      on:sharepack={() => (showStickers = false)}
+    />
+  {/if}
+
+  <div class="composer">
+    <button
+      class="icon-btn composer-emoji"
+      class:active={showStickers}
+      on:click={() => (showStickers = !showStickers)}
+      aria-label="Эмодзи и стикеры"
+      title="Эмодзи и стикеры"
+    >
+      <Icon name="smile" size={20} />
+    </button>
+    <textarea
+      bind:value={draft}
+      placeholder="Написать сообщение…"
+      rows="1"
+      on:keydown={onKeydown}
+      disabled={sending}
+    ></textarea>
+    <button class="send-btn" on:click={send} disabled={sending || !draft.trim()} aria-label="Отправить">
+      <Icon name="send" size={19} />
+    </button>
+  </div>
 </div>
+
+{#if forwardMessage}
+  <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+  <div class="modal-backdrop" role="presentation" on:click|self={() => !forwardBusy && (forwardMessage = null)}>
+    <div class="modal">
+      <div class="settings-head">
+        <h2>Переслать сообщение</h2>
+        <button class="icon-btn" on:click={() => (forwardMessage = null)} aria-label="Закрыть">
+          <Icon name="close" size={17} />
+        </button>
+      </div>
+      <p class="settings-hint">
+        {forwardMessage.sticker_id ? 'Стикер' : forwardMessage.content?.slice(0, 160)}
+      </p>
+      <div class="field">
+        <label for="forward-chat">Куда переслать</label>
+        <select id="forward-chat" bind:value={forwardTarget}>
+          <option value="">Выберите чат</option>
+          {#each conversations as chat}
+            <option value={chat.id}>{chat.display_title || 'Чат'}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" on:click={() => (forwardMessage = null)} disabled={forwardBusy}>
+          Отмена
+        </button>
+        <button class="btn btn-primary" on:click={forwardNow} disabled={forwardBusy || !forwardTarget}>
+          {forwardBusy ? 'Пересылаем…' : 'Переслать'}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

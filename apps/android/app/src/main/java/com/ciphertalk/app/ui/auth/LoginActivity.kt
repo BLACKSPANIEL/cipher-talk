@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.auth
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -72,7 +73,7 @@ import kotlinx.coroutines.launch
  * Вход. Если сессия уже есть в EncryptedSharedPreferences,
  * сразу открываем список чатов.
  */
-class LoginActivity : ComponentActivity() {
+class LoginActivity : LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

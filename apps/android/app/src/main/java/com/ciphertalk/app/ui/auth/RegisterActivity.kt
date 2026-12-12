@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.auth
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
 private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
 
 /** Регистрация: имя, username, email и пароль. */
-class RegisterActivity : ComponentActivity() {
+class RegisterActivity : LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -280,13 +281,13 @@ private fun RegisterScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(
-                onClick = { openUrl("https://ciphertalk.app/legal/terms/") },
+                onClick = { openUrl("https://cipher-talk-sigma.vercel.app/legal/terms/") },
                 enabled = !loading
             ) {
                 Text("Условия", style = MaterialTheme.typography.labelMedium)
             }
             TextButton(
-                onClick = { openUrl("https://ciphertalk.app/legal/privacy/") },
+                onClick = { openUrl("https://cipher-talk-sigma.vercel.app/legal/privacy/") },
                 enabled = !loading
             ) {
                 Text("Конфиденциальность", style = MaterialTheme.typography.labelMedium)

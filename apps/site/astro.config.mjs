@@ -7,7 +7,7 @@ const excludedPaths = new Set(['/admin/', '/privacy/', '/terms/', '/en/privacy/'
 
 // Адрес можно переопределить на хостинге: удобно для preview-домена
 // Vercel/Cloudflare, пока основной домен ещё не подключён.
-const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://ciphertalk.app').replace(/\/+$/, '');
+const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://cipher-talk-sigma.vercel.app').replace(/\/+$/, '');
 
 export default defineConfig({
   site: siteUrl,

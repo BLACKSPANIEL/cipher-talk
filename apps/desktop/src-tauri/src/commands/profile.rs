@@ -25,6 +25,32 @@ pub async fn update_profile(
 }
 
 #[tauri::command]
+pub async fn set_avatar(
+    state: State<'_, AppState>,
+    avatar_url: Option<String>,
+) -> Result<User, AppError> {
+    state.api()?.set_avatar(avatar_url.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn upload_avatar(
+    state: State<'_, AppState>,
+    data: String,
+) -> Result<String, AppError> {
+    use base64::Engine;
+
+    let payload = data
+        .split_once(',')
+        .map(|(_, tail)| tail)
+        .unwrap_or(data.as_str());
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload)
+        .map_err(|e| AppError::Data(format!("аватар не декодируется: {e}")))?;
+
+    state.api()?.upload_avatar(&bytes).await
+}
+
+#[tauri::command]
 pub async fn find_user(
     state: State<'_, AppState>,
     username: String,

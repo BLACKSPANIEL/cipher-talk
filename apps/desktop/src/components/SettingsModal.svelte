@@ -6,7 +6,7 @@
   // влияет на список чатов.
   import { createEventDispatcher, onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { session, profile, config, saveProfile, signOut, signOutAll } from '../stores/auth.js';
+  import { session, profile, config, saveProfile, signOut, signOutAll, loadProfile } from '../stores/auth.js';
   import { resetInbox } from '../stores/inbox.js';
   import { resetAnnouncements } from '../stores/announcements.js';
   import {
@@ -18,7 +18,10 @@
   } from '../stores/settings.js';
   import { updateInfo, updateChecking, updateError, checkForUpdates } from '../stores/updates.js';
   import { humanError } from '../lib/errors.js';
+  import { toastError, toastSuccess } from '../stores/toast.js';
+  import { askConfirm } from '../stores/confirm.js';
   import Icon from './Icon.svelte';
+  import StickerManager from './StickerManager.svelte';
 
   const dispatch = createEventDispatcher();
 
@@ -66,6 +69,8 @@
 
   let newsletter = false;
   let newsletterBusy = false;
+  let showStickers = false;
+  let avatarBusy = false;
 
   onMount(async () => {
     username = $profile?.username ?? '';
@@ -94,6 +99,64 @@
       : manualUpdate?.status === 'soft'
         ? `Доступна версия ${manualUpdate.latest}`
         : 'У вас последняя версия';
+
+  async function changeAvatar(event) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+
+    avatarBusy = true;
+    error = null;
+    try {
+      const data = await fileToWebp(file, 512);
+      const url = await invoke('upload_avatar', { data });
+      await invoke('set_avatar', { avatarUrl: url });
+      await loadProfile();
+      toastSuccess('Аватар обновлён');
+    } catch (e) {
+      toastError(humanError(e, 'Не удалось обновить аватар'));
+    } finally {
+      avatarBusy = false;
+    }
+  }
+
+  async function removeAvatar() {
+    avatarBusy = true;
+    try {
+      await invoke('set_avatar', { avatarUrl: null });
+      await loadProfile();
+      toastSuccess('Аватар удалён');
+    } catch (e) {
+      toastError(humanError(e, 'Не удалось удалить аватар'));
+    } finally {
+      avatarBusy = false;
+    }
+  }
+
+  async function fileToWebp(file, max) {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+
+    let quality = 0.9;
+    let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    while (blob && blob.size > 1024 * 1024 && quality > 0.4) {
+      quality -= 0.1;
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    }
+    if (!blob) throw new Error('Не удалось прочитать изображение');
+
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+      reader.readAsDataURL(blob);
+    });
+  }
 
   async function save() {
     saving = true;
@@ -197,7 +260,13 @@
   }
 
   async function logoutEverywhere() {
-    if (!confirm('Завершить все сессии на всех устройствах?')) return;
+    const ok = await askConfirm({
+      title: 'Завершить все сессии?',
+      message: 'Вы выйдете из аккаунта на всех устройствах, включая этот компьютер.',
+      confirmLabel: 'Завершить',
+      danger: true
+    });
+    if (!ok) return;
     try {
       await signOutAll();
       resetInbox();
@@ -231,7 +300,11 @@
     </div>
 
     <div class="settings-hero">
-      <div class="avatar avatar-xl gradient">{initial}</div>
+      {#if $profile?.avatar_url}
+        <img class="avatar avatar-xl avatar-img" src={$profile.avatar_url} alt="" />
+      {:else}
+        <div class="avatar avatar-xl gradient">{initial}</div>
+      {/if}
       <div class="settings-hero-body">
         <strong>@{username || 'профиль'}</strong>
         <span>{$session?.email ?? ''}</span>
@@ -282,6 +355,28 @@
           <input id="settings-username" bind:value={username} disabled={saving} />
         </div>
 
+        <div class="avatar-actions">
+          {#if $profile?.avatar_url}
+            <img class="avatar avatar-sm avatar-img" src={$profile.avatar_url} alt="" />
+          {/if}
+          <label class="btn btn-ghost btn-sm">
+            {avatarBusy ? 'Загружаем…' : 'Сменить аватар'}
+            <input
+              type="file"
+              accept="image/*"
+              on:change={changeAvatar}
+              disabled={avatarBusy}
+              hidden
+            />
+          </label>
+          {#if $profile?.avatar_url}
+            <button class="btn btn-ghost btn-sm" on:click={removeAvatar} disabled={avatarBusy}>
+              Удалить аватар
+            </button>
+          {/if}
+        </div>
+        <p class="settings-hint">Аватар конвертируется в WebP до 1 МБ и виден собеседникам.</p>
+
         <div class="field">
           <span class="field-label">Статус</span>
           <div class="segmented">
@@ -325,6 +420,10 @@
       <section class="settings-section">
         <h3>Сервис</h3>
         <div class="settings-list">
+          <button class="settings-row settings-row-btn" on:click={() => (showStickers = true)}>
+            <span>Мои стикеры и паки</span>
+            <strong>Открыть <Icon name="layers" size={14} /></strong>
+          </button>
           <button class="settings-row settings-row-btn" on:click={() => dispatch('updates')}>
             <span>Обновления и тех. работы</span>
             <strong>Открыть <Icon name="chevronDown" size={14} /></strong>
@@ -409,6 +508,18 @@
             type="checkbox"
             checked={$uiSettings.notificationsEnabled}
             on:change={(event) => setSetting('notificationsEnabled', event.currentTarget.checked)}
+          />
+        </label>
+
+        <label class="switch-row">
+          <span>
+            <strong>Стеклянные панели</strong>
+            <small>Полупрозрачные модалки, меню и сайдбар с размытием фона</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={$uiSettings.glass !== false}
+            on:change={(event) => setSetting('glass', event.currentTarget.checked)}
           />
         </label>
 
@@ -618,7 +729,7 @@
           </div>
           <div class="settings-row">
             <span>Сайт</span>
-            <strong>cipher-talk-site.vercel.app</strong>
+            <strong>cipher-talk-sigma.vercel.app</strong>
           </div>
         </div>
 
@@ -674,3 +785,7 @@
     </div>
   </div>
 </div>
+
+{#if showStickers}
+  <StickerManager on:close={() => (showStickers = false)} />
+{/if}

@@ -660,7 +660,7 @@ export const ruLegalDocs: LegalDoc[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Эта политика объясняет, как сайт ciphertalk.app и клиентские приложения Cipher Talk используют cookies, localStorage, зашифрованные prefs и другие локальные механизмы хранения.',
+            text: 'Эта политика объясняет, как сайт cipher-talk-sigma.vercel.app и клиентские приложения Cipher Talk используют cookies, localStorage, зашифрованные prefs и другие локальные механизмы хранения.',
           },
           {
             type: 'p',

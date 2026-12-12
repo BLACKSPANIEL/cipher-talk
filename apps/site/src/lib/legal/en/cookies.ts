@@ -17,7 +17,7 @@ export const cookiesEn: LegalDoc = {
       blocks: [
         {
           type: 'p',
-          text: 'This policy explains how ciphertalk.app and the Cipher Talk client apps use cookies, localStorage, encrypted preferences and other local storage mechanisms.',
+          text: 'This policy explains how cipher-talk-sigma.vercel.app and the Cipher Talk client apps use cookies, localStorage, encrypted preferences and other local storage mechanisms.',
         },
         {
           type: 'p',

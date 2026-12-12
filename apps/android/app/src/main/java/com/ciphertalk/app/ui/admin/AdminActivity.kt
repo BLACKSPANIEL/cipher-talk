@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.admin
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -95,7 +96,7 @@ private enum class AdminTab(val label: String) {
  * мутит. Системные настройки и kill switch сюда не выведены намеренно —
  * они остаются в десктопной панели.
  */
-class AdminActivity : ComponentActivity() {
+class AdminActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

@@ -18,7 +18,7 @@ const copy =
           eyebrow: 'Безопасность',
           title: 'Защита на уровне архитектуры, а не лозунгов',
           description:
-            'Cipher Talk использует HTTPS, Row Level Security и минимальные привилегии клиентов. При этом мы прямо говорим: сквозного шифрования в MVP пока нет. Эта страница объясняет, что именно защищено и как.',
+            'Cipher Talk использует TLS/HTTPS, Row Level Security и минимальные привилегии клиентов. При этом мы прямо говорим: сквозного шифрования в 1.4.0 Beta пока нет. Эта страница объясняет, что именно защищено и как.',
         },
         layersTitle: 'Слои защиты',
         layersDesc: 'Каждый слой закрывает свою часть риска. Ни один из них не заменяет E2E.',
@@ -32,8 +32,8 @@ const copy =
           {
             icon: 'database' as const,
             title: 'База данных',
-            text: 'Row Level Security проверяет, что пользователь является участником чата. Политики запрещают читать чужие диалоги и вставлять сообщения от чужого имени.',
-            points: ['RLS на conversations', 'RLS на messages', 'Проверка sender_id и членства'],
+            text: 'Row Level Security проверяет, что пользователь является участником чата. Политики запрещают читать чужие диалоги и вставлять сообщения от чужого имени. Баны и муты проверяются при INSERT сообщения, поэтому забаненный автор не может обойти ограничение через клиент.',
+            points: ['RLS на conversations', 'RLS на messages', 'Проверка sender_id, членства и бана при INSERT'],
           },
           {
             icon: 'key' as const,
@@ -53,6 +53,7 @@ const copy =
           'Пользователь аутентифицирован, и его id совпадает с auth.uid().',
           'Пользователь состоит в чате, в который пишет.',
           'Поле sender_id нельзя подменить на другого человека.',
+          'Активный бан запрещает INSERT сообщений через RLS.',
           'Читать сообщения может только участник соответствующего чата.',
           'Прямые запросы к таблицам без сессии отклоняются.',
         ],
@@ -78,7 +79,7 @@ const copy =
           eyebrow: 'Security',
           title: 'Protection at the architecture level, not in slogans',
           description:
-            'Cipher Talk uses HTTPS, Row Level Security and least-privilege clients. At the same time we say it plainly: the MVP does not have end-to-end encryption yet. This page explains what is protected and how.',
+            'Cipher Talk uses TLS/HTTPS, Row Level Security and least-privilege clients. At the same time we say it plainly: 1.4.0 Beta does not have end-to-end encryption yet. This page explains what is protected and how.',
         },
         layersTitle: 'Layers of protection',
         layersDesc: 'Each layer covers part of the risk. None of them replaces E2E.',
@@ -92,8 +93,8 @@ const copy =
           {
             icon: 'database' as const,
             title: 'Database',
-            text: 'Row Level Security verifies that the user is a chat participant. Policies prevent reading other people’s conversations and inserting messages under someone else’s name.',
-            points: ['RLS on conversations', 'RLS on messages', 'sender_id and membership checks'],
+            text: 'Row Level Security verifies that the user is a chat participant. Policies prevent reading other people’s conversations and inserting messages under someone else’s name. Bans and mutes are checked on message INSERT, so a banned author cannot bypass the restriction through a client.',
+            points: ['RLS on conversations', 'RLS on messages', 'sender_id, membership and ban checks on INSERT'],
           },
           {
             icon: 'key' as const,
@@ -113,6 +114,7 @@ const copy =
           'The user is authenticated and their id matches auth.uid().',
           'The user belongs to the chat they are writing to.',
           'sender_id cannot be forged to impersonate another person.',
+          'An active ban blocks message INSERT through RLS.',
           'Only a participant of the relevant chat can read its messages.',
           'Direct table requests without a session are rejected.',
         ],

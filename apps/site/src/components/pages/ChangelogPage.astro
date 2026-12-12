@@ -21,6 +21,22 @@ const copy =
         note: 'Даты указаны по московскому времени. Debug-сборки могут отличаться от описанного, если вы установили старую версию.',
         entries: [
           {
+            date: '11 декабря 2026',
+            version: 'app 1.4.0 Beta · schema',
+            tag: 'Beta',
+            title: 'UGC-стикеры, ответы, голосовые сообщения и Admin Apps',
+            items: [
+              'Desktop и Android: пользовательские наборы стикеров — загрузка WebP, модерация и подписки на паки.',
+              'Desktop: панель эмодзи, стикеров и GIF, ответы на сообщения и удаление своих сообщений.',
+              'Desktop и Android: голосовые сообщения, аватары профиля через хранилище и обновлённый glassmorphism-интерфейс.',
+              'Android: PIN-код на заставке, языки RU/EN/System, аватары через Coil и исправление JSON в админке.',
+              'Admin: отдельные Admin Desktop (обзор, пользователи, жалобы, стикеры, настройки, аудит, kill switch) и Admin Mobile (жалобы, пользователи, аудит) — только для staff-ролей.',
+              'Безопасность: баны теперь применяются к INSERT сообщений через RLS. RBAC v1.0.3.1 без изменений: owner 100, super_admin 80, admin 60, moderator 40, helper 20, user 0; действия только против роли с меньшим весом.',
+              'Обновления: клиенты ниже 1.4.0 блокируются экраном обновления, который нельзя закрыть.',
+              'Честно: E2E по-прежнему нет. Трафик защищён TLS при передаче, а сообщения хранятся на сервере. Это Beta-выпуск.',
+            ],
+          },
+          {
             date: '10 декабря 2026',
             version: 'app 1.0.3-debug · schema',
             tag: 'Обновление',
@@ -105,6 +121,22 @@ const copy =
         },
         note: 'Dates are in Moscow time. Debug builds may differ from the description if you installed an older version.',
         entries: [
+          {
+            date: 'December 11, 2026',
+            version: 'app 1.4.0 Beta · schema',
+            tag: 'Beta',
+            title: 'UGC stickers, replies, voice messages and Admin Apps',
+            items: [
+              'Desktop and Android: user-generated sticker packs — WebP upload, moderation and pack subscriptions.',
+              'Desktop: an emoji, sticker and GIF panel, message replies and deletion of your own messages.',
+              'Desktop and Android: voice messages, profile avatars via storage and a refreshed glassmorphism interface.',
+              'Android: a PIN on the splash screen, RU/EN/System languages, Coil avatars and an admin JSON fix.',
+              'Admin: separate Admin Desktop (overview, users, reports, stickers, settings, audit, kill switch) and Admin Mobile (reports, users, audit) — staff roles only.',
+              'Security: bans are now enforced for message INSERT through RLS. RBAC v1.0.3.1 is unchanged: owner 100, super_admin 80, admin 60, moderator 40, helper 20, user 0; actions only against a role with lower weight.',
+              'Updates: clients below 1.4.0 are blocked by a non-dismissible update screen.',
+              'Honest note: there is still no E2E. Traffic is protected by TLS in transit, and messages are stored server-side. This is a Beta release.',
+            ],
+          },
           {
             date: 'December 10, 2026',
             version: 'app 1.0.3-debug · schema',

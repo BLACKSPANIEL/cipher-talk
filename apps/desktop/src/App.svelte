@@ -21,8 +21,12 @@
   import UpdatesModal from './components/UpdatesModal.svelte';
   import AdminPanel from './components/AdminPanel.svelte';
   import PinLock from './components/PinLock.svelte';
+  import Toasts from './components/Toasts.svelte';
+  import ConfirmDialog from './components/ConfirmDialog.svelte';
   import Icon from './components/Icon.svelte';
-  import { loadAnnouncements } from './stores/announcements.js';
+  import { loadAnnouncements, resetAnnouncements } from './stores/announcements.js';
+  import { resetInbox } from './stores/inbox.js';
+  import { toastError } from './stores/toast.js';
   import { checkForUpdates } from './stores/updates.js';
   import { uiSettings } from './stores/settings.js';
 
@@ -169,9 +173,22 @@
     }
   }
 
+  async function onSessionExpired() {
+    toastError('Сессия истекла — войдите снова.');
+    try {
+      await signOut();
+    } catch {
+      // сессия уже очищена в Rust
+    }
+    resetInbox();
+    resetAnnouncements();
+    selected = null;
+  }
+
   onMount(async () => {
     if ($uiSettings.pinEnabled) locked = true;
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('cipher:session-expired', onSessionExpired);
 
     await loadConfig();
 
@@ -196,6 +213,7 @@
     stopHeartbeat();
     if (updateTimer) clearInterval(updateTimer);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('cipher:session-expired', onSessionExpired);
   });
 </script>
 
@@ -491,3 +509,5 @@ SUPABASE_ANON_KEY=&lt;публичный anon key&gt;</pre>
 {/if}
 
 <CriticalUpdateOverlay />
+<Toasts />
+<ConfirmDialog />

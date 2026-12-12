@@ -6,6 +6,7 @@
   import { formatListTime } from '../lib/format.js';
   import { inbox, bumpUnread, markRead, togglePin, toggleMute } from '../stores/inbox.js';
   import { uiSettings } from '../stores/settings.js';
+  import { askConfirm } from '../stores/confirm.js';
   import Icon from './Icon.svelte';
 
   const dispatch = createEventDispatcher();
@@ -31,6 +32,7 @@
   let globalResults = [];
   let globalBusy = false;
   let globalToken = 0;
+  let peerProfiles = {};
 
   export async function reload() {
     loading = true;
@@ -38,10 +40,31 @@
 
     try {
       conversations = await invoke('list_conversations');
+      hydratePeers();
     } catch (e) {
       error = String(e);
     } finally {
       loading = false;
+    }
+  }
+
+  // Подгружаем аватарки собеседников: в списке чатов приходят только id.
+  async function hydratePeers() {
+    const ids = [
+      ...new Set(
+        conversations
+          .map((conversation) => peerOf(conversation))
+          .filter((id) => id && !peerProfiles[id])
+      )
+    ];
+
+    for (const id of ids) {
+      try {
+        const user = await invoke('get_user', { id });
+        if (user) peerProfiles = { ...peerProfiles, [id]: user };
+      } catch {
+        // аватар не критичен
+      }
     }
   }
 
@@ -144,9 +167,12 @@
   }
 
   async function clearHistory(conversation) {
-    if (!confirm(`Очистить историю чата «${title(conversation)}»? Сообщения скроются только у вас.`)) {
-      return;
-    }
+    const ok = await askConfirm({
+      title: 'Очистить историю?',
+      message: `Сообщения чата «${title(conversation)}» скроются только у вас.`,
+      confirmLabel: 'Очистить'
+    });
+    if (!ok) return;
     closeMenu();
     try {
       await invoke('clear_conversation', { conversationId: conversation.id });
@@ -161,7 +187,13 @@
   }
 
   async function deleteChat(conversation) {
-    if (!confirm(`Удалить чат «${title(conversation)}» у себя?`)) return;
+    const ok = await askConfirm({
+      title: 'Удалить чат?',
+      message: `Чат «${title(conversation)}» исчезнет из вашего списка.`,
+      confirmLabel: 'Удалить',
+      danger: true
+    });
+    if (!ok) return;
     closeMenu();
     try {
       await invoke('leave_conversation', { conversationId: conversation.id });
@@ -176,9 +208,13 @@
   async function blockPeer(conversation) {
     const peerId = peerOf(conversation);
     if (!peerId) return;
-    if (!confirm(`Заблокировать «${title(conversation)}»? Он больше не сможет писать вам.`)) {
-      return;
-    }
+    const ok = await askConfirm({
+      title: 'Заблокировать пользователя?',
+      message: `«${title(conversation)}» больше не сможет писать вам.`,
+      confirmLabel: 'Заблокировать',
+      danger: true
+    });
+    if (!ok) return;
     closeMenu();
     try {
       await invoke('block_user', { userId: peerId });
@@ -363,7 +399,11 @@
           }
         }}
       >
-        <div class="avatar">{avatarInitial(conversation)}</div>
+        {#if peerProfiles[peerOf(conversation)]?.avatar_url}
+          <img class="avatar avatar-img" src={peerProfiles[peerOf(conversation)].avatar_url} alt="" />
+        {:else}
+          <div class="avatar">{avatarInitial(conversation)}</div>
+        {/if}
 
         <div class="conversation-body">
           <div class="conversation-top">
@@ -439,9 +479,13 @@
       {:else}
         {#each globalVisible as user (user.id)}
           <button class="global-result" on:click={() => startWithUser(user)} disabled={creating}>
-            <span class="avatar avatar-sm">
-              {(user.display_name || user.username || '?').replace(/^@/, '').slice(0, 1).toUpperCase()}
-            </span>
+            {#if user.avatar_url}
+              <img class="avatar avatar-sm avatar-img" src={user.avatar_url} alt="" />
+            {:else}
+              <span class="avatar avatar-sm">
+                {(user.display_name || user.username || '?').replace(/^@/, '').slice(0, 1).toUpperCase()}
+              </span>
+            {/if}
             <span class="global-result-body">
               <strong>{user.display_name || `@${user.username}`}</strong>
               <small>@{user.username}</small>

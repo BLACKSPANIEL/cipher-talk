@@ -3,7 +3,7 @@ import Icon from '@components/ui/Icon.astro';
 import PageHero from '@components/ui/PageHero.astro';
 import SectionHeading from '@components/ui/SectionHeading.astro';
 import DownloadCard from '@components/ui/DownloadCard.astro';
-import { releases } from '@lib/releases';
+import { currentRelease, releases } from '@lib/releases';
 import { localePath, type Locale } from '@lib/site';
 
 interface Props {
@@ -16,13 +16,15 @@ const copy =
   locale === 'ru'
     ? {
         hero: {
-          eyebrow: 'Загрузка',
-          title: 'Установите Cipher Talk',
+          eyebrow: 'Загрузка · Beta',
+          title: `Установите Cipher Talk ${currentRelease.label}`,
           description:
-            'Две MVP-сборки: Android APK и Windows EXE. Обе распространяются бесплатно и без рекламы. Перед установкой проверьте контрольную сумму и прочитайте примечания.',
+            'Текущая версия — 1.4.0 Beta. Android APK и Windows: NSIS-установщик или портативный EXE. Обе сборки бесплатны и без рекламы. Перед установкой проверьте контрольную сумму и прочитайте примечания.',
         },
         buildsTitle: 'Выберите платформу',
-        buildsDesc: 'Обе сборки используют один аккаунт Supabase. Можно установить на телефон и компьютер.',
+        buildsDesc: `Текущая версия — ${currentRelease.label}. Обе сборки используют один аккаунт Supabase. ${currentRelease.buildsNote.ru}`,
+        currentVersion: 'Текущая версия',
+        publishedBuilds: 'Опубликованные файлы',
         androidTitle: 'Android: установка',
         androidSteps: [
           'Скачайте APK по кнопке выше.',
@@ -32,10 +34,10 @@ const copy =
         ],
         windowsTitle: 'Windows: установка',
         windowsSteps: [
-          'Скачайте EXE и запустите его.',
+          'Скачайте NSIS-установщик (Setup) или портативный EXE. Portable не требует установки.',
           'SmartScreen может показать предупреждение, потому что установщик не подписан. Нажмите «Подробнее» → «Выполнить в любом случае», если доверяете файлу.',
-          'Следуйте шагам установщика.',
-          'Запустите Cipher Talk из меню «Пуск».',
+          'Следуйте шагам установщика или просто запустите портативный EXE.',
+          'Запустите Cipher Talk из меню «Пуск» или из папки с портативным файлом.',
         ],
         verifyTitle: 'Как проверить SHA-256',
         verifyDesc: 'Контрольная сумма помогает убедиться, что файл не повреждён и не подменён при скачивании.',
@@ -53,13 +55,13 @@ const copy =
         notes: [
           {
             icon: 'code' as const,
-            title: 'Это debug-сборки',
-            text: 'Приложения собраны для тестирования MVP. Они могут содержать отладочные символы, работать медленнее release-сборки и иметь ошибки.',
+            title: 'Это Beta-сборки',
+            text: '1.4.0 Beta — тестовый выпуск. Функции ещё меняются, возможны ошибки, а сборка может работать медленнее финальной.',
           },
           {
             icon: 'eye-off' as const,
             title: 'Нет E2E',
-            text: 'Текст сообщений хранится в базе в открытом виде и технически доступен администратору проекта. Не отправляйте чувствительные данные.',
+            text: 'Сквозного шифрования нет. Трафик защищён TLS при передаче, но сообщения хранятся на сервере в базе проекта и технически доступны администратору. Не отправляйте чувствительные данные.',
           },
           {
             icon: 'alert' as const,
@@ -68,8 +70,8 @@ const copy =
           },
           {
             icon: 'clock' as const,
-            title: 'Обновления вручную',
-            text: 'Автоматического обновления нет. Новые сборки публикуются на этой странице; следите за разделом «Что нового».',
+            title: 'Обязательное обновление',
+            text: 'Клиенты ниже 1.4.0 блокируются экраном обновления, который нельзя закрыть. Скачайте 1.4.0 Beta на этой странице; автоматического обновления по-прежнему нет.',
           },
         ],
         sourceTitle: 'Сборка из исходников',
@@ -77,16 +79,39 @@ const copy =
           'Исходный код Android, Windows-клиента и backend-миграций находится в закрытом репозитории проекта. Доступ и инструкции по сборке предоставляются после открытия каналов связи.',
         sourceAction: 'Статус доступа',
         license: 'Условия использования и лицензии сторонних компонентов описаны в документах.',
+        admin: {
+          eyebrow: 'Только для сотрудников',
+          title: 'Admin Apps',
+          description:
+            'Отдельные приложения для модерации и администрирования. Публичных сборок нет: доступ выдаётся только staff-ролям, а действия проверяются по весам ролей.',
+          cards: [
+            {
+              name: 'Admin Desktop',
+              platform: 'Windows',
+              text: 'Обзор, пользователи, жалобы, стикеры, настройки, журнал аудита и kill switch — в отдельном настольном приложении.',
+              action: 'Веб-панель',
+            },
+            {
+              name: 'Admin Mobile',
+              platform: 'Android',
+              text: 'Жалобы, пользователи и аудит в мобильном приложении для сотрудников. Без публичного APK и без доступа для обычных пользователей.',
+              action: 'Статус доступа',
+            },
+          ],
+          note: 'Права: owner 100, super_admin 80, admin 60, moderator 40, helper 20, user 0. Действия доступны только против роли с меньшим весом. Веб-панель /admin остаётся доступной для staff в браузере.',
+        },
       }
     : {
         hero: {
-          eyebrow: 'Download',
-          title: 'Install Cipher Talk',
+          eyebrow: 'Download · Beta',
+          title: `Install Cipher Talk ${currentRelease.label}`,
           description:
-            'Two MVP builds: Android APK and Windows EXE. Both are free and ad-free. Before installing, verify the checksum and read the notes.',
+            'The current version is 1.4.0 Beta. Android APK and Windows: an NSIS installer or a portable EXE. Both are free and ad-free. Before installing, verify the checksum and read the notes.',
         },
         buildsTitle: 'Choose your platform',
-        buildsDesc: 'Both builds use the same Supabase account. You can install it on your phone and computer.',
+        buildsDesc: `The current version is ${currentRelease.label}. Both builds use the same Supabase account. ${currentRelease.buildsNote.en}`,
+        currentVersion: 'Current version',
+        publishedBuilds: 'Published files',
         androidTitle: 'Android: installation',
         androidSteps: [
           'Download the APK using the button above.',
@@ -96,10 +121,10 @@ const copy =
         ],
         windowsTitle: 'Windows: installation',
         windowsSteps: [
-          'Download the EXE and run it.',
+          'Download the NSIS installer (Setup) or the portable EXE. The portable build needs no installation.',
           'SmartScreen may warn you because the installer is not signed. Choose “More info” → “Run anyway” if you trust the file.',
-          'Follow the installer steps.',
-          'Launch Cipher Talk from the Start menu.',
+          'Follow the installer steps, or just run the portable EXE.',
+          'Launch Cipher Talk from the Start menu or from the portable file’s folder.',
         ],
         verifyTitle: 'How to verify SHA-256',
         verifyDesc: 'The checksum helps confirm that the file was not corrupted or replaced during download.',
@@ -117,13 +142,13 @@ const copy =
         notes: [
           {
             icon: 'code' as const,
-            title: 'These are debug builds',
-            text: 'The apps are built for MVP testing. They may contain debug symbols, run slower than a release build and have bugs.',
+            title: 'These are Beta builds',
+            text: '1.4.0 Beta is a test release. Features are still changing, bugs are possible and it may run slower than the final build.',
           },
           {
             icon: 'eye-off' as const,
             title: 'No E2E',
-            text: 'Message text is stored in plaintext in the database and is technically accessible to the project administrator. Do not send sensitive data.',
+            text: 'There is no end-to-end encryption. Traffic is protected by TLS in transit, but messages are stored server-side in the project database and are technically accessible to the administrator. Do not send sensitive data.',
           },
           {
             icon: 'alert' as const,
@@ -132,8 +157,8 @@ const copy =
           },
           {
             icon: 'clock' as const,
-            title: 'Manual updates',
-            text: 'There is no auto-update. New builds are published on this page; follow the Changelog.',
+            title: 'Mandatory update',
+            text: 'Clients below 1.4.0 are blocked by a non-dismissible update screen. Download 1.4.0 Beta from this page; there is still no auto-update.',
           },
         ],
         sourceTitle: 'Build from source',
@@ -141,6 +166,27 @@ const copy =
           'The Android, Windows client and backend migration source code lives in the project’s private repository. Access and build instructions are provided once contact channels open.',
         sourceAction: 'Access status',
         license: 'Terms of use and third-party licences are described in the documents.',
+        admin: {
+          eyebrow: 'Staff only',
+          title: 'Admin Apps',
+          description:
+            'Separate apps for moderation and administration. There are no public builds: access is limited to staff roles, and every action is checked against role weight.',
+          cards: [
+            {
+              name: 'Admin Desktop',
+              platform: 'Windows',
+              text: 'Overview, users, reports, stickers, settings, audit log and kill switch in a dedicated desktop app.',
+              action: 'Web panel',
+            },
+            {
+              name: 'Admin Mobile',
+              platform: 'Android',
+              text: 'Reports, users and audit in a mobile app for staff. No public APK and no access for regular users.',
+              action: 'Access status',
+            },
+          ],
+          note: 'Roles: owner 100, super_admin 80, admin 60, moderator 40, helper 20, user 0. Actions are allowed only against a role with a lower weight. The /admin web panel remains available to staff in a browser.',
+        },
       };
 
 const apkName = releases.android.file.split('/').pop();
@@ -152,10 +198,43 @@ const exeName = releases.desktop.file.split('/').pop();
 <section class="section">
   <div class="container-max">
     <SectionHeading eyebrow="Builds" title={copy.buildsTitle} description={copy.buildsDesc} />
+    <div class="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-400/20 bg-brand-400/[0.04] px-5 py-4">
+      <span class="badge-brand">{copy.currentVersion}: {currentRelease.label}</span>
+      <span class="text-xs text-slate-400">{copy.publishedBuilds}: {currentRelease.buildsVersion}</span>
+    </div>
     <div class="mt-10 grid gap-4 md:grid-cols-2">
       <DownloadCard locale={locale} platform="android" />
       <DownloadCard locale={locale} platform="desktop" />
     </div>
+  </div>
+</section>
+
+<section id="admin" class="section scroll-mt-24">
+  <div class="container-max">
+    <SectionHeading eyebrow={copy.admin.eyebrow} title={copy.admin.title} description={copy.admin.description} />
+    <div class="mt-10 grid gap-4 md:grid-cols-2">
+      {
+        copy.admin.cards.map((card, index) => (
+          <article class="card flex h-full flex-col">
+            <div class="flex items-center gap-3">
+              <span class="icon-box">
+                <Icon name={index === 0 ? 'windows' : 'android'} class="h-6 w-6" />
+              </span>
+              <div>
+                <h3 class="text-lg font-semibold text-white">{card.name}</h3>
+                <p class="text-xs text-slate-450">{card.platform} · staff-only</p>
+              </div>
+            </div>
+            <p class="mt-4 text-sm leading-relaxed text-slate-400">{card.text}</p>
+            <a href={localePath(locale, index === 0 ? '/admin' : '/contacts')} class="btn-secondary mt-6 w-full">
+              <Icon name={index === 0 ? 'shield' : 'mail'} class="h-4 w-4" />
+              {card.action}
+            </a>
+          </article>
+        ))
+      }
+    </div>
+    <p class="mt-6 text-xs leading-relaxed text-slate-450">{copy.admin.note}</p>
   </div>
 </section>
 

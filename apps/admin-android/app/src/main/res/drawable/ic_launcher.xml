@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иконка приложения: щит с градиентом и абстрактной «картой».
+     Позже заменим на исходник бренда, когда он появится в репозитории. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path android:pathData="M54,8 C70,8 88,12 92,20 C96,27 96,34 96,44 L96,60 C96,78 84,92 54,100 C24,92 12,78 12,60 L12,44 C12,34 12,27 16,20 C20,12 38,8 54,8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="20"
+                android:startY="18"
+                android:endX="92"
+                android:endY="96">
+                <item android:offset="0" android:color="#FF9AE38C" />
+                <item android:offset="0.55" android:color="#FF7FD6C2" />
+                <item android:offset="1" android:color="#FF84B6F4" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path
+        android:fillColor="#B33F9F86"
+        android:pathData="M62,8 C78,8 90,12 93,20 L93,41 C89,44 85,42 82,37 C79,32 74,30 69,32 C64,34 62,30 64,26 C66,22 70,20 68,16 C66,12 62,12 60,9 Z" />
+
+    <path
+        android:fillColor="#B33F9F86"
+        android:pathData="M12,52 C18,50 24,52 27,57 C30,62 30,68 36,71 C42,74 48,71 51,75 C54,79 51,84 46,86 C41,88 36,87 33,91 C30,95 31,99 27,101 L12,95 Z" />
+
+    <path
+        android:fillColor="#CC3F9F86"
+        android:pathData="M40,65 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path
+        android:fillColor="#CC3F9F86"
+        android:pathData="M48,73 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+</vector>

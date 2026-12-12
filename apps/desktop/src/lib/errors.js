@@ -9,6 +9,17 @@ export function humanError(error, fallback = 'Не удалось выполни
 
   if (!raw) return fallback;
 
+  if (text.includes('сессия истекла') || text.includes('нужно войти в аккаунт')) {
+    // Сессия обнулена в Rust (refresh token отклонён). Сообщаем приложению,
+    // чтобы оно вернуло экран входа, и показываем понятный toast.
+    try {
+      window.dispatchEvent(new CustomEvent('cipher:session-expired'));
+    } catch {
+      // вне окна — молча
+    }
+    return 'Сессия истекла — войдите снова.';
+  }
+
   if (text.includes('cannot grant this role')) {
     return 'Нельзя выдать роль не ниже своей. Выберите роль ниже вашего уровня.';
   }

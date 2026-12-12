@@ -30,8 +30,56 @@ pub async fn send_message(
     state: State<'_, AppState>,
     conversation_id: String,
     content: String,
+    reply_to: Option<String>,
 ) -> Result<Message, AppError> {
-    state.api()?.send_message(&conversation_id, &content).await
+    state
+        .api()?
+        .send_message(&conversation_id, &content, reply_to.as_deref())
+        .await
+}
+
+/// Загружает записанное голосовое (base64) в bucket `voice`.
+#[tauri::command]
+pub async fn upload_voice(
+    state: State<'_, AppState>,
+    data: String,
+    mime: Option<String>,
+) -> Result<String, AppError> {
+    use base64::Engine;
+
+    let payload = data
+        .split_once(',')
+        .map(|(_, tail)| tail)
+        .unwrap_or(data.as_str());
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload)
+        .map_err(|e| AppError::Data(format!("аудио не декодируется: {e}")))?;
+
+    state
+        .api()?
+        .upload_voice(&bytes, mime.as_deref().unwrap_or("audio/webm"))
+        .await
+}
+
+#[tauri::command]
+pub async fn send_voice(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    audio_url: String,
+    duration_ms: i64,
+    waveform: Option<serde_json::Value>,
+    reply_to: Option<String>,
+) -> Result<Message, AppError> {
+    state
+        .api()?
+        .send_voice(
+            &conversation_id,
+            &audio_url,
+            duration_ms,
+            waveform,
+            reply_to.as_deref(),
+        )
+        .await
 }
 
 #[tauri::command]
@@ -48,6 +96,14 @@ pub async fn search_profiles(
     query: String,
 ) -> Result<Vec<User>, AppError> {
     state.api()?.search_profiles(&query).await
+}
+
+#[tauri::command]
+pub async fn delete_message(
+    state: State<'_, AppState>,
+    message_id: String,
+) -> Result<(), AppError> {
+    state.api()?.delete_message(&message_id).await
 }
 
 #[tauri::command]

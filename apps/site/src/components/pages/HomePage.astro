@@ -16,14 +16,14 @@ const copy =
   locale === 'ru'
     ? {
         hero: {
-          eyebrow: 'MVP · Android + Windows',
+          eyebrow: 'Beta 1.4.0 · Android + Windows',
           title: 'Твои разговоры.',
           titleAccent: 'Только твои.',
           description:
             'Cipher Talk — спокойный мессенджер для личной переписки. Один аккаунт на Android и Windows, история сообщений и доставка в реальном времени. Без рекламы и лишнего шума.',
           primary: 'Скачать приложение',
           secondary: 'Посмотреть возможности',
-          note: 'Регистрация по email, без номера телефона. Текущая версия — бесплатная MVP.',
+          note: 'Регистрация по email, без номера телефона. Текущая версия — бесплатная 1.4.0 Beta.',
           trust: ['Без рекламы и трекеров', 'RLS на сообщениях', 'Один аккаунт на двух платформах'],
         },
         honesty: {
@@ -39,8 +39,8 @@ const copy =
             },
             {
               icon: 'code' as const,
-              title: 'Debug-сборки',
-              text: 'APK и EXE собраны для тестирования. Возможны ошибки, а установщик Windows не подписан сертификатом code signing.',
+              title: 'Beta-сборки',
+              text: 'APK и EXE собраны для тестирования 1.4.0 Beta. Возможны ошибки, а установщик Windows не подписан сертификатом code signing.',
             },
             {
               icon: 'chat' as const,
@@ -56,11 +56,13 @@ const copy =
           more: 'Все возможности',
           items: [
             { icon: 'users' as const, title: 'Личные чаты 1:1', text: 'Найдите человека по username и начните разговор. Без групп и каналов — пока.' },
+            { icon: 'sparkles' as const, title: 'Стикеры, эмодзи и GIF', text: 'Свои наборы стикеров: загрузка WebP, модерация и подписки. На Desktop — панель эмодзи, стикеров и GIF.' },
+            { icon: 'chat' as const, title: 'Ответы и голосовые', text: 'Отвечайте на конкретные сообщения, удаляйте свои и отправляйте голосовые на Desktop и Android.' },
             { icon: 'bolt' as const, title: 'Доставка в реальном времени', text: 'Новые сообщения появляются без перезагрузки благодаря Realtime-подпискам Supabase.' },
             { icon: 'clock' as const, title: 'История переписки', text: 'Последние сообщения загружаются при открытии чата и объединяются с новыми без дублей.' },
             { icon: 'shield' as const, title: 'Профиль и статус', text: 'Username, статус online / away / offline и базовая информация об аккаунте.' },
             { icon: 'layers' as const, title: 'Один аккаунт', text: 'Войдите на Android и Windows под одним email. История и чаты привязаны к аккаунту.' },
-            { icon: 'sparkles' as const, title: 'Понятный интерфейс', text: 'Тёмная тема, русский язык и минимум отвлекающих элементов. Никакой рекламы.' },
+            { icon: 'sparkles' as const, title: 'Понятный интерфейс', text: 'Glassmorphism, тёмная тема и минимум отвлекающих элементов. На Android — языки RU/EN/System. Никакой рекламы.' },
           ],
         },
         how: {
@@ -93,7 +95,7 @@ const copy =
         platforms: {
           eyebrow: 'Загрузка',
           title: 'Android и Windows',
-          description: 'Обе сборки — MVP. Перед установкой проверьте SHA-256 и прочитайте примечания.',
+          description: 'Обе сборки — 1.4.0 Beta. Перед установкой проверьте SHA-256 и прочитайте примечания.',
           all: 'Все варианты загрузки',
         },
         faq: {
@@ -110,14 +112,14 @@ const copy =
       }
     : {
         hero: {
-          eyebrow: 'MVP · Android + Windows',
+          eyebrow: 'Beta 1.4.0 · Android + Windows',
           title: 'Your conversations.',
           titleAccent: 'Yours alone.',
           description:
             'Cipher Talk is a calm messenger for direct conversations. One account on Android and Windows, message history and real-time delivery. No ads, no extra noise.',
           primary: 'Download the app',
           secondary: 'Explore features',
-          note: 'Email sign-up, no phone number. The current version is a free MVP.',
+          note: 'Email sign-up, no phone number. The current version is a free 1.4.0 Beta.',
           trust: ['No ads or trackers', 'RLS on messages', 'One account on two platforms'],
         },
         honesty: {
@@ -133,8 +135,8 @@ const copy =
             },
             {
               icon: 'code' as const,
-              title: 'Debug builds',
-              text: 'The APK and EXE are built for testing. Bugs are possible, and the Windows installer is not code-signed.',
+              title: 'Beta builds',
+              text: 'The APK and EXE are built for testing 1.4.0 Beta. Bugs are possible, and the Windows installer is not code-signed.',
             },
             {
               icon: 'chat' as const,
@@ -150,11 +152,13 @@ const copy =
           more: 'All features',
           items: [
             { icon: 'users' as const, title: 'Direct 1:1 chats', text: 'Find someone by username and start a conversation. No groups or channels — yet.' },
+            { icon: 'sparkles' as const, title: 'Stickers, emoji and GIF', text: 'UGC sticker packs with WebP upload, moderation and subscriptions. On desktop: an emoji, sticker and GIF panel.' },
+            { icon: 'chat' as const, title: 'Replies and voice', text: 'Reply to specific messages, delete your own and send voice messages on desktop and Android.' },
             { icon: 'bolt' as const, title: 'Real-time delivery', text: 'New messages appear without a reload thanks to Supabase Realtime subscriptions.' },
             { icon: 'clock' as const, title: 'Message history', text: 'Recent messages load when you open a chat and merge with new ones without duplicates.' },
             { icon: 'shield' as const, title: 'Profile and status', text: 'Username, online / away / offline status and basic account information.' },
             { icon: 'layers' as const, title: 'One account', text: 'Sign in on Android and Windows with one email. Chats and history belong to the account.' },
-            { icon: 'sparkles' as const, title: 'A clear interface', text: 'Dark theme, Russian interface and minimal distractions. No advertising.' },
+            { icon: 'sparkles' as const, title: 'A clear interface', text: 'Glassmorphism, a dark theme and minimal distractions. On Android: RU/EN/System languages. No advertising.' },
           ],
         },
         how: {
@@ -187,7 +191,7 @@ const copy =
         platforms: {
           eyebrow: 'Download',
           title: 'Android and Windows',
-          description: 'Both builds are MVP. Verify the SHA-256 and read the notes before installing.',
+          description: 'Both builds are 1.4.0 Beta. Verify the SHA-256 and read the notes before installing.',
           all: 'All download options',
         },
         faq: {

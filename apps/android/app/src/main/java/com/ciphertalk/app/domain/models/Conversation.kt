@@ -16,7 +16,11 @@ data class Conversation(
     @SerialName("created_at") val createdAt: String? = null,
     val participants: List<Participant> = emptyList(),
     @Transient val lastMessage: Message? = null,
-    @Transient val displayTitle: String = ""
+    @Transient val displayTitle: String = "",
+    /** id собеседника в личном чате — для перехода в профиль. */
+    @Transient val peerId: String? = null,
+    /** Аватар собеседника из profiles.avatar_url. */
+    @Transient val peerAvatarUrl: String? = null
 )
 
 @Serializable

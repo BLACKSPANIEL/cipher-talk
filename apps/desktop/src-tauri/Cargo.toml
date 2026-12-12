@@ -1,6 +1,6 @@
 [package]
 name = "cipher-talk-desktop"
-version = "1.0.3"
+version = "1.4.0"
 description = "Cipher Talk desktop client"
 authors = ["Cipher Talk"]
 edition = "2021"
@@ -25,6 +25,7 @@ thiserror = "2"
 dotenvy = "0.15"
 urlencoding = "2"
 dirs = "5"
+base64 = "0.22"
 
 [profile.release]
 codegen-units = 1

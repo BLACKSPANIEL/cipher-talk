@@ -2834,3 +2834,229 @@ body.update-locked {
 [data-theme='light'] .audit-row:hover {
   background: rgba(15, 23, 42, 0.05);
 }
+
+/* ----------------------------- glassmorphism ----------------------------- */
+/* Стекло включается настройкой «Вид → Стекло» и не влияет на чтение текста:
+   подложка остаётся достаточно плотной, размытие только убирает резкий фон. */
+
+html[data-glass='on'] .modal,
+html[data-glass='on'] .settings-modal,
+html[data-glass='on'] .admin-panel,
+html[data-glass='on'] .context-menu,
+html[data-glass='on'] .sticker-panel {
+  background: color-mix(in srgb, var(--panel) 76%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-glass='on'] .modal-backdrop {
+  background: rgba(2, 6, 8, 0.5);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+html[data-glass='on'] .sidebar {
+  background:
+    radial-gradient(400px 260px at 0% 0%, rgba(74, 222, 128, 0.08), transparent 70%),
+    color-mix(in srgb, var(--panel) 82%, transparent);
+  backdrop-filter: blur(26px) saturate(130%);
+  -webkit-backdrop-filter: blur(26px) saturate(130%);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html[data-glass='on'] .chat-header,
+html[data-glass='on'] .composer {
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+html[data-theme='light'][data-glass='on'] .modal,
+html[data-theme='light'][data-glass='on'] .context-menu,
+html[data-theme='light'][data-glass='on'] .sticker-panel {
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 30px 90px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* ----------------------------- chat extras ------------------------------ */
+
+.composer-wrap {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.composer-emoji {
+  height: 44px;
+  width: 40px;
+  flex: none;
+  align-self: flex-end;
+  color: var(--muted);
+  border-radius: 12px;
+}
+
+.composer-emoji.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 13, 18, 0.82);
+  backdrop-filter: blur(12px);
+}
+
+.reply-bar-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 2px solid var(--accent);
+  padding-left: 9px;
+}
+
+.reply-bar-body strong {
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.reply-bar-body span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-avatar-btn {
+  flex: none;
+  border-radius: 12px;
+  padding: 0;
+  line-height: 0;
+  background: transparent;
+}
+
+.chat-avatar-btn:disabled {
+  cursor: default;
+}
+
+.avatar-img {
+  object-fit: cover;
+  display: block;
+}
+
+img.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  flex: none;
+  border: 1px solid var(--line);
+}
+
+img.avatar-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+img.avatar-xl {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+}
+
+.profile-modal {
+  max-width: 430px;
+}
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 16px;
+}
+
+.profile-hero strong {
+  display: block;
+  font-size: 16px;
+}
+
+.profile-hero span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+  flex-wrap: wrap;
+}
+
+.modal .avatar-actions .btn {
+  width: auto;
+}
+
+.avatar-actions label.btn {
+  cursor: pointer;
+}
+
+/* Стикающие меню сообщений */
+.context-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(17, 26, 34, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(20px);
+  animation: pop 0.14s ease-out both;
+}
+
+.context-menu button {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.context-menu button:hover {
+  background: var(--panel-3);
+}
+
+.context-menu button.danger {
+  color: var(--danger);
+}
+
+.sticker-mod {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sticker-mod-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sticker-mod-body span {
+  color: var(--muted);
+  font-size: 11.5px;
+}

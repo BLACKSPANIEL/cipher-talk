@@ -371,8 +371,9 @@ dependencies = [
 
 [[package]]
 name = "cipher-talk-desktop"
-version = "1.0.3"
+version = "1.4.0"
 dependencies = [
+ "base64 0.22.1",
  "dirs 5.0.1",
  "dotenvy",
  "futures-util",

@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.chat
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -61,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import coil.compose.AsyncImage
 import com.ciphertalk.app.CipherTalkApp
 import com.ciphertalk.app.domain.models.Announcement
 import com.ciphertalk.app.domain.models.Conversation
@@ -84,6 +87,7 @@ import com.ciphertalk.app.ui.settings.AppSettingsStore
 import com.ciphertalk.app.ui.settings.SettingsActivity
 import com.ciphertalk.app.ui.theme.BrandGradient
 import com.ciphertalk.app.ui.theme.CipherLine
+import com.ciphertalk.app.ui.security.PinLockGate
 import com.ciphertalk.app.ui.theme.CipherTalkTheme
 import com.ciphertalk.app.ui.updates.CriticalUpdateOverlay
 import com.ciphertalk.app.ui.updates.SoftUpdateBanner
@@ -99,7 +103,7 @@ import kotlinx.coroutines.launch
  * Экран перезагружает данные при возврате из чата (onResume),
  * чтобы последнее сообщение было актуальным без ручного pull-to-refresh.
  */
-class ChatListActivity : ComponentActivity() {
+class ChatListActivity : LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -119,6 +123,7 @@ class ChatListActivity : ComponentActivity() {
 
         setContent {
             CipherTalkTheme {
+                PinLockGate {
                 ChatListScreen(
                     onOpenChat = { conversation ->
                         // Открытый чат сразу считается прочитанным.
@@ -146,6 +151,7 @@ class ChatListActivity : ComponentActivity() {
                         startActivity(Intent(this, SettingsActivity::class.java))
                     }
                 )
+                }
             }
         }
     }
@@ -520,6 +526,7 @@ private fun ChatListScreen(
 
                                 ConversationCard(
                                     conversation = conversation,
+                                    avatarUrl = conversation.peerAvatarUrl,
                                     unread = unread[conversation.id] ?: 0,
                                     pinned = conversation.id in pinned,
                                     muted = conversation.id in muted,
@@ -837,6 +844,7 @@ private fun ChatListHeader(
 @Composable
 private fun ConversationCard(
     conversation: Conversation,
+    avatarUrl: String?,
     unread: Int,
     pinned: Boolean,
     muted: Boolean,
@@ -888,12 +896,21 @@ private fun ConversationCard(
                     .background(Brush.linearGradient(BrandGradient)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = title.removePrefix("@").firstOrNull()?.uppercase() ?: "?",
-                    color = Color(0xFF052015),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                if (!avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = title.removePrefix("@").firstOrNull()?.uppercase() ?: "?",
+                        color = Color(0xFF052015),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(Modifier.width(12.dp))

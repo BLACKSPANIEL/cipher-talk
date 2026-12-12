@@ -1,5 +1,6 @@
 package com.ciphertalk.app.ui.profile
 
+import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -62,6 +63,7 @@ import com.ciphertalk.app.CipherTalkApp
 import com.ciphertalk.app.domain.USERNAME_REGEX
 import com.ciphertalk.app.domain.models.User
 import com.ciphertalk.app.domain.normalizeUsername
+import com.ciphertalk.app.ui.common.compressImageToWebp
 import com.ciphertalk.app.ui.common.friendlyError
 import com.ciphertalk.app.ui.security.PinLockGate
 import com.ciphertalk.app.ui.theme.BrandGradient
@@ -79,15 +81,164 @@ private val STATUS_OPTIONS = listOf(
  * Профиль — только личные данные: аватар, имя, username и статус.
  * Остальные настройки живут в отдельном экране SettingsActivity.
  */
-class ProfileActivity : ComponentActivity() {
+class ProfileActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val peerId = intent.getStringExtra(EXTRA_USER_ID)
         setContent {
             CipherTalkTheme {
                 PinLockGate {
-                    ProfileScreen(onBack = { finish() })
+                    if (peerId.isNullOrBlank()) {
+                        ProfileScreen(onBack = { finish() })
+                    } else {
+                        PeerProfileScreen(userId = peerId, onBack = { finish() })
+                    }
                 }
             }
+        }
+    }
+
+    companion object {
+        const val EXTRA_USER_ID = "user_id"
+    }
+}
+
+/**
+ * Профиль собеседника: только чтение. Аватар, имя, username и статус.
+ * Нужен, чтобы открыть карточку из шапки чата и из списка чатов.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeerProfileScreen(userId: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as CipherTalkApp
+
+    var peer by remember { mutableStateOf<User?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(userId) {
+        app.profileRepository.getProfile(userId)
+            .onSuccess { peer = it }
+            .onFailure { error = friendlyError(it, "Не удалось загрузить профиль") }
+        loading = false
+    }
+
+    val statusLabel = when (peer?.status) {
+        "away" -> "Отошёл"
+        "offline" -> "Не в сети"
+        else -> "Онлайн"
+    }
+    val initial = (peer?.displayName?.firstOrNull() ?: peer?.username?.firstOrNull())
+        ?.uppercase() ?: "?"
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                },
+                title = { Text("Профиль", fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                )
+            )
+        },
+        modifier = Modifier.background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF08130F), MaterialTheme.colorScheme.background, Color(0xFF081018))
+            )
+        )
+    ) { padding ->
+        if (loading) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+            return@Scaffold
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, CipherLine),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(BrandGradient)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val avatar = peer?.avatarUrl
+                        if (!avatar.isNullOrBlank()) {
+                            AsyncImage(
+                                model = avatar,
+                                contentDescription = "Аватар",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                text = initial,
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF052015)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = peer?.displayName?.ifBlank { null } ?: "@${peer?.username.orEmpty()}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "@${peer?.username.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Text(
+                text = "Связь защищена TLS 1.3. Сквозное шифрование — в планах.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -134,14 +285,13 @@ private fun ProfileScreen(onBack: () -> Unit) {
         message = null
         scope.launch {
             val result = runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Не удалось прочитать файл")
-                val extension = context.contentResolver.getType(uri)
-                    ?.substringAfterLast('/')
-                    ?.substringBefore('+')
-                    ?.lowercase()
-                    ?: "jpg"
-                app.storageRepository.uploadAvatar(current.id, bytes, extension).getOrThrow()
+                val bytes = compressImageToWebp(
+                    context = context,
+                    uri = uri,
+                    maxSide = 512,
+                    maxBytes = 1024 * 1024
+                ) ?: error("Не удалось подготовить изображение")
+                app.storageRepository.uploadAvatar(current.id, bytes).getOrThrow()
             }
             result
                 .onSuccess { url ->

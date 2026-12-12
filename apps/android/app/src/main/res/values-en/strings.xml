@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cipher Talk</string>
+    <string name="language_title">Interface language</string>
+    <string name="language_system">System</string>
+    <string name="language_ru">Russian</string>
+    <string name="language_en">English</string>
+    <string name="my_stickers">My stickers</string>
+    <string name="my_stickers_subtitle">Your packs, uploads and review status</string>
+    <string name="site_title">Project website</string>
+</resources>

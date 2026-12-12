@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cipher Talk</string>
+    <string name="language_title">Язык интерфейса</string>
+    <string name="language_system">Системный</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="my_stickers">Мои стикеры</string>
+    <string name="my_stickers_subtitle">Свои паки, загрузка и статусы проверки</string>
+    <string name="site_title">Сайт проекта</string>
+</resources>

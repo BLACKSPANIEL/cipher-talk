@@ -16,7 +16,7 @@ const copy =
     ? {
         android: {
           name: 'Android',
-          meta: 'APK · debug-сборка',
+          meta: 'APK · Android',
           requirement: 'Android 8.0 и новее',
           action: 'Скачать APK',
           size: 'Размер',
@@ -26,19 +26,19 @@ const copy =
         },
         desktop: {
           name: 'Windows',
-          meta: 'EXE · установщик',
+          meta: 'NSIS-установщик · EXE',
           requirement: 'Windows 10/11 · x64',
-          action: 'Скачать установщик',
+          action: 'Скачать NSIS-установщик',
           size: 'Размер',
           version: 'Версия',
           sha: 'SHA-256',
-          note: 'Установщик не подписан сертификатом code signing, поэтому SmartScreen может показать предупреждение. Сверьте SHA-256 перед запуском.',
+          note: 'Установщик не подписан сертификатом code signing, поэтому SmartScreen может показать предупреждение. Сверьте SHA-256 перед запуском. Портативный EXE не требует установки.',
         },
       }
     : {
         android: {
           name: 'Android',
-          meta: 'APK · debug build',
+          meta: 'APK · Android',
           requirement: 'Android 8.0 or newer',
           action: 'Download APK',
           size: 'Size',
@@ -48,13 +48,13 @@ const copy =
         },
         desktop: {
           name: 'Windows',
-          meta: 'EXE · installer',
+          meta: 'NSIS installer · EXE',
           requirement: 'Windows 10/11 · x64',
-          action: 'Download installer',
+          action: 'Download NSIS installer',
           size: 'Size',
           version: 'Version',
           sha: 'SHA-256',
-          note: 'The installer is not signed with a code-signing certificate, so SmartScreen may warn you. Verify the SHA-256 before running it.',
+          note: 'The installer is not signed with a code-signing certificate, so SmartScreen may warn you. Verify the SHA-256 before running it. The portable EXE needs no installation.',
         },
       };
 

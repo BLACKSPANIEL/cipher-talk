@@ -7,6 +7,7 @@ members = [
 # Tauri-клиент собирается отдельно: у него свой target и профиль release.
 exclude = [
     "apps/desktop/src-tauri",
+    "apps/admin-desktop/src-tauri",
 ]
 
 [workspace.package]

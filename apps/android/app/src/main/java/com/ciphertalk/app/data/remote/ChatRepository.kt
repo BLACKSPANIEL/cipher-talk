@@ -5,6 +5,7 @@ import com.ciphertalk.app.domain.models.Message
 import com.ciphertalk.app.domain.models.NewConversation
 import com.ciphertalk.app.domain.models.NewMessage
 import com.ciphertalk.app.domain.models.NewParticipant
+import com.ciphertalk.app.domain.models.NewVoiceMessage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -16,6 +17,7 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
@@ -71,7 +73,9 @@ class ChatRepository(
 
             conversation.copy(
                 lastMessage = last,
-                displayTitle = title
+                displayTitle = title,
+                peerId = if (conversation.isGroup) null else otherId,
+                peerAvatarUrl = if (conversation.isGroup) null else names[otherId ?: ""]?.avatarUrl
             )
         }
     }
@@ -124,7 +128,8 @@ class ChatRepository(
     suspend fun sendMessage(
         conversationId: String,
         senderId: String,
-        content: String
+        content: String,
+        replyTo: String? = null
     ): Result<Message> = runCatching {
         val text = content.trim()
         require(text.isNotEmpty()) { "Сообщение пустое" }
@@ -134,7 +139,8 @@ class ChatRepository(
                 NewMessage(
                     conversationId = conversationId,
                     senderId = senderId,
-                    content = text
+                    content = text,
+                    replyTo = replyTo
                 )
             ) {
                 select()
@@ -146,7 +152,8 @@ class ChatRepository(
     suspend fun sendSticker(
         conversationId: String,
         senderId: String,
-        stickerId: String
+        stickerId: String,
+        replyTo: String? = null
     ): Result<Message> = runCatching {
         require(stickerId.isNotBlank()) { "Стикер не выбран" }
 
@@ -156,12 +163,49 @@ class ChatRepository(
                     conversationId = conversationId,
                     senderId = senderId,
                     content = "",
-                    stickerId = stickerId
+                    stickerId = stickerId,
+                    replyTo = replyTo
                 )
             ) {
                 select()
             }
             .decodeSingle<Message>()
+    }
+
+    /** Отправляет голосовое сообщение с длительностью и waveform. */
+    suspend fun sendVoice(
+        conversationId: String,
+        senderId: String,
+        audioUrl: String,
+        durationMs: Int,
+        waveform: JsonElement? = null,
+        replyTo: String? = null
+    ): Result<Message> = runCatching {
+        require(audioUrl.isNotBlank()) { "Запись не загрузилась" }
+
+        client.from("messages")
+            .insert(
+                NewVoiceMessage(
+                    conversationId = conversationId,
+                    senderId = senderId,
+                    audioUrl = audioUrl,
+                    audioDurationMs = durationMs.coerceIn(0, 600_000),
+                    waveform = waveform,
+                    replyTo = replyTo
+                )
+            ) {
+                select()
+            }
+            .decodeSingle<Message>()
+    }
+
+    /** Удалить сообщение может только автор: проверяет SECURITY DEFINER RPC. */
+    suspend fun deleteMessage(messageId: String): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "delete_message",
+            parameters = buildJsonObject { put("p_message", messageId) }
+        )
+        Unit
     }
 
     /**

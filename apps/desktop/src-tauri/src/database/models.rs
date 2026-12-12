@@ -58,6 +58,16 @@ pub struct Message {
     pub conversation_id: String,
     pub sender_id: String,
     pub content: String,
+    #[serde(default)]
+    pub sticker_id: Option<String>,
+    #[serde(default)]
+    pub reply_to: Option<String>,
+    #[serde(default)]
+    pub audio_url: Option<String>,
+    #[serde(default)]
+    pub audio_duration_ms: Option<i64>,
+    #[serde(default)]
+    pub waveform: Option<serde_json::Value>,
     pub created_at: Option<String>,
     #[serde(default)]
     pub sender_name: Option<String>,
@@ -297,4 +307,79 @@ pub struct UserReport {
     pub reporter: Option<ReportProfile>,
     #[serde(default)]
     pub reported: Option<ReportProfile>,
+}
+
+/// Пак стикеров из представления `sticker_pack_feed`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StickerPack {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub author_id: Option<String>,
+    #[serde(default)]
+    pub author_username: Option<String>,
+    #[serde(default)]
+    pub is_official: bool,
+    #[serde(default)]
+    pub is_public: bool,
+    #[serde(default)]
+    pub is_approved: bool,
+    #[serde(default)]
+    pub is_active: bool,
+    #[serde(default)]
+    pub cover_url: Option<String>,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub sticker_count: i64,
+    #[serde(default)]
+    pub pending_count: i64,
+    #[serde(default)]
+    pub is_subscribed: bool,
+}
+
+/// Стикер: официальный (`code`) или пользовательский (`image_url`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Sticker {
+    pub id: String,
+    #[serde(default)]
+    pub pack_id: Option<String>,
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    pub image_url: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub review_note: Option<String>,
+    #[serde(default)]
+    pub sort_order: i64,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub pack_name: Option<String>,
+    #[serde(default)]
+    pub author_id: Option<String>,
+    #[serde(default)]
+    pub author_username: Option<String>,
+    #[serde(default)]
+    pub is_official: bool,
+}
+
+/// Уведомление автору: отклонённый стикер или пак.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StickerNotification {
+    pub id: String,
+    #[serde(default)]
+    pub sticker_id: Option<String>,
+    #[serde(default)]
+    pub pack_id: Option<String>,
+    #[serde(default)]
+    pub kind: String,
+    pub message: String,
+    #[serde(default)]
+    pub is_read: bool,
+    #[serde(default)]
+    pub created_at: Option<String>,
 }

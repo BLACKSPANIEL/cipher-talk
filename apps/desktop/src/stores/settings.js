@@ -17,7 +17,9 @@ export const DEFAULTS = {
   privacyStatus: 'everyone',
   autoDeleteHours: 0,
   pinEnabled: false,
-  pinHash: ''
+  pinHash: '',
+  glass: true,
+  language: 'ru'
 };
 
 function read() {
@@ -53,6 +55,8 @@ export function applyAppearance(settings) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.dataset.theme = resolveTheme(settings.theme);
+  root.dataset.glass = settings.glass === false ? 'off' : 'on';
+  root.lang = settings.language === 'en' ? 'en' : 'ru';
   root.style.setProperty('--font-scale', String(settings.fontScale ?? 1));
   root.classList.toggle('compact-chats', Boolean(settings.compactChats));
 }
