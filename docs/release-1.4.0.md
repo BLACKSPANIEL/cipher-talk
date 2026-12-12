@@ -1,7 +1,7 @@
 # Cipher Talk 1.4.0 Beta — релиз и итоги
 
 Дата: 12 декабря 2026 г.
-Ветка: `master`. Тег: `v1.4.0` (после коммита релиза).
+Ветка: `master`, коммит `47dc9f6`. Тег: `v1.4.0`.
 Платформы: Android (APK, debug-подпись), Windows (Tauri, NSIS + portable), Admin Desktop (Tauri, NSIS), Admin Mobile (APK, debug-подпись), сайт (Astro, статическая сборка).
 
 ## 1. Что вошло в релиз
