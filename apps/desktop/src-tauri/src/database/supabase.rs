@@ -20,8 +20,9 @@ use tokio::sync::RwLock;
 
 use crate::database::models::{
     AdminCapabilities, AdminMetrics, Announcement, AppInfo, AuditFeedEntry, AuditLog,
-    ConnectionStatus, Conversation, Message, SessionInfo, Sticker, StickerNotification, StickerPack,
-    User, UserReport, VersionCheck,
+    ConnectionStatus, Conversation, CustomRole, Message, Participant, SessionInfo, Sticker,
+    StickerNotification, StickerPack, SupportNotification, SupportTicket, User, UserReport,
+    VersionCheck,
 };
 use crate::error::AppError;
 
@@ -873,34 +874,92 @@ impl Supabase {
     // -----------------------------------------------------------------------
 
     pub async fn conversations(&self) -> Result<Vec<Conversation>, AppError> {
+        use std::collections::{BTreeSet, HashMap};
+
         let user_id = self.require_user_id().await?;
 
-        let path = format!(
-            "/rest/v1/conversations?select=id,is_group,title,created_at,\
-conversation_participants!inner(user_id,joined_at)\
-&conversation_participants.user_id=eq.{user_id}&order=created_at.desc"
-        );
-
-        let value = self.get(&path).await?;
-        let mut conversations: Vec<Conversation> = serde_json::from_value(value)
-            .map_err(|e| AppError::Data(format!("чаты не разобраны: {e}")))?;
-
-        if conversations.is_empty() {
-            return Ok(conversations);
-        }
-
-        let participant_ids: Vec<String> = conversations
-            .iter()
-            .flat_map(|c| c.participants.iter().map(|p| p.user_id.clone()))
-            .collect::<std::collections::BTreeSet<_>>()
+        // Важно: фильтр conversation_participants.user_id=eq.меня в вложенном
+        // ресурсе PostgREST сужает и сами вложенные строки, поэтому в списке
+        // оставался только я. Сначала получаем id чатов, затем всех участников.
+        let mine = self
+            .get(&format!(
+                "/rest/v1/conversation_participants?select=conversation_id&user_id=eq.{user_id}"
+            ))
+            .await?;
+        let rows: Vec<serde_json::Value> = serde_json::from_value(mine)
+            .map_err(|e| AppError::Data(format!("участники не разобраны: {e}")))?;
+        let conversation_ids: Vec<String> = rows
+            .into_iter()
+            .filter_map(|row| {
+                row.get("conversation_id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string)
+            })
+            .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
 
-        let users = self.profiles(&participant_ids).await.unwrap_or_default();
-        let names: std::collections::HashMap<String, String> = users
+        if conversation_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids = conversation_ids.join(",");
+
+        let mut conversations: Vec<Conversation> = serde_json::from_value(
+            self.get(&format!(
+                "/rest/v1/conversations?select=id,is_group,title,created_at&id=in.({ids})&order=created_at.desc"
+            ))
+            .await?,
+        )
+        .map_err(|e| AppError::Data(format!("чаты не разобраны: {e}")))?;
+
+        let participant_rows: Vec<serde_json::Value> = serde_json::from_value(
+            self.get(&format!(
+                "/rest/v1/conversation_participants?select=conversation_id,user_id,joined_at&conversation_id=in.({ids})"
+            ))
+            .await?,
+        )
+        .unwrap_or_default();
+
+        let mut participants: HashMap<String, Vec<Participant>> = HashMap::new();
+        let mut participant_ids: BTreeSet<String> = BTreeSet::new();
+        for row in participant_rows {
+            let Some(conversation_id) = row
+                .get("conversation_id")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            let Some(user_id) = row
+                .get("user_id")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            participant_ids.insert(user_id.clone());
+            participants.entry(conversation_id).or_default().push(Participant {
+                user_id,
+                joined_at: row
+                    .get("joined_at")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string),
+            });
+        }
+
+        let users = self
+            .profiles(&participant_ids.into_iter().collect::<Vec<_>>())
+            .await
+            .unwrap_or_default();
+
+        struct Peer {
+            name: String,
+            avatar: Option<String>,
+        }
+        let peers: HashMap<String, Peer> = users
             .into_iter()
             .map(|u| {
-                let label = u
+                let name = u
                     .display_name
                     .as_deref()
                     .map(str::trim)
@@ -908,15 +967,9 @@ conversation_participants!inner(user_id,joined_at)\
                     .map(str::to_string)
                     .or_else(|| u.username.clone().map(|name| format!("@{name}")))
                     .unwrap_or_else(|| "Без имени".into());
-                (u.id, label)
+                (u.id, Peer { name, avatar: u.avatar_url })
             })
             .collect();
-
-        let ids = conversations
-            .iter()
-            .map(|c| c.id.clone())
-            .collect::<Vec<_>>()
-            .join(",");
 
         let last_messages = self
             .get(&format!(
@@ -927,9 +980,7 @@ conversation_participants!inner(user_id,joined_at)\
             .and_then(|value| serde_json::from_value::<Vec<Message>>(value).ok())
             .unwrap_or_default();
 
-        let mut last_by_conversation: std::collections::HashMap<String, Message> =
-            std::collections::HashMap::new();
-
+        let mut last_by_conversation: HashMap<String, Message> = HashMap::new();
         for message in last_messages {
             last_by_conversation
                 .entry(message.conversation_id.clone())
@@ -937,22 +988,29 @@ conversation_participants!inner(user_id,joined_at)\
         }
 
         for conversation in &mut conversations {
+            conversation.participants = participants
+                .remove(&conversation.id)
+                .unwrap_or_default();
             conversation.last_message = last_by_conversation.get(&conversation.id).cloned();
 
-            conversation.display_title = if conversation.is_group {
-                conversation
+            if conversation.is_group {
+                conversation.display_title = conversation
                     .title
                     .clone()
-                    .unwrap_or_else(|| "Группа".into())
+                    .unwrap_or_else(|| "Группа".into());
+                conversation.display_avatar_url = None;
             } else {
-                conversation
+                let peer_id = conversation
                     .participants
                     .iter()
                     .map(|p| p.user_id.clone())
-                    .find(|id| id != &user_id)
-                    .and_then(|id| names.get(&id).cloned())
-                    .unwrap_or_else(|| conversation.title.clone().unwrap_or_else(|| "Чат".into()))
-            };
+                    .find(|id| id != &user_id);
+                let peer = peer_id.as_deref().and_then(|id| peers.get(id));
+                conversation.display_title = peer
+                    .map(|p| p.name.clone())
+                    .unwrap_or_else(|| conversation.title.clone().unwrap_or_else(|| "Чат".into()));
+                conversation.display_avatar_url = peer.and_then(|p| p.avatar.clone());
+            }
         }
 
         Ok(conversations)
@@ -2010,6 +2068,142 @@ conversation_participants!inner(user_id,joined_at)\
             .and_then(|p| p.username);
 
         Ok(message)
+    }
+
+    // -----------------------------------------------------------------------
+    // Поддержка и кастомные роли
+    // -----------------------------------------------------------------------
+
+    pub async fn create_support_ticket(
+        &self,
+        subject: &str,
+        message: &str,
+    ) -> Result<SupportTicket, AppError> {
+        let user_id = self.require_user_id().await?;
+        let value = self
+            .post(
+                "/rest/v1/support_tickets",
+                json!({
+                    "user_id": user_id,
+                    "subject": subject.trim(),
+                    "message": message.trim(),
+                    "status": "open"
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        serde_json::from_value::<Vec<SupportTicket>>(value)
+            .ok()
+            .and_then(|mut rows| rows.pop())
+            .ok_or_else(|| AppError::Data("тикет не создан".into()))
+    }
+
+    pub async fn my_support_tickets(&self) -> Result<Vec<SupportTicket>, AppError> {
+        let value = self.post("/rest/v1/rpc/my_support_tickets", json!({}), "return=representation").await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("тикеты не разобраны: {e}")))
+    }
+
+    pub async fn my_support_notifications(&self) -> Result<Vec<SupportNotification>, AppError> {
+        let value = self
+            .post("/rest/v1/rpc/my_support_notifications", json!({}), "return=representation")
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("уведомления не разобраны: {e}")))
+    }
+
+    pub async fn admin_support_tickets(&self, status: Option<&str>) -> Result<Vec<SupportTicket>, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_support_tickets",
+                json!({ "p_status": status }),
+                "return=representation",
+            )
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("тикеты не разобраны: {e}")))
+    }
+
+    pub async fn admin_support_ticket_update(
+        &self,
+        ticket_id: &str,
+        status: Option<&str>,
+        reply: Option<&str>,
+    ) -> Result<SupportTicket, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_support_ticket_update",
+                json!({
+                    "p_ticket_id": ticket_id,
+                    "p_status": status,
+                    "p_reply": reply
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("ответ тикета не разобран: {e}")))
+    }
+
+    pub async fn admin_custom_roles(&self) -> Result<Vec<CustomRole>, AppError> {
+        let value = self
+            .post("/rest/v1/rpc/admin_custom_roles", json!({}), "return=representation")
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("роли не разобраны: {e}")))
+    }
+
+    pub async fn admin_create_custom_role(
+        &self,
+        name: &str,
+        weight: i32,
+        color: &str,
+        permissions: Value,
+    ) -> Result<CustomRole, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_create_custom_role",
+                json!({
+                    "p_name": name.trim(),
+                    "p_weight": weight,
+                    "p_color": color.trim(),
+                    "p_permissions": permissions
+                }),
+                "return=representation",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("роль не создана: {e}")))
+    }
+
+    pub async fn admin_assign_custom_role(
+        &self,
+        user_id: &str,
+        role_id: &str,
+    ) -> Result<User, AppError> {
+        let value = self
+            .post(
+                "/rest/v1/rpc/admin_assign_custom_role",
+                json!({ "p_user_id": user_id, "p_role_id": role_id }),
+                "return=representation",
+            )
+            .await?;
+
+        serde_json::from_value(value)
+            .map_err(|e| AppError::Data(format!("роль не назначена: {e}")))
+    }
+
+    pub async fn admin_delete_custom_role(&self, role_id: &str) -> Result<(), AppError> {
+        self.post(
+            "/rest/v1/rpc/admin_delete_custom_role",
+            json!({ "p_role_id": role_id }),
+            "return=minimal",
+        )
+        .await?;
+        Ok(())
     }
 
     /// Данные для Realtime-подключения.

@@ -10,9 +10,11 @@
   import { loadAnnouncements } from '../stores/announcements.js';
   import { checkForUpdates } from '../stores/updates.js';
   import { humanError } from '../lib/errors.js';
+  import { portal } from '../lib/portal.js';
   import { askConfirm } from '../stores/confirm.js';
   import Icon from './Icon.svelte';
   import StickerImage from './StickerImage.svelte';
+  import TicketDetail from './TicketDetail.svelte';
 
   const dispatch = createEventDispatcher();
 
@@ -200,6 +202,31 @@
   let stickerBusy = false;
   let rejectReason = {};
 
+  // Поддержка.
+  let tickets = [];
+  let ticketFilter = 'all';
+  let selectedTicket = null;
+  let ticketBusy = false;
+
+  // Кастомные роли (только owner).
+  let customRoles = [];
+  let roleUsers = [];
+  let roleUserId = '';
+  let roleForm = {
+    name: '',
+    weight: 20,
+    color: '#22c55e',
+    assignedRoleId: '',
+    permissions: {
+      can_ban: false,
+      can_delete_messages: false,
+      can_create_stickers: false,
+      can_audit: false,
+      can_support: false
+    }
+  };
+  let rolesBusy = false;
+
   function emptyForm() {
     return {
       title: '',
@@ -241,7 +268,10 @@
   }
 
   function tabAllowed(next) {
-    if (!caps) return false;
+    // Пока права грузятся, доступен безопасный раздел «Обзор».
+    if (!caps) return next === 'overview';
+    if (next === 'roles') return (caps.weight ?? roleWeight(actorRole)) >= 100;
+    if (next === 'support') return (caps.weight ?? roleWeight(actorRole)) >= 20;
     if (next === 'settings') return caps.can_settings;
     if (next === 'audit') return caps.can_view_audit;
     return caps.can_view_admin;
@@ -268,6 +298,8 @@
       if (next === 'users') users = await invoke('admin_list_users');
       if (next === 'reports') reports = await invoke('list_reports');
       if (next === 'stickers') await loadStickers();
+      if (next === 'support') await loadTickets();
+      if (next === 'roles') await loadRoles();
       if (next === 'settings') await loadSettings();
       if (next === 'audit') await loadAudit();
     } catch (e) {
@@ -997,13 +1029,127 @@
       .join(' · ');
   }
 
+  async function loadTickets() {
+    ticketBusy = true;
+    try {
+      tickets = await invoke('admin_support_tickets', {
+        status: ticketFilter === 'all' ? null : ticketFilter
+      });
+    } catch (e) {
+      error = humanError(e, 'Не удалось загрузить обращения');
+    } finally {
+      ticketBusy = false;
+    }
+  }
+
+  async function onTicketUpdated(updated) {
+    tickets = tickets.map((item) => (item.id === updated.id ? updated : item));
+    await loadTickets();
+  }
+
+  async function loadRoles() {
+    rolesBusy = true;
+    try {
+      const [roles, users] = await Promise.all([
+        invoke('admin_custom_roles'),
+        invoke('admin_list_users')
+      ]);
+      customRoles = roles ?? [];
+      roleUsers = users ?? [];
+    } catch (e) {
+      error = humanError(e, 'Не удалось загрузить роли');
+    } finally {
+      rolesBusy = false;
+    }
+  }
+
+  async function createRole() {
+    if (roleForm.name.trim().length < 2) {
+      error = 'Укажите название роли (от 2 символов).';
+      return;
+    }
+    rolesBusy = true;
+    error = null;
+    try {
+      await invoke('admin_create_custom_role', {
+        name: roleForm.name.trim(),
+        weight: Number(roleForm.weight),
+        color: roleForm.color,
+        permissions: roleForm.permissions
+      });
+      roleForm = {
+        name: '',
+        weight: 20,
+        color: '#22c55e',
+        assignedRoleId: roleForm.assignedRoleId,
+        permissions: {
+          can_ban: false,
+          can_delete_messages: false,
+          can_create_stickers: false,
+          can_audit: false,
+          can_support: false
+        }
+      };
+      info = 'Роль создана';
+      await loadRoles();
+    } catch (e) {
+      error = humanError(e, 'Не удалось создать роль');
+    } finally {
+      rolesBusy = false;
+    }
+  }
+
+  async function assignRole() {
+    if (!roleUserId || !roleForm.assignedRoleId) {
+      error = 'Выберите пользователя и роль.';
+      return;
+    }
+    rolesBusy = true;
+    error = null;
+    try {
+      await invoke('admin_assign_custom_role', {
+        userId: roleUserId,
+        roleId: roleForm.assignedRoleId
+      });
+      info = 'Роль назначена';
+      await loadRoles();
+    } catch (e) {
+      error = humanError(e, 'Не удалось назначить роль');
+    } finally {
+      rolesBusy = false;
+    }
+  }
+
+  async function deleteRole(role) {
+    const ok = await askConfirm({
+      title: `Удалить роль «${role.name}»?`,
+      message: 'Роль будет отвязана от пользователей. Действие попадёт в аудит.',
+      confirmLabel: 'Удалить',
+      danger: true
+    });
+    if (!ok) return;
+    rolesBusy = true;
+    try {
+      await invoke('admin_delete_custom_role', { roleId: role.id });
+      info = 'Роль удалена';
+      await loadRoles();
+    } catch (e) {
+      error = humanError(e, 'Не удалось удалить роль');
+    } finally {
+      rolesBusy = false;
+    }
+  }
+
   function shortId(id) {
     return id ? id.slice(0, 8) : '';
   }
 </script>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
-<div class="modal-backdrop" role="presentation" on:click|self={() => dispatch('close')}>
+<!-- Модалка рендерится через портал: backdrop-filter родителя не должен
+     перехватывать клики по вкладкам и кнопкам. -->
+<div class="admin-portal" use:portal>
+<div class="modal-backdrop" role="presentation">
+  <button class="modal-dismiss" aria-label="Закрыть панель" on:click={() => dispatch('close')}></button>
   <div class="modal admin-modal">
     <div class="settings-head">
       <div>
@@ -1067,6 +1213,26 @@
           <span class="tab-badge">{stickerQueue.length}</span>
         {/if}
       </button>
+      <button
+        class:active={tab === 'support'}
+        on:click={() => switchTab('support')}
+        disabled={!tabAllowed('support')}
+        title={tabTitle('support')}
+      >
+        <Icon name="message" size={15} />
+        Поддержка
+      </button>
+      {#if tabAllowed('roles')}
+        <button
+          class:active={tab === 'roles'}
+          on:click={() => switchTab('roles')}
+          disabled={!tabAllowed('roles')}
+          title={tabTitle('roles')}
+        >
+          <Icon name="shield" size={15} />
+          Роли
+        </button>
+      {/if}
       <button
         class:active={tab === 'settings'}
         on:click={() => switchTab('settings')}
@@ -1556,6 +1722,148 @@
         {/if}
       </section>
 
+    {:else if tab === 'support'}
+      {#if !tabAllowed('support')}
+        <p class="settings-hint">Поддержка доступна сотрудникам с весом роли от 20.</p>
+      {:else}
+        <div class="reports-head">
+          <div class="segmented reports-filter">
+            {#each [
+              { value: 'all', label: 'Все' },
+              { value: 'open', label: 'Открытые' },
+              { value: 'in_progress', label: 'В работе' },
+              { value: 'closed', label: 'Закрытые' }
+            ] as filter}
+              <button
+                class="segment"
+                class:active={ticketFilter === filter.value}
+                on:click={() => { ticketFilter = filter.value; loadTickets(); }}
+              >
+                {filter.label}
+              </button>
+            {/each}
+          </div>
+          <button class="mini-btn" on:click={loadTickets} disabled={ticketBusy}>Обновить</button>
+        </div>
+
+        {#if ticketBusy && tickets.length === 0}
+          <div class="admin-loading"><div class="spinner"></div></div>
+        {:else if tickets.length === 0}
+          <p class="settings-hint">Обращений с таким статусом нет.</p>
+        {:else}
+          <div class="admin-list">
+            {#each tickets as ticket (ticket.id)}
+              <button class="report-card settings-row-btn" on:click={() => (selectedTicket = ticket)}>
+                <div class="report-meta">
+                  <strong>#{shortId(ticket.id)}</strong>
+                  <span>
+                    {ticket.display_name || (ticket.username ? `@${ticket.username}` : 'Пользователь')}
+                  </span>
+                  <span>{ticket.subject}</span>
+                  <span class="tag">{ticket.status}</span>
+                  <span>{formatDate(ticket.created_at)}</span>
+                </div>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {/if}
+
+    {:else if tab === 'roles'}
+      {#if !tabAllowed('roles')}
+        <p class="settings-hint">Создание и назначение кастомных ролей доступно только владельцу.</p>
+      {:else}
+        <div class="admin-split">
+          <section class="admin-form">
+            <h3>Новая роль</h3>
+            <div class="field">
+              <label for="role-name">Название</label>
+              <input id="role-name" bind:value={roleForm.name} maxlength="40" disabled={rolesBusy} />
+            </div>
+            <div class="admin-row">
+              <div class="field">
+                <label for="role-weight">Вес (0–99)</label>
+                <input id="role-weight" type="number" min="0" max="99" bind:value={roleForm.weight} disabled={rolesBusy} />
+              </div>
+              <div class="field">
+                <label for="role-color">Цвет бейджа</label>
+                <input id="role-color" type="color" bind:value={roleForm.color} disabled={rolesBusy} />
+              </div>
+            </div>
+            <div class="settings-section">
+              <h3>Права</h3>
+              {#each [
+                { key: 'can_ban', label: 'Банить' },
+                { key: 'can_delete_messages', label: 'Удалять сообщения' },
+                { key: 'can_create_stickers', label: 'Создавать стикеры' },
+                { key: 'can_audit', label: 'Доступ к аудиту' },
+                { key: 'can_support', label: 'Доступ к поддержке' }
+              ] as permission}
+                <label class="check-row">
+                  <input type="checkbox" bind:checked={roleForm.permissions[permission.key]} disabled={rolesBusy} />
+                  {permission.label}
+                </label>
+              {/each}
+            </div>
+            <button class="btn btn-primary btn-block" on:click={createRole} disabled={rolesBusy}>
+              {rolesBusy ? 'Сохраняем…' : 'Создать роль'}
+            </button>
+          </section>
+
+          <section class="admin-list">
+            <h3>Роли и назначение</h3>
+            {#if customRoles.length === 0}
+              <p class="settings-hint">Кастомных ролей пока нет.</p>
+            {:else}
+              {#each customRoles as role (role.id)}
+                <div class="report-card">
+                  <div class="report-meta">
+                    <strong style={`color:${role.color || '#22c55e'}`}>{role.name}</strong>
+                    <span>Вес {role.weight}</span>
+                    <span>#{shortId(role.id)}</span>
+                  </div>
+                  <div class="report-details">
+                    {Object.entries(role.permissions ?? {})
+                      .filter(([, value]) => value === true)
+                      .map(([key]) => key)
+                      .join(', ') || 'без дополнительных прав'}
+                  </div>
+                  <div class="admin-row" style="margin-top:10px">
+                    <button class="mini-btn" on:click={() => (roleForm.assignedRoleId = role.id)}>Выбрать</button>
+                    <button class="mini-btn danger" on:click={() => deleteRole(role)} disabled={rolesBusy}>Удалить</button>
+                  </div>
+                </div>
+              {/each}
+            {/if}
+
+            <div class="settings-section">
+              <h3>Назначить роль пользователю</h3>
+              <div class="field">
+                <label for="assign-user">Пользователь</label>
+                <select id="assign-user" bind:value={roleUserId} disabled={rolesBusy}>
+                  <option value="">Выберите пользователя</option>
+                  {#each roleUsers as user (user.id)}
+                    <option value={user.id}>@{user.username || shortId(user.id)}</option>
+                  {/each}
+                </select>
+              </div>
+              <div class="field">
+                <label for="assign-role">Кастомная роль</label>
+                <select id="assign-role" bind:value={roleForm.assignedRoleId} disabled={rolesBusy}>
+                  <option value="">Выберите роль</option>
+                  {#each customRoles as role (role.id)}
+                    <option value={role.id}>{role.name} · вес {role.weight}</option>
+                  {/each}
+                </select>
+              </div>
+              <button class="btn btn-primary btn-block" on:click={assignRole} disabled={rolesBusy || !roleUserId || !roleForm.assignedRoleId}>
+                Назначить
+              </button>
+            </div>
+          </section>
+        </div>
+      {/if}
+
     {:else if tab === 'settings'}
       {#if !canSettings}
         <p class="settings-hint">Системные настройки доступны владельцу и главному админу.</p>
@@ -1837,3 +2145,12 @@
     {/if}
   </div>
 </div>
+</div>
+
+{#if selectedTicket}
+  <TicketDetail
+    ticket={selectedTicket}
+    on:close={() => (selectedTicket = null)}
+    on:updated={onTicketUpdated}
+  />
+{/if}

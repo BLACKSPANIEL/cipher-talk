@@ -50,6 +50,9 @@ pub struct Conversation {
     pub last_message: Option<Message>,
     #[serde(default)]
     pub display_title: String,
+    /// Аватар собеседника в личном чате (для групповых — пусто).
+    #[serde(default)]
+    pub display_avatar_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -380,6 +383,56 @@ pub struct StickerNotification {
     pub message: String,
     #[serde(default)]
     pub is_read: bool,
+    #[serde(default)]
+    pub created_at: Option<String>,
+}
+
+/// Обращение пользователя в поддержку.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SupportTicket {
+    pub id: String,
+    #[serde(default)]
+    pub user_id: Option<String>,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    pub subject: String,
+    pub message: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub admin_reply: Option<String>,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
+}
+
+/// Ответ админа по тикету (уведомление пользователю).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SupportNotification {
+    pub id: String,
+    pub ticket_id: String,
+    #[serde(default)]
+    pub subject: Option<String>,
+    pub message: String,
+    #[serde(default)]
+    pub is_read: bool,
+    #[serde(default)]
+    pub created_at: Option<String>,
+}
+
+/// Кастомная роль, созданная владельцем.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomRole {
+    pub id: String,
+    pub name: String,
+    pub weight: i32,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub permissions: Option<serde_json::Value>,
     #[serde(default)]
     pub created_at: Option<String>,
 }

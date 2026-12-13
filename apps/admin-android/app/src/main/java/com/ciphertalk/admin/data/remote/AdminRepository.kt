@@ -3,6 +3,7 @@ package com.ciphertalk.admin.data.remote
 import com.ciphertalk.admin.domain.models.AdminAuditEntry
 import com.ciphertalk.admin.domain.models.AdminCapabilities
 import com.ciphertalk.admin.domain.models.AdminReport
+import com.ciphertalk.admin.domain.models.AdminSupportTicket
 import com.ciphertalk.admin.domain.models.User
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -110,6 +111,32 @@ class AdminRepository(private val client: SupabaseClient) {
             function = "admin_audit_feed",
             parameters = buildJsonObject { put("p_limit", limit) }
         ).decodeList<AdminAuditEntry>()
+    }
+
+    /** Тикеты поддержки. Один RPC отдаёт только доступные staff записи. */
+    suspend fun supportTickets(status: String? = null): Result<List<AdminSupportTicket>> =
+        runCatching {
+            client.postgrest.rpc(
+                function = "admin_support_tickets",
+                parameters = buildJsonObject { put("p_status", status) }
+            ).decodeList<AdminSupportTicket>()
+        }
+
+    /** Статус и/или ответ по тикету. Изменение создаёт уведомление пользователю. */
+    suspend fun updateSupportTicket(
+        ticketId: String,
+        status: String? = null,
+        reply: String? = null
+    ): Result<Unit> = runCatching {
+        client.postgrest.rpc(
+            function = "admin_support_ticket_update",
+            parameters = buildJsonObject {
+                put("p_ticket_id", ticketId)
+                put("p_status", status)
+                put("p_reply", reply)
+            }
+        )
+        Unit
     }
 
     @Serializable

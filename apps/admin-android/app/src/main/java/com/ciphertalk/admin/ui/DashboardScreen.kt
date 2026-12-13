@@ -2,6 +2,7 @@ package com.ciphertalk.admin.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,7 @@ import com.ciphertalk.admin.AdminApp
 import com.ciphertalk.admin.domain.models.AdminAuditEntry
 import com.ciphertalk.admin.domain.models.AdminCapabilities
 import com.ciphertalk.admin.domain.models.AdminReport
+import com.ciphertalk.admin.domain.models.AdminSupportTicket
 import com.ciphertalk.admin.domain.models.ROLE_LABEL
 import com.ciphertalk.admin.domain.models.User
 import com.ciphertalk.admin.domain.models.roleWeight
@@ -88,7 +90,13 @@ private val REPORT_STATUS = mapOf(
     "dismissed" to "Отклонена"
 )
 
-private val TABS = listOf("Жалобы", "Пользователи", "Аудит")
+private val TABS = listOf("Жалобы", "Пользователи", "Поддержка", "Аудит")
+
+private val TICKET_STATUS = mapOf(
+    "open" to "Открыто",
+    "in_progress" to "В работе",
+    "closed" to "Закрыто"
+)
 
 private val MUTE_OPTIONS = listOf(
     60 to "1 час",
@@ -122,6 +130,10 @@ fun DashboardScreen(
     var reports by remember { mutableStateOf<List<AdminReport>>(emptyList()) }
     var users by remember { mutableStateOf<List<User>>(emptyList()) }
     var audit by remember { mutableStateOf<List<AdminAuditEntry>>(emptyList()) }
+    var tickets by remember { mutableStateOf<List<AdminSupportTicket>>(emptyList()) }
+    var ticketFilter by rememberSaveable { mutableStateOf("all") }
+    var selectedTicket by remember { mutableStateOf<AdminSupportTicket?>(null) }
+    var ticketReply by remember { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
 
     var reportAction by remember { mutableStateOf<ReportAction?>(null) }
@@ -174,6 +186,18 @@ fun DashboardScreen(
                     }
             }
 
+            if (capabilities.weight >= 20) {
+                app.adminRepository.supportTickets(
+                    if (ticketFilter == "all") null else ticketFilter
+                )
+                    .onSuccess { tickets = it }
+                    .onFailure {
+                        if (firstFailure == null) {
+                            firstFailure = friendlyError(it, "Не удалось загрузить обращения")
+                        }
+                    }
+            }
+
             loading = false
             firstFailure?.let { snackbarHostState.showSnackbar(it) }
         }
@@ -185,6 +209,57 @@ fun DashboardScreen(
             app.adminRepository.users()
                 .onSuccess { users = it }
                 .onFailure { snackbarHostState.showSnackbar(friendlyError(it, "Не удалось обновить пользователей")) }
+        }
+    }
+
+    fun applyTicket(status: String) {
+        val ticket = selectedTicket ?: return
+        busy = true
+        scope.launch {
+            app.adminRepository.updateSupportTicket(ticket.id, status = status)
+                .onSuccess {
+                    tickets = tickets.map {
+                        if (it.id == ticket.id) it.copy(status = status) else it
+                    }
+                    selectedTicket = ticket.copy(status = status)
+                    snackbarHostState.showSnackbar(
+                        if (status == "closed") "Обращение закрыто" else "Обращение взято в работу"
+                    )
+                }
+                .onFailure {
+                    snackbarHostState.showSnackbar(friendlyError(it, "Не удалось изменить статус"))
+                }
+            busy = false
+        }
+    }
+
+    fun replyTicket() {
+        val ticket = selectedTicket ?: return
+        if (ticketReply.isBlank()) {
+            toast("Введите текст ответа")
+            return
+        }
+        busy = true
+        scope.launch {
+            app.adminRepository.updateSupportTicket(
+                ticket.id,
+                status = ticket.status,
+                reply = ticketReply.trim()
+            )
+                .onSuccess {
+                    tickets = tickets.map {
+                        if (it.id == ticket.id) {
+                            it.copy(status = ticket.status, adminReply = ticketReply.trim())
+                        } else it
+                    }
+                    selectedTicket = ticket.copy(adminReply = ticketReply.trim())
+                    ticketReply = ""
+                    snackbarHostState.showSnackbar("Ответ отправлен пользователю")
+                }
+                .onFailure {
+                    snackbarHostState.showSnackbar(friendlyError(it, "Не удалось отправить ответ"))
+                }
+            busy = false
         }
     }
 
@@ -444,6 +519,22 @@ fun DashboardScreen(
                             }
                         )
 
+                        tab == 2 -> SupportTab(
+                            capabilities = capabilities,
+                            tickets = tickets,
+                            filter = ticketFilter,
+                            onFilter = {
+                                ticketFilter = it
+                                load(showSpinner = false)
+                            },
+                            onReload = { load(showSpinner = false) },
+                            onOpen = { ticket ->
+                                selectedTicket = ticket
+                                ticketReply = ticket.adminReply.orEmpty()
+                            },
+                            busy = busy
+                        )
+
                         else -> AuditTab(
                             capabilities = capabilities,
                             entries = audit
@@ -618,6 +709,69 @@ fun DashboardScreen(
                 dismissButton = {
                     TextButton(onClick = { warnTarget = null }, enabled = !busy) {
                         Text("Отмена")
+                    }
+                }
+            )
+        }
+
+        selectedTicket?.let { ticket ->
+            AlertDialog(
+                onDismissRequest = { if (!busy) selectedTicket = null },
+                title = { Text("Обращение #${shortId(ticket.id)}") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "${ticket.displayName.ifBlank { if (ticket.username.isNotBlank()) "@${ticket.username}" else "Пользователь" }} · " +
+                                (ticket.createdAt.orEmpty()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(ticket.subject, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            ticket.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 8,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Статус: ${TICKET_STATUS[ticket.status] ?: ticket.status}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (!ticket.adminReply.isNullOrBlank()) {
+                            Text(
+                                "Ответ: ${ticket.adminReply}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedTextField(
+                            value = ticketReply,
+                            onValueChange = { ticketReply = it.take(8000) },
+                            label = { Text("Ответ пользователю") },
+                            minLines = 3,
+                            maxLines = 6,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { replyTicket() }, enabled = !busy && ticketReply.isNotBlank()) {
+                        Text("Ответить")
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = { applyTicket("in_progress") },
+                            enabled = !busy && ticket.status != "in_progress"
+                        ) { Text("В работу") }
+                        TextButton(
+                            onClick = { applyTicket("closed") },
+                            enabled = !busy && ticket.status != "closed"
+                        ) { Text("Закрыть") }
+                        TextButton(onClick = { selectedTicket = null }, enabled = !busy) { Text("Отмена") }
                     }
                 }
             )
@@ -893,6 +1047,109 @@ private fun UsersTab(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SupportTab(
+    capabilities: AdminCapabilities,
+    tickets: List<AdminSupportTicket>,
+    filter: String,
+    onFilter: (String) -> Unit,
+    onReload: () -> Unit,
+    onOpen: (AdminSupportTicket) -> Unit,
+    busy: Boolean
+) {
+    if (capabilities.weight < 20) {
+        EmptyState("Поддержка доступна сотрудникам с весом роли от 20.")
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = filter == "all",
+                    onClick = { onFilter("all") },
+                    label = { Text("Все") }
+                )
+                FilterChip(
+                    selected = filter == "open",
+                    onClick = { onFilter("open") },
+                    label = { Text("Открытые") }
+                )
+                FilterChip(
+                    selected = filter == "in_progress",
+                    onClick = { onFilter("in_progress") },
+                    label = { Text("В работе") }
+                )
+                FilterChip(
+                    selected = filter == "closed",
+                    onClick = { onFilter("closed") },
+                    label = { Text("Закрытые") }
+                )
+            }
+            IconButton(onClick = onReload, enabled = !busy) {
+                Icon(Icons.Default.Refresh, contentDescription = "Обновить")
+            }
+        }
+
+        if (tickets.isEmpty()) {
+            EmptyState("Обращений с таким статусом нет.")
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(tickets, key = { it.id }) { ticket ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = AdminSurface,
+                    border = BorderStroke(1.dp, AdminLine),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpen(ticket) }
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "#${shortId(ticket.id)} · ${ticket.subject}",
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            ticket.displayName.ifBlank {
+                                if (ticket.username.isNotBlank()) "@${ticket.username}" else "Пользователь"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            ticket.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        StatusChip(
+                            TICKET_STATUS[ticket.status] ?: ticket.status,
+                            when (ticket.status) {
+                                "open" -> AdminSurfaceElevated
+                                "in_progress" -> MaterialTheme.colorScheme.primary
+                                else -> AdminLine
+                            }
+                        )
                     }
                 }
             }

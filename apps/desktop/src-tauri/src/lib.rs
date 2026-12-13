@@ -119,6 +119,15 @@ pub fn run() {
             commands::stickers::ban_sticker_author,
             commands::stickers::sticker_notifications,
             commands::stickers::mark_sticker_notifications_read,
+            commands::support::create_support_ticket,
+            commands::support::my_support_tickets,
+            commands::support::my_support_notifications,
+            commands::support::admin_support_tickets,
+            commands::support::admin_support_ticket_update,
+            commands::support::admin_custom_roles,
+            commands::support::admin_create_custom_role,
+            commands::support::admin_assign_custom_role,
+            commands::support::admin_delete_custom_role,
         ])
         .run(tauri::generate_context!())
         .expect("не удалось запустить Cipher Talk");

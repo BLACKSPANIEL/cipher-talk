@@ -8,6 +8,7 @@
   import { rpc, select, stickerPublicUrl } from '../lib/supabase.js';
   import { askConfirm } from '../stores/confirm.js';
   import { capabilities, session } from '../stores/session.js';
+  import { can } from '../stores/roles.js';
   import { toastError, toastSuccess } from '../stores/toast.js';
 
   let pending = [];
@@ -97,7 +98,7 @@
 
   function canBanAuthor(item) {
     const author = authorOf(item);
-    if (!author || !$capabilities?.can_ban) return false;
+    if (!author || !can('can_ban')) return false;
     return canActOn($capabilities?.role, author.role, author.id, $session?.user?.id);
   }
 

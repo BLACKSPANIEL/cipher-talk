@@ -10,17 +10,23 @@ import com.ciphertalk.app.data.remote.AnnouncementRepository
 import com.ciphertalk.app.data.remote.AuthRepository
 import com.ciphertalk.app.data.remote.ChatRepository
 import com.ciphertalk.app.data.remote.MfaRepository
+import com.ciphertalk.app.data.remote.PermissionRepository
 import com.ciphertalk.app.data.remote.ProfileRepository
 import com.ciphertalk.app.data.remote.ReportRepository
 import com.ciphertalk.app.data.remote.ServerRepository
 import com.ciphertalk.app.data.remote.SessionRepository
 import com.ciphertalk.app.data.remote.StorageRepository
 import com.ciphertalk.app.data.remote.StickerRepository
+import com.ciphertalk.app.data.remote.SupportRepository
 import com.ciphertalk.app.data.remote.SupabaseProvider
 import com.ciphertalk.app.data.remote.VersionRepository
 import com.ciphertalk.app.ui.security.PinLockState
 import com.ciphertalk.app.ui.security.PinLockStore
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Точка входа приложения.
@@ -73,6 +79,12 @@ class CipherTalkApp : Application() {
     lateinit var stickerRepository: StickerRepository
         private set
 
+    lateinit var supportRepository: SupportRepository
+        private set
+
+    lateinit var permissionRepository: PermissionRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -102,6 +114,14 @@ class CipherTalkApp : Application() {
         serverRepository = ServerRepository()
         adminRepository = AdminRepository(supabase)
         stickerRepository = StickerRepository(supabase)
+        supportRepository = SupportRepository(supabase)
+        permissionRepository = PermissionRepository(supabase)
+
+        // Права из roles.permissions загружаются после восстановления сессии.
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { supabase.auth.awaitInitialization() }
+            permissionRepository.load()
+        }
 
         // Холодный старт с включённым PIN сразу показывает блокировку.
         PinLockState.locked = PinLockStore.isEnabled(this)

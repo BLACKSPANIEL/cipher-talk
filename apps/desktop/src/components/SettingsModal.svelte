@@ -22,6 +22,7 @@
   import { askConfirm } from '../stores/confirm.js';
   import Icon from './Icon.svelte';
   import StickerManager from './StickerManager.svelte';
+  import SupportModal from './SupportModal.svelte';
 
   const dispatch = createEventDispatcher();
 
@@ -70,6 +71,7 @@
   let newsletter = false;
   let newsletterBusy = false;
   let showStickers = false;
+  let showSupport = false;
   let avatarBusy = false;
 
   onMount(async () => {
@@ -423,6 +425,10 @@
           <button class="settings-row settings-row-btn" on:click={() => (showStickers = true)}>
             <span>Мои стикеры и паки</span>
             <strong>Открыть <Icon name="layers" size={14} /></strong>
+          </button>
+          <button class="settings-row settings-row-btn" on:click={() => (showSupport = true)}>
+            <span>Обратиться в поддержку</span>
+            <strong>Написать <Icon name="message" size={14} /></strong>
           </button>
           <button class="settings-row settings-row-btn" on:click={() => dispatch('updates')}>
             <span>Обновления и тех. работы</span>
@@ -788,4 +794,8 @@
 
 {#if showStickers}
   <StickerManager on:close={() => (showStickers = false)} />
+{/if}
+
+{#if showSupport}
+  <SupportModal on:close={() => (showSupport = false)} />
 {/if}

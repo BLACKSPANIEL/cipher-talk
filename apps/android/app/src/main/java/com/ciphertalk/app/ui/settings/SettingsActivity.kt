@@ -4,6 +4,7 @@ import com.ciphertalk.app.ui.common.LocalizedActivity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -32,9 +33,13 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -171,6 +176,14 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
     var language by remember { mutableStateOf(AppLanguage.current(context)) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+
+    // Обращение в поддержку.
+    var showSupportDialog by remember { mutableStateOf(false) }
+    var supportExpanded by remember { mutableStateOf(false) }
+    var supportSubject by remember { mutableStateOf("Баг") }
+    var supportMessage by remember { mutableStateOf("") }
+    var supportSending by remember { mutableStateOf(false) }
+    var supportError by remember { mutableStateOf<String?>(null) }
 
     suspend fun loadSessions() {
         sessionsLoading = true
@@ -496,6 +509,16 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            SectionLabel("Сервис")
+            SettingsCard {
+                LinkRow("Обратиться в поддержку", "Баг, идея или другой вопрос — команда ответит в приложении") {
+                    supportSubject = "Баг"
+                    supportMessage = ""
+                    supportError = null
+                    showSupportDialog = true
+                }
+            }
+
             SectionLabel("Обновления")
             SettingsCard {
                 LinkRow("Обновления и тех. работы", "Объявления команды Cipher Talk") {
@@ -562,6 +585,97 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
         }
+    }
+
+    if (showSupportDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!supportSending) showSupportDialog = false },
+            title = { Text("Обратиться в поддержку") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExposedDropdownMenuBox(
+                        expanded = supportExpanded,
+                        onExpandedChange = { if (!supportSending) supportExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = supportSubject,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Тема") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = supportExpanded)
+                            },
+                            enabled = !supportSending,
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        DropdownMenu(
+                            expanded = supportExpanded,
+                            onDismissRequest = { supportExpanded = false }
+                        ) {
+                            listOf("Баг", "Идея", "Другое").forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        supportSubject = option
+                                        supportExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = supportMessage,
+                        onValueChange = { supportMessage = it.take(8000) },
+                        label = { Text("Сообщение") },
+                        placeholder = { Text("Опишите, что произошло") },
+                        enabled = !supportSending,
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    supportError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        supportError = null
+                        supportSending = true
+                        scope.launch {
+                            val userId = app.authRepository.currentUserId.orEmpty()
+                            app.supportRepository.submit(userId, supportSubject, supportMessage)
+                                .onSuccess {
+                                    showSupportDialog = false
+                                    supportMessage = ""
+                                    Toast.makeText(
+                                        context,
+                                        "Обращение отправлено. Мы свяжемся с вами",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                .onFailure {
+                                    supportError = friendlyError(it, "Не удалось отправить обращение")
+                                }
+                            supportSending = false
+                        }
+                    },
+                    enabled = !supportSending && supportMessage.isNotBlank()
+                ) {
+                    Text(if (supportSending) "Отправляем…" else "Отправить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSupportDialog = false }, enabled = !supportSending) {
+                    Text("Отмена")
+                }
+            }
+        )
     }
 
     if (showLanguageDialog) {

@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --bg: #070b0f;
+  --bg: #0a0a0a;
   --bg-soft: #0a1016;
   --panel: #0e151c;
   --panel-2: #121b23;
@@ -1833,9 +1833,20 @@ textarea:focus {
   font-size: 11px;
 }
 
+.admin-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
 .admin-modal {
   max-width: 880px;
   width: 100%;
+  pointer-events: auto;
 }
 
 .admin-sub {
@@ -2424,16 +2435,16 @@ body.update-locked {
 
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #f3f6fa;
-  --bg-soft: #eef2f7;
+  --bg: #f5f5f7;
+  --bg-soft: #eeeeef;
   --panel: #ffffff;
-  --panel-2: #f4f7fb;
-  --panel-3: #e9eef5;
-  --line: rgba(15, 23, 42, 0.08);
-  --line-strong: rgba(15, 23, 42, 0.14);
-  --text: #101827;
-  --muted: #5b6b7f;
-  --faint: #7b8b9e;
+  --panel-2: #f7f7f8;
+  --panel-3: #ebebec;
+  --line: rgba(28, 28, 30, 0.1);
+  --line-strong: rgba(28, 28, 30, 0.16);
+  --text: #1c1c1e;
+  --muted: #5f5f66;
+  --faint: #8e8e93;
   --accent: #16a34a;
   --accent-2: #0d9488;
   --accent-3: #2563eb;
@@ -2444,14 +2455,44 @@ body.update-locked {
 
 [data-theme='light'] body {
   background: var(--bg);
+  color: var(--text);
 }
 
 [data-theme='light'] .sidebar,
 [data-theme='light'] .titlebar,
 [data-theme='light'] .modal,
-[data-theme='light'] .chat {
+[data-theme='light'] .chat,
+[data-theme='light'] .composer,
+[data-theme='light'] .chat-header,
+[data-theme='light'] .reply-bar {
   background: var(--panel);
   color: var(--text);
+}
+
+[data-theme='light'] input,
+[data-theme='light'] textarea {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+[data-theme='light'] input::placeholder,
+[data-theme='light'] textarea::placeholder {
+  color: #8e8e93;
+}
+
+[data-theme='light'] .avatar,
+[data-theme='light'] .metric-card,
+[data-theme='light'] .report-details,
+[data-theme='light'] .notice,
+[data-theme='light'] .diag {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+[data-theme='light'] .tag-accent,
+[data-theme='light'] .eyebrow {
+  color: var(--accent);
 }
 
 [data-theme='light'] .conversation:hover,
@@ -2842,42 +2883,84 @@ body.update-locked {
 html[data-glass='on'] .modal,
 html[data-glass='on'] .settings-modal,
 html[data-glass='on'] .admin-panel,
+html[data-glass='on'] .admin-modal,
 html[data-glass='on'] .context-menu,
 html[data-glass='on'] .sticker-panel {
-  background: color-mix(in srgb, var(--panel) 76%, transparent);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: rgba(20, 20, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 html[data-glass='on'] .modal-backdrop {
   background: rgba(2, 6, 8, 0.5);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  /* Размытие — только фон. Клики идут через оверлей к активным элементам. */
+  pointer-events: none;
+}
+
+html[data-glass='on'] .modal-backdrop > .modal,
+html[data-glass='on'] .modal-backdrop > .modal-dismiss {
+  pointer-events: auto;
 }
 
 html[data-glass='on'] .sidebar {
-  background:
-    radial-gradient(400px 260px at 0% 0%, rgba(74, 222, 128, 0.08), transparent 70%),
-    color-mix(in srgb, var(--panel) 82%, transparent);
-  backdrop-filter: blur(26px) saturate(130%);
-  -webkit-backdrop-filter: blur(26px) saturate(130%);
+  background: rgba(20, 20, 20, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 html[data-glass='on'] .chat-header,
 html[data-glass='on'] .composer {
-  background: color-mix(in srgb, var(--panel) 72%, transparent);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  background: rgba(20, 20, 20, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
+/* В светлой теме стекло мешает читать текст: используем плотный белый фон. */
 html[data-theme='light'][data-glass='on'] .modal,
+html[data-theme='light'][data-glass='on'] .settings-modal,
+html[data-theme='light'][data-glass='on'] .admin-panel,
+html[data-theme='light'][data-glass='on'] .admin-modal,
 html[data-theme='light'][data-glass='on'] .context-menu,
-html[data-theme='light'][data-glass='on'] .sticker-panel {
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 30px 90px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+html[data-theme='light'][data-glass='on'] .sticker-panel,
+html[data-theme='light'][data-glass='on'] .sidebar,
+html[data-theme='light'][data-glass='on'] .chat-header,
+html[data-theme='light'][data-glass='on'] .composer {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--line-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 18px 48px rgba(28, 28, 30, 0.16);
+}
+
+html[data-theme='light'][data-glass='on'] .modal-backdrop {
+  background: rgba(28, 28, 30, 0.32);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Прозрачный слой для закрытия модалки: не перекрывает содержимое. */
+.modal-dismiss {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  cursor: default;
+  z-index: 1;
+}
+
+.modal-dismiss + .modal,
+.modal-backdrop > .modal {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
 }
 
 /* ----------------------------- chat extras ------------------------------ */

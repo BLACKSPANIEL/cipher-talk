@@ -9,15 +9,23 @@
   export let active = 'overview';
   export let onNavigate = () => {};
 
-  const items = [
+  const allItems = [
     { id: 'overview', label: 'Обзор', icon: 'overview' },
     { id: 'users', label: 'Пользователи', icon: 'users' },
     { id: 'reports', label: 'Жалобы', icon: 'reports' },
     { id: 'stickers', label: 'Стикеры', icon: 'stickers' },
+    { id: 'support', label: 'Поддержка', icon: 'support', minWeight: 20 },
+    { id: 'roles', label: 'Роли', icon: 'roles', ownerOnly: true },
     { id: 'settings', label: 'Настройки', icon: 'settings' },
     { id: 'killswitch', label: 'Kill Switch', icon: 'shield' },
     { id: 'audit', label: 'Аудит', icon: 'audit' }
   ];
+
+  $: weight = $capabilities?.weight ?? 0;
+  $: isOwner = Boolean($capabilities?.is_owner || weight >= 100);
+  $: items = allItems.filter(
+    (item) => (!item.minWeight || weight >= item.minWeight) && (!item.ownerOnly || isOwner)
+  );
 
   let signingOut = false;
 

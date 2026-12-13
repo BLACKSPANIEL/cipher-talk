@@ -110,7 +110,7 @@
   $: visible = search
     ? ordered.filter((conversation) => {
         const needle = search;
-        const title = (conversation.display_title || 'Чат').toLowerCase();
+        const title = displayName(conversation).toLowerCase();
         const preview = (conversation.last_message?.content || '').toLowerCase();
         return title.includes(needle) || preview.includes(needle);
       })
@@ -133,8 +133,30 @@
     return conversation.display_title || 'Чат';
   }
 
+  // Для личных чатов берём данные собеседника из профиля, а не заглушку «Чат».
+  function peerProfile(conversation) {
+    if (conversation.is_group) return null;
+    const id = peerOf(conversation);
+    return id ? peerProfiles[id] ?? null : null;
+  }
+
+  function displayName(conversation) {
+    const peer = peerProfile(conversation);
+    if (peer) {
+      return (
+        String(peer.display_name ?? '').trim() ||
+        (peer.username ? `@${peer.username}` : title(conversation))
+      );
+    }
+    return title(conversation);
+  }
+
+  function avatarUrl(conversation) {
+    return peerProfile(conversation)?.avatar_url || conversation.display_avatar_url || '';
+  }
+
   function avatarInitial(conversation) {
-    return (title(conversation) || 'Ч').replace(/^@/, '').slice(0, 1).toUpperCase();
+    return (displayName(conversation) || 'Ч').replace(/^@/, '').slice(0, 1).toUpperCase();
   }
 
   function peerOf(conversation) {
@@ -399,8 +421,8 @@
           }
         }}
       >
-        {#if peerProfiles[peerOf(conversation)]?.avatar_url}
-          <img class="avatar avatar-img" src={peerProfiles[peerOf(conversation)].avatar_url} alt="" />
+        {#if avatarUrl(conversation)}
+          <img class="avatar avatar-img" src={avatarUrl(conversation)} alt="" />
         {:else}
           <div class="avatar">{avatarInitial(conversation)}</div>
         {/if}
@@ -409,7 +431,7 @@
           <div class="conversation-top">
             <span class="conversation-title">
               {#if pinned}<span class="pin-mark"><Icon name="pin" size={12} /></span>{/if}
-              {title(conversation)}
+              {displayName(conversation)}
             </span>
             <span class="conversation-time">{time(conversation)}</span>
           </div>

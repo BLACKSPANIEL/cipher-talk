@@ -12,10 +12,13 @@
   import Stickers from './routes/Stickers.svelte';
   import Settings from './routes/Settings.svelte';
   import KillSwitch from './routes/KillSwitch.svelte';
+  import Support from './routes/Support.svelte';
+  import Roles from './routes/Roles.svelte';
   import Audit from './routes/Audit.svelte';
   import { APP_VERSION } from './lib/config.js';
   import { roleLabel } from './lib/roles.js';
   import { onAuthExpired } from './lib/supabase.js';
+  import { loadRoles } from './stores/roles.js';
   import {
     accessDenied,
     booting,
@@ -50,6 +53,14 @@
       title: 'Kill Switch',
       subtitle: 'Принудительное обновление клиентов ниже 1.4.0.'
     },
+    support: {
+      title: 'Поддержка',
+      subtitle: 'Обращения пользователей, ответы и статусы.'
+    },
+    roles: {
+      title: 'Роли',
+      subtitle: 'Кастомные роли и права (только owner).'
+    },
     audit: {
       title: 'Аудит',
       subtitle: 'Журнал действий команды.'
@@ -69,7 +80,9 @@
       toastError('Сессия истекла. Войдите снова.');
     });
 
-    initSession();
+    // Права и роли загружаются один раз для всех вкладок: hasPermission/can
+    // читают roles.permissions, а не жёстко заданные роли.
+    initSession().finally(() => loadRoles());
   });
 
   function navigate(next) {
@@ -120,6 +133,10 @@
           <Settings />
         {:else if tab === 'killswitch'}
           <KillSwitch />
+        {:else if tab === 'support'}
+          <Support />
+        {:else if tab === 'roles'}
+          <Roles />
         {:else if tab === 'audit'}
           <Audit />
         {/if}

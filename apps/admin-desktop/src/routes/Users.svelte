@@ -8,6 +8,7 @@
   import { rpc, select } from '../lib/supabase.js';
   import { askConfirm } from '../stores/confirm.js';
   import { capabilities, session } from '../stores/session.js';
+  import { can, loadRoles, roles } from '../stores/roles.js';
   import { toastError, toastSuccess } from '../stores/toast.js';
 
   let users = [];
@@ -18,7 +19,19 @@
   let reason = '';
   let muteMinutes = 1440;
   let saving = false;
+  let assigningId = '';
   let formError = '';
+
+  $: isOwner = Boolean(
+    $capabilities?.is_owner ||
+      $capabilities?.role === 'owner' ||
+      ($capabilities?.weight ?? 0) >= 100
+  );
+
+  // Диагностика для расследования: действия владельца должны показывать
+  // isOwner === true, role === 'owner' и заполненный массив ролей.
+  $: console.log('[Users] isOwner / capabilities', isOwner, $capabilities);
+  $: console.log('[Users] roles', $roles?.length ?? 0, $roles);
 
   const muteOptions = [
     { value: 60, label: '1 час' },
@@ -35,14 +48,18 @@
     warn: 'Выдать предупреждение'
   };
 
-  onMount(loadUsers);
+  onMount(() => {
+    console.log('[Users] onMount capabilities/session', $capabilities, $session);
+    loadUsers();
+    loadRoles().then(() => console.log('[Users] roles after load', $roles));
+  });
 
   async function loadUsers() {
     loading = true;
     try {
       const rows = await select(
         'profiles',
-        'select=id,username,display_name,avatar_url,role,tier,is_banned,ban_reason,muted_until,created_at,last_seen_at&order=created_at.desc&limit=500'
+        'select=id,username,display_name,avatar_url,role,role_id,tier,is_banned,ban_reason,muted_until,created_at,last_seen_at&order=created_at.desc&limit=500'
       );
       users = Array.isArray(rows) ? rows : [];
     } catch (error) {
@@ -52,15 +69,63 @@
     }
   }
 
+  // Права берутся из roles.permissions (RPC user_permissions), а не из
+  // жёстко заданной роли. Вес всё равно проверяется сервером.
   function canModerate(user, capability) {
-    return Boolean($capabilities?.[capability]) &&
+    return can(capability) &&
       canActOn($capabilities?.role, user.role, user.id, $session?.user?.id);
+  }
+
+  // Supabase отдаёт role строкой, но защищаемся от null/объекта из старых данных.
+  function roleNameOf(user) {
+    const value = user?.role;
+    if (typeof value === 'string') return value;
+    if (value && typeof value === 'object') return String(value.name ?? '');
+    return '';
+  }
+
+  function currentRoleId(user) {
+    const name = roleNameOf(user);
+    return user.role_id || $roles.find((item) => item.name === name)?.id || '';
+  }
+
+  async function changeRole(user, roleId) {
+    if (!roleId || roleId === currentRoleId(user)) return;
+    assigningId = user.id;
+    try {
+      const result = await rpc('assign_user_role', {
+        p_user_id: user.id,
+        p_role_id: roleId
+      });
+      const updated = Array.isArray(result) ? result[0] : result;
+      users = users.map((item) =>
+        item.id === user.id
+          ? {
+              ...item,
+              role: updated?.role || item.role,
+              role_id: updated?.role_id || roleId
+            }
+          : item
+      );
+      toastSuccess('Роль пользователя обновлена');
+    } catch (error) {
+      const detail =
+        error?.message ||
+        error?.details ||
+        error?.hint ||
+        (typeof error === 'string' ? error : JSON.stringify(error));
+      console.error('[Users] assign_user_role failed', error);
+      toastError(`Не удалось изменить роль: ${detail}`);
+      await loadUsers();
+    } finally {
+      assigningId = '';
+    }
   }
 
   function blockedHint(user) {
     if (user.id === $session?.user?.id) return 'Нельзя действовать на свой аккаунт';
-    if (user.role === 'owner') return 'Действия с владельцем запрещены';
-    if (user.role === 'user') return 'Недостаточно прав';
+    if (roleNameOf(user) === 'owner') return 'Действия с владельцем запрещены';
+    if (roleNameOf(user) === 'user') return 'Недостаточно прав';
     return 'Нельзя действовать на равного или старшего по весу';
   }
 
@@ -222,7 +287,26 @@
                   </div>
                 </div>
               </td>
-              <td><span class="role role-{user.role}">{roleLabel(user.role)}</span></td>
+              <td>
+                {#if isOwner && roleNameOf(user) !== 'owner' && user.id !== $session?.user?.id}
+                  <select
+                    class="role-select"
+                    value={currentRoleId(user)}
+                    disabled={assigningId === user.id || loading || !$roles.length}
+                    aria-label={`Роль пользователя ${userName(user)}`}
+                    on:change={(event) => changeRole(user, event.currentTarget.value)}
+                  >
+                    {#if !$roles.length}
+                      <option value="">Роли не загружены</option>
+                    {/if}
+                    {#each $roles as role (role.id)}
+                      <option value={role.id}>{role.name} · {role.weight}</option>
+                    {/each}
+                  </select>
+                {:else}
+                  <span class="role role-{roleNameOf(user)}">{roleLabel(roleNameOf(user))}</span>
+                {/if}
+              </td>
               <td>
                 <span class="status status-{user.is_banned ? 'banned' : user.muted_until && new Date(user.muted_until).getTime() > Date.now() ? 'muted' : 'ok'}">
                   {statusLabel(user)}
@@ -266,8 +350,8 @@
                   <button
                     class="btn btn-ghost btn-xs"
                     type="button"
-                    disabled={!canModerate(user, 'can_warn')}
-                    title={canModerate(user, 'can_warn') ? 'Выдать предупреждение' : blockedHint(user)}
+                    disabled={!canModerate(user, 'can_mute')}
+                    title={canModerate(user, 'can_mute') ? 'Выдать предупреждение' : blockedHint(user)}
                     on:click={() => openAction('warn', user)}
                   >Варн</button>
                 </div>
