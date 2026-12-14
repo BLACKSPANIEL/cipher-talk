@@ -63,6 +63,7 @@ import com.ciphertalk.admin.domain.models.AdminCapabilities
 import com.ciphertalk.admin.domain.models.AdminReport
 import com.ciphertalk.admin.domain.models.AdminSupportTicket
 import com.ciphertalk.admin.domain.models.ROLE_LABEL
+import com.ciphertalk.admin.domain.permissions.hasPermission
 import com.ciphertalk.admin.domain.models.User
 import com.ciphertalk.admin.domain.models.roleWeight
 import com.ciphertalk.admin.ui.common.AdminSnackbarHost
@@ -176,7 +177,7 @@ fun DashboardScreen(
                     }
             }
 
-            if (capabilities.canViewAudit) {
+            if (hasPermission("can_view_audit")) {
                 app.adminRepository.audit()
                     .onSuccess { audit = it }
                     .onFailure {
@@ -1008,9 +1009,9 @@ private fun UsersTab(
                             }
                         }
 
-                        if (act && (capabilities.canBan || capabilities.canMute || capabilities.canWarn)) {
+                        if (act && (hasPermission("can_ban") || hasPermission("can_mute"))) {
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                if (capabilities.canBan) {
+                                if (hasPermission("can_ban")) {
                                     TextButton(
                                         onClick = { onBan(user) },
                                         enabled = !busy,
@@ -1027,7 +1028,7 @@ private fun UsersTab(
                                         )
                                     }
                                 }
-                                if (capabilities.canMute) {
+                                if (hasPermission("can_mute")) {
                                     TextButton(
                                         onClick = { onMute(user) },
                                         enabled = !busy,
@@ -1036,7 +1037,7 @@ private fun UsersTab(
                                         Text("Мут", style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
-                                if (capabilities.canWarn) {
+                                if (hasPermission("can_mute")) {
                                     TextButton(
                                         onClick = { onWarn(user) },
                                         enabled = !busy,
@@ -1162,7 +1163,7 @@ private fun AuditTab(
     capabilities: AdminCapabilities,
     entries: List<AdminAuditEntry>
 ) {
-    if (!capabilities.canViewAudit) {
+    if (!hasPermission("can_view_audit")) {
         EmptyState("Нет доступа к журналу аудита.")
         return
     }

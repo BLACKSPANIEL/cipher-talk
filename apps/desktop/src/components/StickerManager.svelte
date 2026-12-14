@@ -458,8 +458,12 @@
             <input id="pack-rename" bind:value={renameValue} maxlength="50" disabled={busy || uploading} />
           </div>
           <div class="field">
-            <label for="pack-cover">Новая обложка</label>
-            <input id="pack-cover" type="file" accept="image/*" on:change={(e) => (newCoverFile = e.currentTarget.files?.[0] ?? null)} disabled={busy} />
+            <span class="field-label">Новая обложка</span>
+            <label class="btn btn-ghost file-button" for="pack-cover">
+              <Icon name="image" size={16} />
+              {newCoverFile ? newCoverFile.name.slice(0, 28) : 'Выбор файла'}
+            </label>
+            <input id="pack-cover" class="hidden-file" type="file" accept="image/*" on:change={(e) => (newCoverFile = e.currentTarget.files?.[0] ?? null)} disabled={busy} />
           </div>
           <div class="sticker-edit-actions">
             <button class="btn btn-ghost btn-sm" on:click={savePack} disabled={busy}>Сохранить</button>
@@ -481,8 +485,12 @@
             <input id="sticker-title" bind:value={stickerTitle} maxlength="80" placeholder="Например, «привет»" />
           </div>
           <div class="field">
-            <label for="sticker-file">Картинка</label>
-            <input id="sticker-file" type="file" accept="image/*" on:change={(e) => (stickerFile = e.currentTarget.files?.[0] ?? null)} />
+            <span class="field-label">Картинка</span>
+            <label class="btn btn-ghost file-button" for="sticker-file">
+              <Icon name="image" size={16} />
+              {stickerFile ? stickerFile.name.slice(0, 28) : 'Выбор файла'}
+            </label>
+            <input id="sticker-file" class="hidden-file" type="file" accept="image/*" on:change={(e) => (stickerFile = e.currentTarget.files?.[0] ?? null)} />
           </div>
           <button class="btn btn-primary btn-sm" on:click={addSticker} disabled={uploading || packStickers.length >= 20}>
             {uploading ? 'Загружаем…' : '+ Добавить стикер'}
@@ -520,8 +528,12 @@
         <input id="new-pack-name" bind:value={newName} maxlength="50" placeholder="Мои реакции" />
       </div>
       <div class="field">
-        <label for="new-pack-cover">Обложка (необязательно)</label>
-        <input id="new-pack-cover" type="file" accept="image/*" on:change={(e) => (newCoverFile = e.currentTarget.files?.[0] ?? null)} />
+        <span class="field-label">Обложка (необязательно)</span>
+        <label class="btn btn-ghost file-button" for="new-pack-cover">
+          <Icon name="image" size={16} />
+          {newCoverFile ? newCoverFile.name.slice(0, 28) : 'Выбор файла'}
+        </label>
+        <input id="new-pack-cover" class="hidden-file" type="file" accept="image/*" on:change={(e) => (newCoverFile = e.currentTarget.files?.[0] ?? null)} />
       </div>
       {#if error}<p class="form-error">{error}</p>{/if}
       <div class="modal-actions">

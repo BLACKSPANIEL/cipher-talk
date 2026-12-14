@@ -387,10 +387,16 @@
     error = null;
     info = null;
     try {
+      const cleanBody = form.body
+        .trim()
+        // Критический экран блокирует клиент: в тексте не может быть фразы
+        // «обновление необязательное».
+        .replace(/Обновление необязательное[^.]*\.\s*/gi, '');
+
       await invoke('save_announcement', {
         id: editingId,
         title: form.title.trim(),
-        body: form.body.trim(),
+        body: cleanBody,
         kind: form.kind,
         isActive: form.is_active,
         startsAt: toIso(form.starts_at),

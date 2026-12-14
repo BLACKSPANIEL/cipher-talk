@@ -4,8 +4,13 @@ import android.app.Application
 import android.content.Context
 import com.ciphertalk.admin.data.remote.AdminRepository
 import com.ciphertalk.admin.data.remote.AuthRepository
+import com.ciphertalk.admin.data.remote.PermissionRepository
 import com.ciphertalk.admin.data.remote.SupabaseProvider
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Точка входа административного приложения.
@@ -28,6 +33,9 @@ class AdminApp : Application() {
     lateinit var adminRepository: AdminRepository
         private set
 
+    lateinit var permissionRepository: PermissionRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -47,6 +55,12 @@ class AdminApp : Application() {
         supabase = SupabaseProvider.create(this)
         authRepository = AuthRepository(supabase)
         adminRepository = AdminRepository(supabase)
+        permissionRepository = PermissionRepository(supabase)
+
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { supabase.auth.awaitInitialization() }
+            permissionRepository.load()
+        }
     }
 
     companion object {

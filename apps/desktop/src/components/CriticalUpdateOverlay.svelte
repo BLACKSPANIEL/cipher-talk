@@ -54,17 +54,14 @@
       <p class="eyebrow">Обязательное обновление</p>
       <h1 id="critical-update-title">Критическое обновление безопасности</h1>
       <p class="critical-update-text">
-        Ваша версия устарела и содержит уязвимости. Обновитесь, чтобы продолжить общение.
+        Ваша версия содержит критические уязвимости. Для продолжения работы
+        необходимо обновиться до версии {$updateInfo.min_version || $updateInfo.latest}.
       </p>
 
       <div class="critical-update-versions">
         <span>Сейчас: <strong>{$updateInfo.current_version}</strong></span>
         <span>Требуется: <strong>{$updateInfo.min_version || $updateInfo.latest}</strong></span>
       </div>
-
-      {#if $updateInfo.notes}
-        <p class="critical-update-notes">{$updateInfo.notes}</p>
-      {/if}
 
       {#if error}<p class="form-error">{error}</p>{/if}
 
