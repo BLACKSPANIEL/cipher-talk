@@ -28,10 +28,9 @@
       ($capabilities?.weight ?? 0) >= 100
   );
 
-  // Диагностика для расследования: действия владельца должны показывать
-  // isOwner === true, role === 'owner' и заполненный массив ролей.
-  $: console.log('[Users] isOwner / capabilities', isOwner, $capabilities);
-  $: console.log('[Users] roles', $roles?.length ?? 0, $roles);
+  // Диагностика ролей без токенов: в $session лежат access/refresh tokens,
+  // поэтому объект сессии в консоль никогда не выводится.
+  $: console.log('[Users] role diagnostics', { isOwner, weight: $capabilities?.weight ?? 0, roles: $roles?.length ?? 0 });
 
   const muteOptions = [
     { value: 60, label: '1 час' },
@@ -49,7 +48,6 @@
   };
 
   onMount(() => {
-    console.log('[Users] onMount capabilities/session', $capabilities, $session);
     loadUsers();
     loadRoles().then(() => console.log('[Users] roles after load', $roles));
   });
